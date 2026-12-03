@@ -458,7 +458,7 @@ def collect(store, rows: list[dict], now: datetime | None = None, max_n: int | N
         pre = prefetch([r["token"] for r in todo])
         def work(r):
             try:
-                return r, gather({"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "enrich": r.get("enrich") or {}}, now, pre)
+                return r, gather({"token": r["token"], "pool": r.get("pool"), "symbol": r["symbol"], "name": r.get("name"), "enrich": r.get("enrich") or {}}, now, pre)
             except Exception:
                 return r, None
         with ThreadPoolExecutor(max_workers=workers) as ex:

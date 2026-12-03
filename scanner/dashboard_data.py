@@ -282,7 +282,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     rec = store.lore_get(token)
     if live and lore_mod.needs_refresh(rec, datetime.now(timezone.utc)) and os.environ.get("LORE_ENABLED", "true").lower() not in ("0", "false", "no", "off"):
         try:                                           # not researched yet (or older than 6h): one on-demand, cached lookup, free sources only
-            rec = lore_mod.gather({"token": token, "symbol": r[2], "name": r[3], "enrich": enrich})
+            rec = lore_mod.gather({"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "enrich": enrich})
             store.lore_put(token, rec)
         except Exception:
             pass
