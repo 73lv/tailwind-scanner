@@ -102,7 +102,9 @@ def run(args, store: Store, quiet=False):
             f"{len([r for r in hp if r['hint']['level'] == 'weak'])} weak (name / active meta), {len(H.metas)} active metas, {boosted} theme(s) heated")
     lore_stats = {}
     if not args.no_lore:                                # the coin-specific story: X post it cites, website, Jupiter / DexScreener profile (cached 6 h, top N only, no CoinGecko credits)
-        lore_stats = lore.collect(store, [r for r in pool if mcap.is_pick(r)], now, log=log)
+        order = {"low": 0, "mid": 1, "high": 2}                 # Low cap first (the main list), then Mid, then High; best score first inside a tier; unknown market cap is skipped
+        cands = sorted([r for r in pool if mcap.tier(r.get("cap_usd")) in order], key=lambda r: (order[mcap.tier(r.get("cap_usd"))], -r["sig"]["score"]))
+        lore_stats = lore.collect(store, cands, now, log=log)
     by_sym: dict[str, list] = {}
     for r in pool:
         by_sym.setdefault(r["symbol"].upper(), []).append(r)
