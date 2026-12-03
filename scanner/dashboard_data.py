@@ -9,6 +9,7 @@ from .coinstory import build_story, concept_of
 from . import confirm as confirm_mod
 from . import plain
 from . import lore as lore_mod
+from . import writeup as wu_mod
 from . import mcap as mc
 from . import hints as hn
 from .enrich import profile
@@ -103,7 +104,7 @@ def _lore_for(store, t: dict, conf, now, comps, copycats, theme_label, rec=None)
 def _lore_row(lv: dict) -> dict:
     """What the coin table needs: strength, the 2-3 narrative lines, clickable sources and the one-line play (the rest is served by /api/token/<addr>)."""
     return {"strength": lv["strength"], "label": lv["label"], "points": lv["points"], "story": lv["story"], "sources": lv["sources"][:5],
-            "play": lv["thesis"]["play"], "researched": lv["researched"],
+            "play": lv["thesis"]["play"], "researched": lv["researched"], "first": lv["writeup"]["first"],
             "vamp": {k: (lv.get("vamp") or {}).get(k) for k in ("role", "badge", "og", "copies_n", "line")}}
 
 
@@ -145,6 +146,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
 
     mx, ea = mc.caps()
     lo_max, mid_max = mc.tier_limits()
+    lore_mod.backdrop(store)
     cand, counts, comps = [], {"low": 0, "mid": 0, "high": 0, "unknown": 0, "early": 0, "micro": 0}, []
     for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
                         "FROM signals WHERE scan_id=? ORDER BY score DESC", (sid,)):
@@ -156,7 +158,8 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         counts["early"] += cs == "early"
         cand.append((r, d, cv, ck, cs, tr))
         comps.append({"symbol": r[2], "cap": cv, "theme": classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))["theme"],
-                      "token": r[0], "name": r[3], "age_h": r[11], "liq": r[6], "tweets": _tweet_urls(store, r[0])})
+                      "token": r[0], "name": r[3], "age_h": r[11], "liq": r[6], "vol_h1": r[8], "tweets": _tweet_urls(store, r[0]),
+                      **lore_mod.comp_extra(r[3] or r[2], r[2], store.lore_get(r[0]), store.conf_get(r[0]))})
     # a wider pool than 'top' is assessed (story research is cached), then the list is re-ranked with the story and cut to 'top' stories + a few no-story coins
     pool_n = max(top * 3, 60)
     shown = sorted([c for c in cand if c[5] in tiers], key=lambda c: -(c[0][4] + mc.boost(c[4])))[:pool_n]
@@ -194,6 +197,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         th = build_thesis({**s, "confirmation": conf}, allnarr)   # full thesis + narrative are served by /api/token/<addr>; the table gets the one-liners
         s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
         lv["thesis"]["conviction"] = th["conviction"]
+        lore_mod.finish_writeup(lv, th["conviction"])
         st_ = _story(store, s, allnarr, sid, now, conf)
         s["narrative"] = {"hook": st_["hook"], "status": st_["confirmation"]["status"], "providers": st_["confirmation"]["providers"],
                           "theme": st_["theme"], "copycats": any(a["kind"] == "copycats" for a in st_["attention"])}
@@ -219,7 +223,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
             "story": {"counts": dist, "hidden_default": dist["NONE"], "total": len(sigs), "with_story": shown_n},
             "cap": {"tiers": list(tiers), "low_max": None if lo_max == float("inf") else lo_max, "mid_max": mid_max, "early": min(ea, lo_max), "low": counts["low"], "mid": counts["mid"],
                     "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV},
-            "hints": hn.header(H, sigs),
+            "hints": hn.header(H, sigs), "top_meta": wu_mod.top_meta(comps),
             "headline": plain.headline(sigs, narr), "narratives": narr, "unthemed": unthemed, "signals": sigs, "categories": cats,
             "attribution": "Data by Coingecko API"}
 
@@ -282,9 +286,11 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
             store.lore_put(token, rec)
         except Exception:
             pass
+    lore_mod.backdrop(store)
     comps = [{"symbol": x[0], "cap": mc.of_detail(_j(x[2], {}))[0], "theme": classify(x[1], x[0], (_j(x[2], {}).get("enrich") or {}).get("category_ids"))["theme"],
-              "token": x[3], "name": x[1], "age_h": x[4], "liq": x[5], "tweets": _tweet_urls(store, x[3])}
-             for x in db.execute("SELECT symbol,name,detail,token,age_h,liq FROM signals WHERE scan_id=?", (sid,))]
+              "token": x[3], "name": x[1], "age_h": x[4], "liq": x[5], "vol_h1": x[6], "tweets": _tweet_urls(store, x[3]),
+              **lore_mod.comp_extra(x[1] or x[0], x[0], store.lore_get(x[3]), store.conf_get(x[3]))}
+             for x in db.execute("SELECT symbol,name,detail,token,age_h,liq,vol_h1 FROM signals WHERE scan_id=?", (sid,))]
     tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in allnarr}
     lv = _lore_for(store, tv, conf, now, comps, len(_copycats(db, sid, r[2], token)), tlab.get(c["theme"]), rec=rec or {})
     tv["narr_strength"] = lv["strength"]
@@ -294,6 +300,8 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     nv_, th_ = _story(store, tv, allnarr, sid, now, conf), build_thesis(tv, allnarr)
     lv["thesis"]["conviction"] = th_["conviction"]
     lv["thesis"]["conviction_basis"] = th_["conviction_basis"]
+    lore_mod.finish_writeup(lv, th_["conviction"])
+    lv.pop("wu_args", None)
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,

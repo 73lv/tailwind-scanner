@@ -142,9 +142,11 @@ def test_fresh_catalyst_with_a_second_source_is_strong_and_quotes_real_text():
                          "ts": (NOW - timedelta(hours=3)).isoformat(), "ago": "3h ago"}], "context": []}
     a = lore.assess(T(), rec, news, NOW, comps=[], copycats=0)
     assert a["strength"] == "STRONG" and a["has_story"] and a["rank_boost"] == 25
-    assert "Watcher Guru" not in a["catalyst"] and "quantum-resistant encryption" in a["catalyst"] and "10h ago" in a["catalyst"]     # the poster is a source link, not a 'driver'
+    assert "Watcher Guru" not in a["catalyst"] and "quantum-resistant encryption" in a["catalyst"] and "JUST IN" not in a["catalyst"]     # the poster is a source link, not a 'driver'
+    assert a["catalyst"].startswith("Post-Quantum Cat rides “Top AI & tech companies") and not any(w in a["catalyst"] for w in ("ago", "Why now", "meme coin"))
+    assert a["story"][0] == a["writeup"]["narrative"] and a["story"][0].startswith("Post-Quantum Cat, “The cat that survives Q-day”")      # straight with the narrative: name + tagline
     assert any("Watcher Guru" in s["label"] for s in a["sources"] if s["kind"] == "post")
-    assert 2 <= len(a["story"]) <= 3 and any("PQC" in x or "Post-Quantum" in x for x in a["story"])
+    assert 1 <= len(a["story"]) <= 3 and any("PQC" in x or "Post-Quantum" in x for x in a["story"])
     kinds = [s["kind"] for s in a["sources"]]
     assert "post" in kinds and "news" in kinds and all(s["url"] for s in a["sources"] if s["kind"] in ("post", "news"))
     assert "pqc.example.org" in " ".join(s["url"] or "" for s in a["sources"]) and a["points"] >= 50
@@ -154,9 +156,9 @@ def test_one_fresh_post_is_emerging_and_an_old_post_is_not_a_catalyst():
     rec, _ = gathered()
     rec["sites"] = []; rec["links"]["website"] = []; rec["links"]["telegram"] = []; rec["dex"] = None
     a = lore.assess(T(), rec, None, NOW)
-    assert a["strength"] == "EMERGING" and "Why now" in a["catalyst"]
+    assert a["strength"] == "EMERGING" and a["catalyst"].startswith("Post-Quantum Cat rides ") and "Why now" not in a["catalyst"]
     old = lore.assess(T(), rec, None, NOW + timedelta(days=90))
-    assert old["strength"] in ("THIN", "NONE") and "Lore:" in old["catalyst"] and "not a fresh catalyst" in old["catalyst"]
+    assert old["strength"] in ("THIN", "NONE") and "leans on an older post" in old["catalyst"] and "not a fresh catalyst" in old["catalyst"] and "ago" not in old["catalyst"]
 
 
 def test_links_and_a_description_without_a_catalyst_are_thin():
@@ -172,10 +174,10 @@ def test_narrative_is_in_our_own_words_and_never_pastes_a_token_page_or_site_des
     desc = "The pump.fun launchpad secured by Winternitz signatures. Quantum safe memes for everyone, forever."
     a = lore.assess(T(enrich={"description": desc}, theme="Tech / AI"), rec, None, NOW)
     text = " ".join(a["story"] + [a["thesis"]["play"]] + a["thesis"]["why"] + a["thesis"]["next"] + a["thesis"]["kills"])
-    for bad in ("Winternitz", "Quantum safe memes", "The cat that survives Q-day", "Token page", "token page", "Website:", "According to", "site says", "page says"):
+    for bad in ("Winternitz", "Quantum safe memes", "Token page", "token page", "Website:", "According to", "site says", "page says"):
         assert bad not in text, bad
-    assert a["story"][0].startswith("Post-Quantum Cat is a meme coin") and not a["story"][0].startswith(("Its ", "Website"))
-    assert a["thesis"]["play"].startswith("$PQC is riding the post it cites")                                    # the play opens the thesis
+    assert a["story"][0].startswith("Post-Quantum Cat, “The cat that survives Q-day”") and "Top AI & tech companies issue joint statement" in a["story"][0] and "meme coin" not in text and not a["story"][0].startswith(("Its ", "Website"))
+    assert a["thesis"]["play"].startswith("$PQC is the play on it")
     assert [s["kind"] for s in a["sources"]].count("profile") == 1 and all(s["title"] != desc for s in a["sources"])      # descriptions are evidence only
 
 
@@ -207,7 +209,7 @@ def test_thesis_has_a_play_why_next_and_kill_levels_from_real_numbers():
     comps = [{"symbol": "BIG", "cap": 400000.0, "theme": "Tech / AI"}, {"symbol": "OTHER", "cap": 500000.0, "theme": "Animal"}, {"symbol": "TINY", "cap": 70000.0, "theme": "Tech / AI"}]
     a = lore.assess(T(), rec, None, NOW, comps=comps, copycats=2)
     th = a["thesis"]
-    assert th["play"].startswith("$PQC is riding the post it cites, launched ") and "after it" in th["play"] and "2 copycats" in th["play"]
+    assert th["play"].startswith("$PQC is the play on it") and "after it" not in th["play"] and "2 copycats" in th["play"]
     assert any("BIG $400K" in x and "6.7x" in x for x in th["why"]) and not any("OTHER" in x or "TINY" in x for x in th["why"])
     assert any("$90K" in x for x in th["next"]) and any("$30K" in x for x in th["kills"]) and any("$36K" in x for x in th["kills"])
     assert any("12 tokens" in x for x in th["kills"])                                                 # serial launcher, from the Jupiter audit
@@ -270,16 +272,20 @@ def test_dashboard_lists_stories_first_and_keeps_no_story_coins_for_the_toggle()
 def test_telegram_alert_shows_the_narrative_the_play_and_clickable_sources():
     rec, _ = gathered()
     lv = lore.assess(T(), rec, None, NOW, comps=[], copycats=0)
+    lore.finish_writeup(lv, "MEDIUM")
     th = {"ca": MINT, "headline": "h", "conviction": "MEDIUM", "conviction_basis": ["score 55"], "bull": ["b"], "bear": ["r"], "invalidate": ["Liquidity falls below $30K"],
           "theme_context": {"theme": "Tech / AI", "primary": {"rank": 1, "of": 3, "label": "RISING", "velocity": {}}}, "profile": {}}
     v = {"token": MINT, "symbol": "PQC", "name": "PQC", "pool": "P", "price": 1.0, "score": 55.0, "stage": "BUILDING", "liq": 50000.0, "age_h": 9.0, "flags": [], "chg": {"h1": 12.0},
          "vol": {"h1": 20000.0, "h6": 40000.0}, "metrics": {}, "enrich": {"holder_count": 900}, "thesis": th, "narrative": None, "lore": lv, "cap_usd": 60000.0, "cap_kind": "MCap", "cap_status": "early"}
     card = alerts.make_card(v)
     m = alerts.telegram_message(card, "new_cross")
-    assert m["text"].split("\n")[1].startswith("<b>thesis:</b> ") and "Watcher Guru" not in m["text"] and "$PQC is riding" in m["text"] and "</b> · ⏱ 9h · " in m["text"].split("\n")[0] and "-old" not in m["text"] and "☠️ <b>Kills it:</b>" in m["text"] and "📈 <b>Why it can run:</b>" in m["text"] and "✅ <b>Confirms:</b>" in m["text"]
+    L = m["text"].split("\n")
+    assert L[1].startswith("Post-Quantum Cat, “The cat that survives Q-day”") and "Watcher Guru" not in m["text"] and "Why now" not in m["text"] and "meme coin" not in m["text"]
+    assert "</b> · ⏱ 9h · " in L[0] and "-old" not in m["text"] and "thesis:" not in m["text"] and not L[1].startswith("Early")
+    assert L[2].startswith("<b>Lead:</b> Post-Quantum Cat") and L[3].startswith("<b>Thesis:</b> ") and "Conviction is medium" in L[3] and "It dies if" in L[3]
     t = m["text"]
-    assert t.index("thesis:") < t.index("$PQC is riding") < t.index("📈") < t.index("✅") < t.index("☠️") < t.index("<code>")          # story, play, why, confirms, kills, then the CA
-    assert "Token page" not in t and "Website" not in t.split("📈")[0]
+    assert t.index("Post-Quantum Cat,") < t.index("<b>Lead:</b>") < t.index("<b>Thesis:</b>") < t.index("<code>")                 # narrative, lead, thesis, then the CA
+    assert "Token page" not in t and "📈" not in t and "☠️" not in t
     first = m["buttons"][-1]                                                                           # the sources are the last button row
     assert m["buttons"][0][0]["text"] == "Chart" and first[0]["url"] == TURL and first[0]["text"].startswith("𝕏") and all(b["url"].startswith("http") for b in first)
     assert len(m["text"]) < 3500 and card["lore"]["sources"][0]["url"] == TURL

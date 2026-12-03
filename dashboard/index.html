@@ -58,6 +58,7 @@ main{padding:6px 0 30px}
 .bd{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .coin .line{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);opacity:.85}
 .badge.ST-STRONG{background:var(--g);color:var(--gt)}.badge.ST-EMERGING{background:var(--blue-bg);color:var(--blue)}.badge.ST-THIN{background:var(--warn-bg);color:var(--warn)}.badge.ST-NONE{background:var(--panel2);color:var(--mut);border:1px solid var(--line)}
+.wu{margin:0 0 9px;font-size:14px;line-height:1.5}
 .coin .nar{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt)}.coin .nar div{margin:1px 0}.coin .nar .l0{opacity:.78}.coin.ns .nar{opacity:.6}
 .coin .srcs{grid-column:3/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:-2px}
 a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:0 9px;color:var(--blue);background:var(--panel);text-decoration:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}a.sc:hover{border-color:var(--blue)}
@@ -168,6 +169,8 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
 const $=s=>document.querySelector(s);
 const money=x=>x==null?"-":x>=1e9?"$"+(x/1e9).toFixed(1)+"B":x>=1e6?"$"+(x/1e6).toFixed(1)+"M":x>=1e3?"$"+(x/1e3).toFixed(1)+"K":"$"+Math.round(x);
 const vampB=v=>!v||!v.badge?"":v.role==="vamp"?`<span class="vmp" title="${esc(v.line||"A copy of an earlier token on the same story")}">🧛 Vamp</span>`:`<span class="vmp og" title="${esc((v.line||"First launched on this story")+"")}">👑 OG${v.copies_n?` · ${v.copies_n}`:""}</span>`;
+const fmtc=n=>n>=1e6?"$"+(n/1e6).toFixed(1)+"M":n>=1e3?"$"+(n/1e3).toFixed(n>=1e5?0:1)+"K":"$"+Math.round(n);
+const wuP=t=>esc(t||"").replace(/^(Lead:|Thesis:)/,"<b>$1</b>");
 const ageB=h=>h==null?"":`<span class="agb" title="How old the coin is (time since its pool was created)">⏱ ${h<1?Math.max(1,Math.round(h*60))+"m":h<48?Math.round(h)+"h":Math.round(h/24)+"d"}</span>`;
 const age=h=>h==null?"-":h<1?Math.round(h*60)+"m":h<48?h.toFixed(1)+"h":(h/24).toFixed(1)+"d";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -235,7 +238,7 @@ async function loadAlerts(){try{ALR=await (await fetch("/api/alerts?limit=40")).
 function draw(){drawHeader();drawThemes();drawChips();drawView()}
 function drawHeader(){const d=DATA;if(!d||d.empty||d.error){$("#headline").textContent=d&&d.empty?"Warming up: the first scan is running.":"Could not load data.";return}
   $("#wdot").className="dot"+(d.watcher.running?" on":"");$("#wdot").title=d.watcher.running?"Live: scanning every few minutes":"Watcher stopped";
-  $("#headline").textContent=(d.headline||{}).text||"";$("#headline").className="";
+  const tm=d.top_meta,tmL=tm?`<div style="font-weight:500;font-size:12.5px;margin-top:2px">🔥 Top narrative right now: <b>${esc(tm.name)}</b> · ${tm.n} coins · lead ${esc(tm.lead.symbol||"")}${tm.lead.cap?" "+esc(fmtc(tm.lead.cap))+" mcap":""}${tm.lead.vol_h1?", "+esc(fmtc(tm.lead.vol_h1))+" 1h volume":""}${tm.lead.liq?", "+esc(fmtc(tm.lead.liq))+" liquidity":""}</div>`:"";$("#headline").innerHTML=esc((d.headline||{}).text||"")+tmL;$("#headline").className="";
   $("#ref").textContent=`Scan ${Math.round(d.scan.age_s/60)} min ago · ${lagos(d.scan.ts)} Lagos`}
 function themeCounts(){const m={};((DATA||{}).signals||[]).forEach(s=>{if(realTheme(s.theme))m[s.theme]=(m[s.theme]||0)+1});return m}
 function drawThemes(){const el=$("#themes"),d=DATA;if(!d||d.empty||d.error||!(d.narratives||[]).length){el.style.display="none";return}
@@ -280,7 +283,7 @@ const logo=(s,cls)=>`<span class="lg">${safeUrl(s.image)?`<img src="${esc(s.imag
 function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font-size:11px">new</span>`;const w=84,h=30,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;
   const pts=v.map((x,i)=>(i*w/(v.length-1)).toFixed(1)+","+(h-3-((x-mn)/rg)*(h-6)).toFixed(1));
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts.join(" ")}" fill="none" stroke="${up?"var(--acc)":"var(--bad)"}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
-const SRCICON={og:"👑 ",post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
+const SRCICON={og:"↩ ",post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
 const srcShort=x=>({post:"post by "+((x.label.match(/\(@([^)]+)\)/)||[])[1]?"@"+x.label.match(/\(@([^)]+)\)/)[1]:"X"),site:"website"}[x.kind]||x.label.replace(/ \(.*\)$/,""));
 const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(x.label+": "+x.title)}" onclick="event.stopPropagation()">${SRCICON[x.kind]||"🔗 "}${esc(srcShort(x))} ↗</a>`;
 function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0;
@@ -290,7 +293,7 @@ function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
    <div class="bd">${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is: a fresh catalyst, independent sources, social presence, a live trend">${esc(k.strength_label)}</span>`:""}<span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
-   ${k.lore?`<div class="nar"><div><b>thesis:</b> ${(k.lore.story||[]).map(x=>esc(x)).join(" ")}</div></div>${(k.lore.sources||[]).filter(x=>safeUrl(x.url)).length?`<div class="srcs">${k.lore.sources.filter(x=>safeUrl(x.url)).slice(0,4).map(srcChip).join("")}</div>`:""}`:`<div class="line">${esc(k.line)}</div>`}
+   ${k.lore?`<div class="nar"><div>${esc(k.lore.first||(k.lore.story||[])[0]||"")}</div></div>${(k.lore.sources||[]).filter(x=>safeUrl(x.url)).length?`<div class="srcs">${k.lore.sources.filter(x=>safeUrl(x.url)).slice(0,4).map(srcChip).join("")}</div>`:""}`:`<div class="line">${esc(k.line)}</div>`}
    <div class="c3">${caShort(s.ca)}${k.early?`<span class="tag early" title="Market cap under the early sweet spot">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?`<span class="tag tier" title="Market-cap tier">${esc(k.tier_label)}</span>`:""}${k.hint?`<span class="tag hint ${k.hint.risk?"risk":""} ${k.hint.level==="weak"?"weak":""}" title="${esc((k.hint.level==="weak"?"Weak match (by name): ":"Narrative watch: ")+k.hint.text)}">📡 ${esc(k.hint.risk?k.hint.label:k.hint.level==="weak"?"Related meta":k.hint.label)}</span>`:""}${th?`<span class="tag">${esc(th)}</span>`:""}<span class="tag">${esc(k.stage)}</span></div></div>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
@@ -314,10 +317,9 @@ function narrativeBlock(d){const L=d.lore,k=d.card||{},p=d.plain||{story:[],why:
   const T=L.thesis||{};
   const li=a=>(a||[]).length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<div class="mut" style="font-size:13.5px">Nothing found.</div>`;
   /* order: narrative, the play, why it can run, what must happen next, what kills it, conviction. Sources come last (loreSources). */
-  return `<div class="sec th"><div class="thline"><b>thesis:</b> ${(L.story||[]).map(x=>esc(x)).join(" ")} ${L.strength!=="NONE"?`<b>${esc(T.play||"")}</b>`:""}</div>
-   <div style="margin:8px 0 0"><span class="badge ST-${esc(L.strength)}" style="text-transform:none;letter-spacing:0">${esc(L.label)}</span> ${(L.viral&&L.viral.is)?`<span class="tag" style="color:var(--blue);border-color:var(--blue)">Viral</span>`:""}</div>
-   ${L.strength!=="NONE"?`<h4>Why it can run</h4>${li(T.why)}<h4>What must happen next</h4>${li(T.next)}<h4>What kills it</h4>${li(T.kills)}`:`<h4>What kills it</h4>${li(T.kills)}`}
-   <h4>Conviction</h4><div style="font-size:14px"><b>${esc(k.conviction||"")}</b> <span class="mut">· ${esc((((d.thesis||{}).conviction_basis)||[]).join("; "))}</span></div></div>`}
+  const W=L.writeup||{};
+  return `<div class="sec th"><p class="wu">${wuP(W.narrative)}</p>${W.lead?`<p class="wu">${wuP(W.lead)}</p>`:""}${W.thesis?`<p class="wu">${wuP(W.thesis)}</p>`:""}
+   <div style="margin:8px 0 0"><span class="badge ST-${esc(L.strength)}" style="text-transform:none;letter-spacing:0">${esc(L.label)}</span> ${(L.viral&&L.viral.is)?`<span class="tag" style="color:var(--blue);border-color:var(--blue)">Viral</span>`:""}</div></div>`}
 function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
   return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>
    ${Object.keys(L.failed||{}).length?`<div class="mut" style="font-size:12px;margin-bottom:6px">Could not reach: ${Object.entries(L.failed).map(([k,v])=>esc(k.replace("_"," ")+" ("+v+")")).join(", ")}. It is retried on the next scans, so the rating can improve.</div>`:""}

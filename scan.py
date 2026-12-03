@@ -96,12 +96,14 @@ def run(args, store: Store, quiet=False):
         order = {"low": 0, "mid": 1, "high": 2}                 # Low cap first (the main list), then Mid, then High; best score first inside a tier; unknown market cap is skipped
         cands = sorted([r for r in pool if mcap.tier(r.get("cap_usd")) in order], key=lambda r: (order[mcap.tier(r.get("cap_usd"))], -r["sig"]["score"]))
         lore_stats = lore.collect(store, cands, now, log=log)
+    lore.backdrop(store)                                # BTC / SOL 24h move for the narrative's market backdrop (one cached CoinGecko call per half hour)
     by_sym: dict[str, list] = {}
     for r in pool:
         by_sym.setdefault(r["symbol"].upper(), []).append(r)
     def _comps_of(rows):                                # themes + the scan peers that vamp / OG detection compares against
         return [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme"), "token": r["token"], "name": r.get("name"), "age_h": r.get("age_h"), "liq": r.get("liq"),
-                 "tweets": [x["url"] for x in ((r.get("lore") or {}).get("tweets") or [])]} for r in rows]
+                 "tweets": [x["url"] for x in ((r.get("lore") or {}).get("tweets") or [])], "vol_h1": (r.get("vol") or {}).get("h1"),
+                 **lore.comp_extra(r.get("name") or r["symbol"], r["symbol"], r.get("lore"), r.get("confirmation"))} for r in rows]
     comps = _comps_of(pool)
     nvir = nev = 0
     for r in pool:                                      # Viral is decided from the story evidence (fresh catalyst + trending signals), not from the name
@@ -134,6 +136,7 @@ def run(args, store: Store, quiet=False):
             {"name": prim["name"], "rank": prim["rank"], "of": prim["of"], "label": prim["label"]} if prim else None, now)
         r["thesis"] = build_thesis(tv, narr)
         r["lore_view"]["thesis"]["conviction"] = r["thesis"]["conviction"]
+        lore.finish_writeup(r["lore_view"], r["thesis"]["conviction"])         # the Thesis block quotes the final conviction
     picks = [r for r in pool if mcap.is_pick(r)]
     dist = {k: len([r for r in picks if r["narr_strength"] == k]) for k in ("STRONG", "EMERGING", "THIN", "NONE")}
     log(f"  narrative strength of the {len(picks)} picks: " + ", ".join(f"{lore.LABEL[k]} {v}" for k, v in dist.items()))

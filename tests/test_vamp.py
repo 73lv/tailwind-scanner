@@ -54,10 +54,12 @@ def test_the_thesis_names_the_original_with_mcap_and_short_ca_and_links_to_it():
     a = _vamp_view()
     v = a["vamp"]
     assert v["role"] == "vamp" and v["badge"] == "Vamp" and v["og"]["symbol"] == "PQC"
-    line = next(x for x in a["story"] if x.startswith("It is a vamp of the original $PQC"))
-    assert f"mcap {mc.fmt(304637.0)}" in line and "CA kQ7v…ORIG" in line and "launched first" in line
-    assert a["sources"][0]["kind"] == "og" and a["sources"][0]["url"].endswith(OG_CA) and a["sources"][0]["label"] == "OG $PQC"
-    assert a["thesis"]["kills"][0].startswith("Attention flows to the OG: $PQC") and a["thesis"]["play"].endswith("launched 34 min after it.") and "vamp" not in a["thesis"]["play"]
+    assert a["story"][0].startswith("Post-Quantum Cat, “The cat that survives Q-day”")
+    assert f"It is a vamp of $PQC ({mc.fmt(304637.0)})" in a["writeup"]["thesis"]                                           # short: ticker and market cap, in the Thesis block
+    og = next(s for s in a["sources"] if s["kind"] == "og")
+    assert og["url"].endswith(OG_CA) and og["label"] == "Original $PQC" and "CA kQ7v…ORIG" in og["title"]                     # the CA lives on the link
+    assert a["sources"][0]["kind"] == "post" and "OG" not in a["sources"][0]["label"] and all("OG" not in s["label"] for s in a["sources"])
+    assert a["thesis"]["kills"][0].startswith("Attention flows to the OG: $PQC") and a["thesis"]["play"] == "$PQC is the play on it."
     assert "only coin with this name" not in a["thesis"]["play"]
     assert len(a["story"]) <= 3 and "-old" not in " ".join(a["story"])                                                    # still no age phrases in the thesis
 
@@ -67,7 +69,7 @@ def test_the_og_is_marked_and_the_copycat_count_is_kept():
     peers = [peer("A" * 44, "PQC", "Post-Quantum Cat", 5), peer("B" * 44, "PQC", "Post-Quantum Cat", 2)]
     a = lore.assess(T(age_h=20.0), rec, None, NOW, comps=peers, copycats=2)
     v = a["vamp"]
-    assert v["role"] == "og" and v["badge"] == "OG" and v["copies_n"] == 2 and any(x.startswith("It is the OG") and "2 vamps" in x for x in a["story"])
+    assert v["role"] == "og" and v["badge"] == "OG" and v["copies_n"] == 2 and "It is the OG: the vamps" in a["writeup"]["thesis"]
     assert any(k.startswith("Vamps split the attention: 2 copies") for k in a["thesis"]["kills"]) and "vamp" not in a["thesis"]["play"]
     assert any(w.startswith("First mover") for w in a["thesis"]["why"])
     solo = lore.assess(T(), rec, None, NOW, comps=[], copycats=0)["vamp"]
@@ -122,15 +124,15 @@ def test_telegram_header_and_buttons_show_vamp_and_og():
         return alerts.telegram_message(alerts.make_card(v), "new_cross")
     m = msg([peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=304637.0)], 0)
     head = m["text"].split("\n")[0]
-    assert "· ⏱ 9h · 🧛 Vamp of $PQC" in head and "It is a vamp of the original $PQC" in m["text"] and "Attention flows to the OG" in m["text"] + " " + str(m)
-    assert any(b["text"] == "👑 OG $PQC" and b["url"].endswith(OG_CA) for row in m["buttons"] for b in row)
+    assert "· ⏱ 9h · 🧛 Vamp of $PQC" in head and "It is a vamp of $PQC ($305K)" in m["text"] and "<b>Thesis:</b>" in m["text"]
+    assert any(b["text"] == "↩ Original $PQC" and b["url"].endswith(OG_CA) for row in m["buttons"] for b in row)
     m2 = msg([peer("A" * 44, "PQC", "Post-Quantum Cat", 5), peer("B" * 44, "PQC", "Post-Quantum Cat", 2)], 2, age_h=20.0)
     assert "· 👑 OG · 2 vamps" in m2["text"].split("\n")[0]
 
 
 def test_dashboard_rows_and_detail_carry_the_vamp_badge():
     html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard", "index.html"), encoding="utf-8").read()
-    assert "${vampB((s.card.lore||{}).vamp)}" in html and "${vampB(((d.lore||{}).vamp))}" in html and 'og:"👑 "' in html
+    assert "${vampB((s.card.lore||{}).vamp)}" in html and "${vampB(((d.lore||{}).vamp))}" in html and 'og:"↩ "' in html
     assert html.index("ageB(d.age_h)") < html.index("vampB(((d.lore||{}).vamp))") < html.index("narrativeBlock(d)}")
     with tempfile.TemporaryDirectory() as d:
         st = seeded(d)

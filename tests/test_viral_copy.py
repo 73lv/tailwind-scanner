@@ -88,11 +88,11 @@ def test_telegram_puts_the_full_address_in_a_tap_to_copy_code_span():
         assert f"<code>{ca}</code>" in m["text"], trig
 
 
-def test_thesis_block_opens_with_the_literal_label_and_sources_come_last():
-    assert HTML.count("<b>thesis:</b>") == 2                                              # coin row and coin detail
-    i = HTML.index('<div class="thline"><b>thesis:</b>')
-    assert HTML.index("Why it can run", i) < HTML.index("What kills it", i) < HTML.index("loreSources(d)", i) < HTML.index("Warning signs")
-    assert "Token page" not in HTML[i:i + 600] and "Website:" not in HTML[i:i + 600]
+def test_detail_shows_three_blocks_and_sources_come_last():
+    assert "<b>thesis:</b>" not in HTML and "wuP(W.narrative)" in HTML and "wuP(W.lead)" in HTML and "wuP(W.thesis)" in HTML
+    i = HTML.index("wuP(W.narrative)")
+    assert i < HTML.index("wuP(W.lead)") < HTML.index("wuP(W.thesis)") < HTML.index("loreSources(d)") < HTML.index("Warning signs")
+    assert "k.lore.first" in HTML and "Top narrative right now" in HTML
 
 
 def test_thesis_has_no_age_launchpad_or_poster_and_age_sits_in_the_header():

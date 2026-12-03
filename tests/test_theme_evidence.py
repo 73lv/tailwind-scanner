@@ -32,7 +32,7 @@ def test_the_inu_suffix_gives_animal_by_name_but_the_cited_post_decides():
     et = a["evidence_theme"]
     assert et and et["theme"] == "Tech / AI" and "cryptography" in et["hits"] and "post it cites" in et["where"]
     story = " ".join(a["story"])
-    assert "Tech / AI angle (cryptography in the post it cites)" in story
+    assert story.startswith("Quantum Inu. Its X post says “Very important to upgrade your cryptography.") and "meme coin" not in story and "trading in the" not in story
     assert "Shiba" not in story and "dog" not in story.lower()                                      # no 'nod to a Shiba Inu / dog-meme' line
     r = {"theme": "Animal", "themes": ["Animal"]}
     assert lore.apply_evidence_theme(r, et) == 1
@@ -77,7 +77,7 @@ def test_dashboard_overview_and_detail_re_theme_a_coin_from_its_post():
         s0 = overview(st, d)["signals"][0]
         assert s0["theme"] == "Tech / AI" and s0["card"]["theme"] == "Tech / AI" and s0["theme_evidence"][0].startswith("story evidence:")
         det = token_detail(st, None, "T" * 32)
-        assert det["card"]["theme"] == "Tech / AI" and "Tech / AI angle" in " ".join(det["lore"]["story"])
+        assert det["card"]["theme"] == "Tech / AI" and "Its X post says" in det["lore"]["writeup"]["narrative"]
 
 
 if __name__ == "__main__":
