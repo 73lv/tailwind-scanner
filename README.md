@@ -2,7 +2,7 @@
 
 **Tailwind** is a Solana memecoin **early-narrative scanner** built for the CoinGecko API x Superteam *Long Tail* hackathon (Trading track).
 It watches CoinGecko's onchain data for Solana, scores every token with a transparent 0-100 signal, groups tokens into **narratives**
-(AI, dogs, politics, tokenized stocks, CoinGecko categories...), and shows which themes are *accelerating* compared with 30 minutes ago, so a
+(AI, animal meta, politics, tokenized stocks, CoinGecko categories...), and shows which themes are *accelerating* compared with 30 minutes ago, so a
 trader can spot a narrative **before it peaks**. Risk is never hidden: each signal carries flags (thin liquidity, bot-like flow, holder
 concentration, mint/freeze authority, already overextended...). Built for paper trading first.
 
