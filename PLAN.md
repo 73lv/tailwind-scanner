@@ -32,7 +32,7 @@ SQLite for snapshots + paper trades · optional LLM summary via any API. API key
 | 4 Dec | **DONE 3 Dec:** key verified on pro host (500 rpm); token info, top-holders concentration flags, category momentum + discovery added. |
 | 5 Dec | **DONE 3 Dec:** SQLite store + 5-min watcher running in background; velocity vs 30 min ago. |
 | 6-7 Dec | Pool OHLCV sparklines + stage refinement; calibrate weights against stored data. |
-| 8-9 Dec | Web dashboard (narrative cards, signal table, score breakdown drawer, risk flags, attribution footer). |
+| 8-9 Dec | **DONE 3 Dec:** web dashboard (narrative cards with velocity, category momentum, signal table, token drawer with OHLCV candles, attribution footer). |
 | 10 Dec | Paper-trade ledger + Jupiter quote link + wallet connect. |
 | 11 Dec | Backtester over stored snapshots/OHLCV; results page with fees/slippage assumptions shown. |
 | 12 Dec | Optional AI plain-language summary per signal (grounded in the numbers only). Deploy live demo. (Key form deadline 12 Dec 23:59 UTC.) |
