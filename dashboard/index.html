@@ -305,6 +305,7 @@ function narrativeBlock(d){const L=d.lore,k=d.card||{},p=d.plain||{story:[],why:
    ${(L.story||[]).map(x=>`<div class="nl">${esc(x)}</div>`).join("")}
    ${srcs.length?`<h4>Sources (click to check)</h4><ul>${srcs.map(srow).join("")}</ul>`:`<div class="mut" style="font-size:13px;margin-top:6px">No sources found: nothing was invented to fill the gap.</div>`}
    ${links.length?`<div style="margin-top:6px;font-size:13.5px">${links.join(" · ")}</div>`:""}
+   ${Object.keys(L.failed||{}).length?`<div class="mut" style="font-size:12px;margin-top:6px">Could not reach: ${Object.entries(L.failed).map(([k,v])=>esc(k.replace("_"," ")+" ("+v+")")).join(", ")}. It is retried on the next scans, so the rating can improve.</div>`:""}
    <details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why this rating (${L.points} points)</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details></div>
   <div class="sec th"><h3>Thesis</h3><div class="play">${esc(T.play||"")}</div>
    <h4>Why it can run</h4>${li(T.why)}<h4>What must happen next</h4>${li(T.next)}<h4>What kills it</h4>${li(T.kills)}

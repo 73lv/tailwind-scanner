@@ -306,7 +306,13 @@ def collect(store, rows: list[dict], now: datetime | None = None, max_n: int | N
                     r["lore"] = rec
                     stats["researched"] += 1
     stats["http_calls"] = CALLS["n"] - c0
-    log(f"  lore: {stats['researched']} researched, {stats['cached']} from cache, {stats['skipped']} beyond the per-scan limit, {stats['http_calls']} free HTTP calls (no CoinGecko credits)")
+    fails: dict[str, int] = {}
+    for r in rows:
+        for k, v in ((r.get("lore") or {}).get("failed") or {}).items():
+            fails[f"{k} {v}"] = fails.get(f"{k} {v}", 0) + 1
+    stats["failed"] = fails
+    log(f"  lore: {stats['researched']} researched, {stats['cached']} from cache, {stats['skipped']} beyond the per-scan limit, {stats['http_calls']} free HTTP calls (no CoinGecko credits)"
+        + (f"; unreachable: {fails}" if fails else ""))
     return stats
 
 
@@ -542,7 +548,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     cap, liq, v1 = t.get("cap_usd"), t.get("liq"), t.get("vol_h1")
     th = _thesis(t, rec, jup, tw, fresh_tw, nw, h, hint_risk, strength, cw, comps or [], copycats, cap, liq, v1, now, tweets)
     return {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
-            "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "thesis": th,
+            "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
             "rank_boost": RANK_BOOST[strength], "live_trend": live_trend}
 
 
