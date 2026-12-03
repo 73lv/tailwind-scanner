@@ -223,6 +223,8 @@ def test_punchy_slogans_only_and_never_a_pasted_description():
     assert "first-of-its-kind" not in n and "“" not in n.split(".")[0]                                         # the description is evidence, not the tagline
     slogan = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "PQC — The cat that survives Q-day", "description": long_desc}]})["writeup"]["narrative"]
     assert slogan.startswith("Post-Quantum Cat, “The cat that survives Q-day”")                                  # the name prefix of a page title is stripped, the slogan kept
+    same = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "Post-Quantum Cat", "description": "The Post-Quantum Cat"}]})["writeup"]["narrative"]
+    assert same.startswith("Post-Quantum Cat, a ") or same.startswith("Post-Quantum Cat.") or "“The Post-Quantum Cat”" not in same      # 'The' + the name is not a slogan
     d = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "x", "description": long_desc}]})["writeup"]["narrative"]
     assert d.startswith("Post-Quantum Cat") and "first-of-its-kind" not in d and "“" not in d.split(".")[0]                       # own words or nothing
 

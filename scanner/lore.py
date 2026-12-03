@@ -818,8 +818,9 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
                 return c_
         return None
     def norm_ne(c_, n_, s_):
-        k = re.sub(r"[^a-z0-9]", "", c_.lower())
-        return k not in (re.sub(r"[^a-z0-9]", "", (n_ or "").lower()), re.sub(r"[^a-z0-9]", "", (s_ or "").lower()))
+        def _k(x_):
+            return re.sub(r"[^a-z0-9]", "", re.sub(r"^\s*the\s+", "", (x_ or "").lower()))
+        return _k(c_) not in (_k(n_), _k(s_))
     tagline = _tag(site_desc, desc, site_title)
     descriptor = wu_mod.THEME_DESC.get((et_view or {}).get("theme")) if et_view else None
     meta_extra = [wu_mod.trend_line(h_) for h_ in trend_hits[:1]] + [wu_mod.press_line(x, ph) for x, ph in press[:1]]
