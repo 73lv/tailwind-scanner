@@ -132,7 +132,7 @@ class Store:
         def detail(r):
             e = {k: v for k, v in (r.get("enrich") or {}).items() if k != "categories"}
             return json.dumps({"sub": r["sig"]["sub"], "metrics": r["sig"]["metrics"], "chg": r["chg"], "fdv": r.get("fdv"), "mcap": r.get("mcap"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"), "image": r.get("image"),
-                               "txns_h1": r["buys"]["h1"] + r["sells"]["h1"], "traders_h1": r["traders"]["h1"],
+                               "txns_h1": r["buys"]["h1"] + r["sells"]["h1"], "buys_h1": r["buys"]["h1"], "sells_h1": r["sells"]["h1"], "dex_id": r.get("dex_id"), "traders_h1": r["traders"]["h1"],
                                "url": r.get("url"), "themes": r.get("themes", []), "theme": r.get("theme"),
                                "theme_evidence": r.get("theme_evidence", []), "enrich": e,
                                "cg_categories": r.get("cg_categories", []), "vol": r["vol"],

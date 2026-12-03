@@ -203,6 +203,18 @@ def test_geckoterminal_pool_fills_venue_moves_and_trades_when_dexscreener_is_rat
     assert "on PumpSwap." in L and "Up 11% in 5 minutes and down 15% in 1 hour, 2,989 buys vs 2,394 sells." in L
 
 
+def test_scan_data_fills_venue_moves_and_trades_when_both_dex_lookups_fail():
+    reset()
+    L = view(rec_patch={"dex": None}, t_patch={"dex_id": "pumpswap", "chg_m5": 12.0, "chg_h1": -30.0, "buys_h1": 100, "sells_h1": 60})["writeup"]["lead"]
+    assert "on PumpSwap." in L and "Up 12% in 5 minutes and down 30% in 1 hour, 100 buys vs 60 sells." in L
+
+
+def test_a_site_tagline_that_says_meme_coin_is_never_quoted():
+    reset()
+    lv = view(rec_patch={"sites": [{"ok": True, "host": "mars.xyz", "url": "https://mars.xyz", "title": "Marscoin", "description": "$MARS fan-made Solana meme token on pump.fun. Join us."}]})
+    assert "meme" not in lv["writeup"]["narrative"].lower() and "meme" not in lv["writeup"]["first"].lower()
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):

@@ -765,7 +765,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
             c_ = _clean(c_, 200) if c_ else ""
             m_ = re.match(r"(.+?[.!?])(\s|$)", c_)
             c_ = (m_.group(1) if m_ else c_).strip(" .!")
-            if len(c_) >= 8 and not re.search(r"https?://|\.com\b", c_) and norm_ne(c_, name, sym):
+            if len(c_) >= 8 and not re.search(r"https?://|\.com\b|meme ?(coin|token)", c_, re.I) and norm_ne(c_, name, sym):
                 return c_ if len(c_) <= 70 else c_[:70].rsplit(" ", 1)[0].rstrip(",;:-")
         return None
     def norm_ne(c_, n_, s_):

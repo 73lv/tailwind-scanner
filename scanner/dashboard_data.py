@@ -170,7 +170,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
                      "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
                      "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"), "vol": d.get("vol", {}),
-                     "chg": d.get("chg", {}), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "cap_usd": cv, "cap_kind": ck, "cap_status": cs, "cap_tier": tr,
+                     "chg": d.get("chg", {}), "chg_m5": (d.get("chg") or {}).get("m5"), "dex_id": d.get("dex_id"), "buys_h1": d.get("buys_h1"), "sells_h1": d.get("sells_h1"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "cap_usd": cv, "cap_kind": ck, "cap_status": cs, "cap_tier": tr,
                      "cg_categories": d.get("cg_categories", []), "image": d.get("image"),
                      "sources": d.get("sources"), "n_pools": d.get("n_pools")})
         c = classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))     # theme computed on the fly, same rules as the scanner
@@ -275,7 +275,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     cap_v, cap_k = mc.of_detail(d)
     tv = {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
           "price": r[8], "fdv": d.get("fdv"), "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": mc.status(cap_v), "cap_tier": mc.tier(cap_v), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,
-          "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
+          "chg_h1": (d.get("chg") or {}).get("h1"), "chg_m5": (d.get("chg") or {}).get("m5"), "dex_id": d.get("dex_id"), "buys_h1": d.get("buys_h1"), "sells_h1": d.get("sells_h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
           "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "image": d.get("image"), "velocity": trow[0]["velocity"]}
     hn.apply(tv, None, now)                            # optional narrative feed (NARRATIVE_HINTS_PATH)
     conf = tv["confirmation"]

@@ -44,6 +44,7 @@ def normalise(pool: dict, tokens: dict, source: str, now: datetime) -> dict | No
         "pool": a["address"], "pair": a["name"], "symbol": sym, "name": name,
         "token": tok.get("address") or rel.get("id", "").replace("solana_", ""),
         "age_h": age_h, "created": a.get("pool_created_at"),
+        "dex_id": ((pool.get("relationships") or {}).get("dex") or {}).get("data", {}).get("id"),
         "price_usd": f(a.get("base_token_price_usd")),
         "fdv": f(a.get("fdv_usd"), None) if a.get("fdv_usd") else None,
         "mcap": f(a.get("market_cap_usd"), None) if a.get("market_cap_usd") else None,     # GeckoTerminal market_cap_usd (usually null for fresh pools)

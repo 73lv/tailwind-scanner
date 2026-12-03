@@ -149,7 +149,7 @@ def narrative(name: str, tagline: str | None, meta: dict | None, symbol: str, po
 def lead(name: str, t: dict, dex: dict | None, jup: dict | None, rug: dict | None, e: dict) -> str | None:
     bits = []
     first = f"Lead: {name}"
-    v = venue_name((dex or {}).get("dex_id"))
+    v = venue_name((dex or {}).get("dex_id") or t.get("dex_id"))
     first += f" on {v}." if v else "."
     bits.append(first)
     cap = t.get("cap_usd")
@@ -175,6 +175,8 @@ def lead(name: str, t: dict, dex: dict | None, jup: dict | None, rug: dict | Non
         mv.append(f"{abs(h1):.0f}% in 1 hour" if mv and (m5 >= 0) == (h1 >= 0) else f"{'up' if h1 >= 0 else 'down'} {abs(h1):.0f}% in 1 hour" if mv else f"{'Up' if h1 >= 0 else 'Down'} {abs(h1):.0f}% in 1 hour")
     tx = (dex or {}).get("txns") or {}
     br = (t.get("metrics") or {}).get("buy_ratio_1h")
+    if tx.get("buys") is None and t.get("buys_h1") is not None and t.get("sells_h1") is not None:
+        tx = {"buys": t["buys_h1"], "sells": t["sells_h1"]}
     if tx.get("buys") is not None and tx.get("sells") is not None:
         mv_txt = f"{tx['buys']:,} buys vs {tx['sells']:,} sells"
     elif br is not None:
