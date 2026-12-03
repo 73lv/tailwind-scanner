@@ -1,0 +1,5396 @@
+{
+  "project": "Tailwind",
+  "attribution": "Data by Coingecko API",
+  "scanned_at": "2026-12-03T00:47:32.583301+00:00",
+  "mode": "coingecko-pro",
+  "sources": {
+    "coingecko-pro": 11
+  },
+  "all_calls_coingecko": true,
+  "history": {
+    "history_scans": 4,
+    "lookback_min": 5,
+    "ref_scan": "2026-12-03T00:42:15.053804+00:00"
+  },
+  "categories": [
+    {
+      "id": "pepe",
+      "name": "Pepe",
+      "vol_chg_h1": 2919.45,
+      "vol_chg_h6": 188.69,
+      "h24_volume": 12615498.84,
+      "h24_tx": 97001
+    },
+    {
+      "id": "justice-themed",
+      "name": "Justice Themed",
+      "vol_chg_h1": 187.68,
+      "vol_chg_h6": 55.59,
+      "h24_volume": 6112453.76,
+      "h24_tx": 78501
+    },
+    {
+      "id": "dog",
+      "name": "Dog",
+      "vol_chg_h1": 165.48,
+      "vol_chg_h6": 136.21,
+      "h24_volume": 19825305.7,
+      "h24_tx": 230717
+    },
+    {
+      "id": "stock-paired-tokens",
+      "name": "Stock Paired Tokens",
+      "vol_chg_h1": 65.06,
+      "vol_chg_h6": 45.3,
+      "h24_volume": 7114537.44,
+      "h24_tx": 88213
+    },
+    {
+      "id": "simply-drawn",
+      "name": "Simply Drawn",
+      "vol_chg_h1": 58.61,
+      "vol_chg_h6": 328093.4,
+      "h24_volume": 2626274.26,
+      "h24_tx": 29157
+    },
+    {
+      "id": "baby",
+      "name": "Baby",
+      "vol_chg_h1": 37.12,
+      "vol_chg_h6": 2207.58,
+      "h24_volume": 1996425.33,
+      "h24_tx": 32076
+    },
+    {
+      "id": "ai-agents",
+      "name": "Ai Agents",
+      "vol_chg_h1": 19.37,
+      "vol_chg_h6": 154.37,
+      "h24_volume": 38803334.16,
+      "h24_tx": 340003
+    },
+    {
+      "id": "defi",
+      "name": "Defi",
+      "vol_chg_h1": 7.11,
+      "vol_chg_h6": 64.4,
+      "h24_volume": 66764346.5,
+      "h24_tx": 1015276
+    },
+    {
+      "id": "with-something",
+      "name": "With Something",
+      "vol_chg_h1": 6.07,
+      "vol_chg_h6": 113.82,
+      "h24_volume": 7831199.96,
+      "h24_tx": 165190
+    },
+    {
+      "id": "ape",
+      "name": "Ape",
+      "vol_chg_h1": -3.32,
+      "vol_chg_h6": 575.97,
+      "h24_volume": 17141177.3,
+      "h24_tx": 17404
+    }
+  ],
+  "narratives": [
+    {
+      "narrative": "AI / agents",
+      "score": 55.6,
+      "members": 2,
+      "vol_h1": 535179.1554228935,
+      "vol_accel": 1.93,
+      "early_share": 1.0,
+      "share_of_volume": 14.5,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "GROKIA",
+          46.6,
+          "BUILDING"
+        ],
+        [
+          "AGI",
+          44.5,
+          "BUILDING"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": true,
+        "score_delta": null,
+        "members_delta": 2,
+        "vol_pct": null,
+        "label": "NEW"
+      }
+    },
+    {
+      "narrative": "\u201comni\u201d cluster",
+      "score": 53.9,
+      "members": 3,
+      "vol_h1": 1458211.760190986,
+      "vol_accel": 2.07,
+      "early_share": 0.67,
+      "share_of_volume": 39.5,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "Omni",
+          42.4,
+          "BUILDING"
+        ],
+        [
+          "Omni",
+          39.3,
+          "BUILDING"
+        ],
+        [
+          "Omni",
+          36.8,
+          "EXTENDED"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": 16.0,
+        "members_delta": 1,
+        "vol_pct": 214.2,
+        "label": "RISING"
+      }
+    },
+    {
+      "narrative": "Dogs",
+      "score": 43.8,
+      "members": 3,
+      "vol_h1": 136285.00227240138,
+      "vol_accel": 2.66,
+      "early_share": 0.33,
+      "share_of_volume": 3.7,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "AGI",
+          44.5,
+          "BUILDING"
+        ],
+        [
+          "SI",
+          33.2,
+          "MATURE"
+        ],
+        [
+          "Bonk",
+          0.0,
+          "MATURE"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": 12.7,
+        "members_delta": 0,
+        "vol_pct": 123.5,
+        "label": "RISING"
+      }
+    },
+    {
+      "narrative": "\u201cbuffett\u201d cluster / \u201cbuffettcoin\u201d",
+      "score": 41.0,
+      "members": 3,
+      "vol_h1": 201011.6741989298,
+      "vol_accel": 1.48,
+      "early_share": 0.67,
+      "share_of_volume": 5.4,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "BUFFETT",
+          43.5,
+          "EARLY"
+        ],
+        [
+          "BUFFETT",
+          21.0,
+          "EXTENDED"
+        ],
+        [
+          "BUFFETT",
+          0.0,
+          "BUILDING"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": -2.4,
+        "members_delta": 1,
+        "vol_pct": 32.0,
+        "label": "STEADY"
+      }
+    },
+    {
+      "narrative": "\u201cwarren\u201d cluster",
+      "score": 36.0,
+      "members": 2,
+      "vol_h1": 36704.1756418154,
+      "vol_accel": 0.78,
+      "early_share": 1.0,
+      "share_of_volume": 1.0,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "Warren",
+          41.6,
+          "BUILDING"
+        ],
+        [
+          "BUFFET",
+          5.5,
+          "BUILDING"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": -0.2,
+        "members_delta": 0,
+        "vol_pct": 8.6,
+        "label": "STEADY"
+      }
+    },
+    {
+      "narrative": "Tokenized stocks / RWA",
+      "score": 35.5,
+      "members": 2,
+      "vol_h1": 103324.68025294281,
+      "vol_accel": 3.02,
+      "early_share": 0.0,
+      "share_of_volume": 2.8,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "NOF",
+          25.6,
+          "EXTENDED"
+        ],
+        [
+          "STONK",
+          23.2,
+          "MATURE"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": -4.4,
+        "members_delta": 0,
+        "vol_pct": 69.5,
+        "label": "STEADY"
+      }
+    },
+    {
+      "narrative": "\u201cjellykit\u201d cluster",
+      "score": 26.9,
+      "members": 2,
+      "vol_h1": 61075.369948512205,
+      "vol_accel": 0.57,
+      "early_share": 0.5,
+      "share_of_volume": 1.7,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "Jellykit",
+          26.4,
+          "FADING"
+        ],
+        [
+          "Jellykit",
+          10.8,
+          "BUILDING"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": true,
+        "score_delta": null,
+        "members_delta": 2,
+        "vol_pct": null,
+        "label": "NEW"
+      }
+    },
+    {
+      "narrative": "CG: Charms Character",
+      "score": 21.6,
+      "members": 2,
+      "vol_h1": 57482.8748223597,
+      "vol_accel": 0.92,
+      "early_share": 0.0,
+      "share_of_volume": 1.6,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "TRUMP",
+          13.8,
+          "MATURE"
+        ],
+        [
+          "SPX",
+          11.7,
+          "MATURE"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": true,
+        "score_delta": null,
+        "members_delta": 2,
+        "vol_pct": null,
+        "label": "NEW"
+      }
+    },
+    {
+      "narrative": "\u201csecurities\u201d cluster / \u201cbackpack\u201d",
+      "score": 21.4,
+      "members": 2,
+      "vol_h1": 607642.6349563522,
+      "vol_accel": 0.56,
+      "early_share": 0.0,
+      "share_of_volume": 16.5,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "ANT",
+          23.2,
+          "MATURE"
+        ],
+        [
+          "SPCX",
+          12.1,
+          "MATURE"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": -1.1,
+        "members_delta": -1,
+        "vol_pct": -5.0,
+        "label": "STEADY"
+      }
+    },
+    {
+      "narrative": "Space / sci-fi",
+      "score": 16.3,
+      "members": 2,
+      "vol_h1": 90659.60550551719,
+      "vol_accel": 0.29,
+      "early_share": 0.0,
+      "share_of_volume": 2.5,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "SPCX",
+          12.1,
+          "MATURE"
+        ],
+        [
+          "SPCXx",
+          11.3,
+          "FADING"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": -1.3,
+        "members_delta": -1,
+        "vol_pct": -6.1,
+        "label": "STEADY"
+      }
+    },
+    {
+      "narrative": "\u201cxstock\u201d cluster",
+      "score": 14.0,
+      "members": 2,
+      "vol_h1": 28658.371550531498,
+      "vol_accel": 0.38,
+      "early_share": 0.0,
+      "share_of_volume": 0.8,
+      "delta_vs_last_scan": null,
+      "top": [
+        [
+          "SPCXx",
+          11.3,
+          "FADING"
+        ],
+        [
+          "BRK.Bx",
+          0.0,
+          "FADING"
+        ]
+      ],
+      "velocity": {
+        "since": "2026-12-03T00:42:15.053804+00:00",
+        "new": false,
+        "score_delta": 3.0,
+        "members_delta": 0,
+        "vol_pct": 0.4,
+        "label": "STEADY"
+      }
+    }
+  ],
+  "signals": [
+    {
+      "pool": "eysTx4th1aCK8RKUAVna467tZvZCAZyWgik66LAVb7u",
+      "pair": "SEED / SOL",
+      "symbol": "SEED",
+      "name": "seedplex",
+      "token": "BeokAXwGCUCpAvxFuAW2Ax63AExMp2wUtEoZQgxTrCgr",
+      "age_h": 1.0196064725,
+      "created": "2026-12-02T23:46:22Z",
+      "price_usd": 0.00011005573903430796,
+      "fdv": null,
+      "liq": 195011.4954,
+      "vol": {
+        "m5": 218531.909764221,
+        "m15": 1332696.52436391,
+        "m30": 3081297.88223975,
+        "h1": 6095244.01977212,
+        "h6": 6375539.096318,
+        "h24": 6375539.096318
+      },
+      "chg": {
+        "m5": 0.608,
+        "m15": 0.799,
+        "m30": 5.423,
+        "h1": 24.515,
+        "h6": 45.369,
+        "h24": 45.369
+      },
+      "buys": {
+        "m5": 230,
+        "m15": 1396,
+        "m30": 3216,
+        "h1": 8149,
+        "h6": 8709,
+        "h24": 8709
+      },
+      "sells": {
+        "m5": 200,
+        "m15": 1219,
+        "m30": 2818,
+        "h1": 5652,
+        "h6": 5923,
+        "h24": 5923
+      },
+      "buyers": {
+        "m15": 20,
+        "h1": 1682,
+        "h6": 1893,
+        "h24": 1893
+      },
+      "sellers": {
+        "m15": 20,
+        "h1": 22,
+        "h6": 24,
+        "h24": 24
+      },
+      "traders": {
+        "m15": 20,
+        "h1": 1684,
+        "h6": 1893,
+        "h24": 1893
+      },
+      "sources": [
+        "trending_5m",
+        "trending_1h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/eysTx4th1aCK8RKUAVna467tZvZCAZyWgik66LAVb7u",
+      "sig": {
+        "score": 54.7,
+        "stage": "BUILDING",
+        "flags": [],
+        "sub": {
+          "vol_accel": 0.29,
+          "txn_growth": 0.26,
+          "buy_pressure": 0.87,
+          "participation": 0.48,
+          "liquidity": 0.5,
+          "age": 1.0,
+          "trend": 0.81
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.87,
+          "vol_accel_1h_vs_6h": 0.97,
+          "txn_accel_15m_vs_1h": 0.76,
+          "buy_ratio_15m": 0.53,
+          "buy_ratio_1h": 0.59,
+          "txn_per_trader_1h": 8.2,
+          "vol_to_liq_24h": 32.69
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 82.85714285714285,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 1910,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": null,
+        "top10_pct_ex_lp": 0.0,
+        "top1_pct_ex_lp": 0.0
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 1.3
+      }
+    },
+    {
+      "pool": "9HhifidaiLgfFdM9UJNSgzSUyEbZqMy1YPtPprAQpGtH",
+      "pair": "GROKIA / SOL",
+      "symbol": "GROKIA",
+      "name": "Grokia",
+      "token": "Cm4jZ64kZLWUShpaG6aJfMSqPDQr56vxQQ8eGtPzpump",
+      "age_h": 0.44849536138888885,
+      "created": "2026-12-03T00:20:38Z",
+      "price_usd": 0.00011752263646902404,
+      "fdv": null,
+      "liq": 23730.456,
+      "vol": {
+        "m5": 19646.8268161437,
+        "m15": 170134.640741949,
+        "m30": 447143.820718231,
+        "h1": 447143.820718231,
+        "h6": 447143.820718231,
+        "h24": 447143.820718231
+      },
+      "chg": {
+        "m5": 11.173,
+        "m15": -18.991,
+        "m30": 171.091,
+        "h1": 171.091,
+        "h6": 171.091,
+        "h24": 171.091
+      },
+      "buys": {
+        "m5": 576,
+        "m15": 5535,
+        "m30": 9484,
+        "h1": 9484,
+        "h6": 9484,
+        "h24": 9484
+      },
+      "sells": {
+        "m5": 341,
+        "m15": 1591,
+        "m30": 3443,
+        "h1": 3443,
+        "h6": 3443,
+        "h24": 3443
+      },
+      "buyers": {
+        "m15": 4388,
+        "h1": 7177,
+        "h6": 7177,
+        "h24": 7177
+      },
+      "sellers": {
+        "m15": 920,
+        "h1": 1704,
+        "h6": 1704,
+        "h24": 1704
+      },
+      "traders": {
+        "m15": 5002,
+        "h1": 7185,
+        "h6": 7185,
+        "h24": 7185
+      },
+      "sources": [
+        "trending_5m",
+        "trending_1h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/9HhifidaiLgfFdM9UJNSgzSUyEbZqMy1YPtPprAQpGtH",
+      "sig": {
+        "score": 46.6,
+        "stage": "BUILDING",
+        "flags": [
+          "THIN_LIQ",
+          "LOW_GT_SCORE"
+        ],
+        "sub": {
+          "vol_accel": 0.24,
+          "txn_growth": 0.33,
+          "buy_pressure": 1.0,
+          "participation": 1.0,
+          "liquidity": 0.46,
+          "age": 0.6,
+          "trend": 0.87
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.68,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 0.99,
+          "buy_ratio_15m": 0.78,
+          "buy_ratio_1h": 0.73,
+          "txn_per_trader_1h": 1.8,
+          "vol_to_liq_24h": 18.84
+        },
+        "enrich_penalty": 5.0
+      },
+      "enrich": {
+        "gt_score": 20.7012987012987,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": null,
+        "top10_pct_incl_lp": null,
+        "categories": [
+          "Pump Fun"
+        ],
+        "category_ids": [
+          "pump-fun"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "_partial": true
+      },
+      "cg_categories": [],
+      "themes": [
+        "AI / agents"
+      ],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "Ho1aSG6WGH1FfXdEHrK2f4Ggt1Hoxo9s5jcLMDqeyeBz",
+      "pair": "mihao / SOL",
+      "symbol": "mihao",
+      "name": "ni hao cat",
+      "token": "4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump",
+      "age_h": 920.0715509169444,
+      "created": "2026-10-25T16:43:15Z",
+      "price_usd": 0.004162233375685174,
+      "fdv": 3933565.68215101,
+      "liq": 261286.3949,
+      "vol": {
+        "m5": 1483.3459980219,
+        "m15": 11899.5076029695,
+        "m30": 24006.8389800243,
+        "h1": 43655.0069394488,
+        "h6": 208724.24817983,
+        "h24": 689515.934394001
+      },
+      "chg": {
+        "m5": 1.159,
+        "m15": -0.098,
+        "m30": -0.397,
+        "h1": -4.314,
+        "h6": -11.226,
+        "h24": -14.202
+      },
+      "buys": {
+        "m5": 14,
+        "m15": 94,
+        "m30": 212,
+        "h1": 373,
+        "h6": 1772,
+        "h24": 5314
+      },
+      "sells": {
+        "m5": 7,
+        "m15": 41,
+        "m30": 69,
+        "h1": 109,
+        "h6": 894,
+        "h24": 3089
+      },
+      "buyers": {
+        "m15": 47,
+        "h1": 147,
+        "h6": 587,
+        "h24": 1599
+      },
+      "sellers": {
+        "m15": 30,
+        "h1": 80,
+        "h6": 460,
+        "h24": 1381
+      },
+      "traders": {
+        "m15": 70,
+        "h1": 212,
+        "h6": 880,
+        "h24": 2323
+      },
+      "sources": [
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Ho1aSG6WGH1FfXdEHrK2f4Ggt1Hoxo9s5jcLMDqeyeBz",
+      "sig": {
+        "score": 45.4,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.41,
+          "txn_growth": 0.4,
+          "buy_pressure": 1.0,
+          "participation": 0.73,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.09,
+          "vol_accel_1h_vs_6h": 1.25,
+          "txn_accel_15m_vs_1h": 1.12,
+          "buy_ratio_15m": 0.7,
+          "buy_ratio_1h": 0.77,
+          "txn_per_trader_1h": 2.3,
+          "vol_to_liq_24h": 2.64
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 89.0909090909091,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 3.29,
+        "holder_count": 49984,
+        "top10_pct_incl_lp": 24.2252,
+        "categories": [
+          "Pump Fun",
+          "Animal"
+        ],
+        "category_ids": [
+          "pump-fun",
+          "animal"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 21.9,
+        "top1_pct_ex_lp": 5.74
+      },
+      "cg_categories": [
+        "Animal"
+      ],
+      "themes": [
+        "Cats",
+        "CG: Animal"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": -0.4
+      }
+    },
+    {
+      "pool": "Hx5bYDigUCzCwLmMjxj7BPWDqrP6MC8aCpCMzwnDFsGL",
+      "pair": "AGI / SOL",
+      "symbol": "AGI",
+      "name": "Artificial Genius Inu",
+      "token": "6ySvj9dF7Hydh3CCXwQ6natmKDWjJdby2eQdp8va84J2",
+      "age_h": 0.09793980583333334,
+      "created": "2026-12-03T00:41:40Z",
+      "price_usd": 0.00014576523486336363,
+      "fdv": null,
+      "liq": 28223.4394,
+      "vol": {
+        "m5": 33960.8475607574,
+        "m15": 88035.3347046624,
+        "m30": 88035.3347046624,
+        "h1": 88035.3347046624,
+        "h6": 88035.3347046624,
+        "h24": 88035.3347046624
+      },
+      "chg": {
+        "m5": 15.536,
+        "m15": 218.129,
+        "m30": 218.129,
+        "h1": 218.129,
+        "h6": 218.129,
+        "h24": 218.129
+      },
+      "buys": {
+        "m5": 682,
+        "m15": 1715,
+        "m30": 1715,
+        "h1": 1715,
+        "h6": 1715,
+        "h24": 1715
+      },
+      "sells": {
+        "m5": 240,
+        "m15": 606,
+        "m30": 606,
+        "h1": 606,
+        "h6": 606,
+        "h24": 606
+      },
+      "buyers": {
+        "m15": 998,
+        "h1": 998,
+        "h6": 998,
+        "h24": 998
+      },
+      "sellers": {
+        "m15": 128,
+        "h1": 128,
+        "h6": 128,
+        "h24": 128
+      },
+      "traders": {
+        "m15": 1006,
+        "h1": 1006,
+        "h6": 1006,
+        "h24": 1006
+      },
+      "sources": [
+        "trending_5m"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Hx5bYDigUCzCwLmMjxj7BPWDqrP6MC8aCpCMzwnDFsGL",
+      "sig": {
+        "score": 44.5,
+        "stage": "BUILDING",
+        "flags": [
+          "BRAND_NEW",
+          "LOW_GT_SCORE"
+        ],
+        "sub": {
+          "vol_accel": 0.33,
+          "txn_growth": 0.33,
+          "buy_pressure": 1.0,
+          "participation": 0.95,
+          "liquidity": 0.51,
+          "age": 0.15,
+          "trend": 0.75
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.0,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 1.0,
+          "buy_ratio_15m": 0.74,
+          "buy_ratio_1h": 0.74,
+          "txn_per_trader_1h": 2.3,
+          "vol_to_liq_24h": 3.12
+        },
+        "enrich_penalty": 5.0
+      },
+      "enrich": {
+        "gt_score": 27.8025974025974,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": null,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": true,
+        "_partial": true
+      },
+      "cg_categories": [],
+      "themes": [
+        "AI / agents",
+        "Dogs"
+      ],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "8FZVQu5jYrabYWYmuJWfUuAb97SftdjMyxMWxAndZdeZ",
+      "pair": "BUFFETT / SOL",
+      "symbol": "BUFFETT",
+      "name": "BuffettCoin",
+      "token": "HU4p5DG7Mh2f5YNr368SziociRYec5vQcDJNWFfopump",
+      "age_h": 7.675717583611111,
+      "created": "2026-12-02T17:07:00Z",
+      "price_usd": 0.00011076528437824753,
+      "fdv": 111046.404617604,
+      "liq": 24511.5519,
+      "vol": {
+        "m5": 4267.464284227,
+        "m15": 64011.1407233296,
+        "m30": 100802.531044429,
+        "h1": 149970.08296844,
+        "h6": 1044619.66170599,
+        "h24": 2487719.4358176
+      },
+      "chg": {
+        "m5": -3.489,
+        "m15": -42.924,
+        "m30": -1.881,
+        "h1": -29.527,
+        "h6": -93.454,
+        "h24": -61.314
+      },
+      "buys": {
+        "m5": 493,
+        "m15": 2515,
+        "m30": 6971,
+        "h1": 14989,
+        "h6": 86633,
+        "h24": 115399
+      },
+      "sells": {
+        "m5": 42,
+        "m15": 584,
+        "m30": 1001,
+        "h1": 2220,
+        "h6": 21988,
+        "h24": 31520
+      },
+      "buyers": {
+        "m15": 1672,
+        "h1": 5497,
+        "h6": 11223,
+        "h24": 13117
+      },
+      "sellers": {
+        "m15": 352,
+        "h1": 989,
+        "h6": 3752,
+        "h24": 6198
+      },
+      "traders": {
+        "m15": 1898,
+        "h1": 5915,
+        "h6": 11622,
+        "h24": 13160
+      },
+      "sources": [
+        "trending_5m",
+        "trending_1h",
+        "trending_6h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/8FZVQu5jYrabYWYmuJWfUuAb97SftdjMyxMWxAndZdeZ",
+      "sig": {
+        "score": 43.5,
+        "stage": "EARLY",
+        "flags": [
+          "THIN_LIQ"
+        ],
+        "sub": {
+          "vol_accel": 0.38,
+          "txn_growth": 0.24,
+          "buy_pressure": 1.0,
+          "participation": 1.0,
+          "liquidity": 0.09,
+          "age": 1.0,
+          "trend": 0.0
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.71,
+          "vol_accel_1h_vs_6h": 0.86,
+          "txn_accel_15m_vs_1h": 0.72,
+          "buy_ratio_15m": 0.81,
+          "buy_ratio_1h": 0.87,
+          "txn_per_trader_1h": 2.9,
+          "vol_to_liq_24h": 101.49
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 75.18207792207792,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 10140,
+        "top10_pct_incl_lp": 25.6672,
+        "categories": [
+          "Pump Fun"
+        ],
+        "category_ids": [
+          "pump-fun"
+        ],
+        "has_socials": true,
+        "launchpad_done": false,
+        "top10_pct_ex_lp": 16.02,
+        "top1_pct_ex_lp": 1.69
+      },
+      "cg_categories": [],
+      "themes": [
+        "\u201cbuffett\u201d cluster",
+        "\u201cbuffettcoin\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.3
+      }
+    },
+    {
+      "pool": "Diw1ua9vj97DFZWcWhHKTc6THRdWeSyBZk7DHQx92ZUy",
+      "pair": "Omni / SOL",
+      "symbol": "Omni",
+      "name": "Omni",
+      "token": "8mLbK9ngG5RQwK2yQXMf6mEHvgJmnz9qPkXmSg2xiKSs",
+      "age_h": 0.3365509169444444,
+      "created": "2026-12-03T00:27:21Z",
+      "price_usd": 0.0001231520596210554,
+      "fdv": null,
+      "liq": 20932.0446,
+      "vol": {
+        "m5": 114799.551053879,
+        "m15": 535522.524555443,
+        "m30": 850070.586532012,
+        "h1": 850070.586532012,
+        "h6": 850070.586532012,
+        "h24": 850070.586532012
+      },
+      "chg": {
+        "m5": -27.398,
+        "m15": 11.711,
+        "m30": 67.697,
+        "h1": 67.697,
+        "h6": 67.697,
+        "h24": 67.697
+      },
+      "buys": {
+        "m5": 622,
+        "m15": 4243,
+        "m30": 7517,
+        "h1": 7517,
+        "h6": 7517,
+        "h24": 7517
+      },
+      "sells": {
+        "m5": 399,
+        "m15": 2193,
+        "m30": 3618,
+        "h1": 3618,
+        "h6": 3618,
+        "h24": 3618
+      },
+      "buyers": {
+        "m15": 920,
+        "h1": 2133,
+        "h6": 2133,
+        "h24": 2133
+      },
+      "sellers": {
+        "m15": 112,
+        "h1": 129,
+        "h6": 129,
+        "h24": 129
+      },
+      "traders": {
+        "m15": 930,
+        "h1": 2138,
+        "h6": 2138,
+        "h24": 2138
+      },
+      "sources": [
+        "trending_5m"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Diw1ua9vj97DFZWcWhHKTc6THRdWeSyBZk7DHQx92ZUy",
+      "sig": {
+        "score": 42.4,
+        "stage": "BUILDING",
+        "flags": [
+          "THIN_LIQ",
+          "LOW_GT_SCORE"
+        ],
+        "sub": {
+          "vol_accel": 0.29,
+          "txn_growth": 0.27,
+          "buy_pressure": 1.0,
+          "participation": 0.78,
+          "liquidity": 0.21,
+          "age": 0.6,
+          "trend": 1.0
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.85,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 0.78,
+          "buy_ratio_15m": 0.66,
+          "buy_ratio_1h": 0.68,
+          "txn_per_trader_1h": 5.2,
+          "vol_to_liq_24h": 40.61
+        },
+        "enrich_penalty": 5.0
+      },
+      "enrich": {
+        "gt_score": 33.12207792207793,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": null,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": true,
+        "_partial": true
+      },
+      "cg_categories": [],
+      "themes": [
+        "\u201comni\u201d cluster"
+      ],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391",
+      "pair": "Warren / BRK.Bx",
+      "symbol": "Warren",
+      "name": "Warren Currency",
+      "token": "F48FcVZSX7yj17mN8ig4GQKY6gM4QK3gzRgxTrTegam4",
+      "age_h": 25.496550916944447,
+      "created": "2026-12-01T23:17:45Z",
+      "price_usd": 0.04616870085532835,
+      "fdv": 994899.85959,
+      "liq": 116452.2527,
+      "vol": {
+        "m5": 1532.5506788852,
+        "m15": 7192.7777948705,
+        "m30": 22152.8474970513,
+        "h1": 36704.1756418154,
+        "h6": 533885.209631044,
+        "h24": 6776066.67862808
+      },
+      "chg": {
+        "m5": -3.364,
+        "m15": -6.093,
+        "m30": 3.926,
+        "h1": 13.446,
+        "h6": -12.987,
+        "h24": 99.831
+      },
+      "buys": {
+        "m5": 10,
+        "m15": 59,
+        "m30": 205,
+        "h1": 390,
+        "h6": 5163,
+        "h24": 56604
+      },
+      "sells": {
+        "m5": 5,
+        "m15": 40,
+        "m30": 158,
+        "h1": 323,
+        "h6": 4494,
+        "h24": 40948
+      },
+      "buyers": {
+        "m15": 47,
+        "h1": 183,
+        "h6": 1877,
+        "h24": 13933
+      },
+      "sellers": {
+        "m15": 38,
+        "h1": 237,
+        "h6": 2069,
+        "h24": 12106
+      },
+      "traders": {
+        "m15": 80,
+        "h1": 384,
+        "h6": 3108,
+        "h24": 17338
+      },
+      "sources": [
+        "trending_1h",
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/3xwCGDWimy9xYBiWBbjwfhsSMsVbVdGMFeapBBbve391",
+      "sig": {
+        "score": 41.6,
+        "stage": "BUILDING",
+        "flags": [],
+        "sub": {
+          "vol_accel": 0.11,
+          "txn_growth": 0.03,
+          "buy_pressure": 0.45,
+          "participation": 0.81,
+          "liquidity": 0.46,
+          "age": 1.0,
+          "trend": 0.67
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.78,
+          "vol_accel_1h_vs_6h": 0.41,
+          "txn_accel_15m_vs_1h": 0.56,
+          "buy_ratio_15m": 0.6,
+          "buy_ratio_1h": 0.55,
+          "txn_per_trader_1h": 1.9,
+          "vol_to_liq_24h": 58.19
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 71.68831168831169,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 7986,
+        "top10_pct_incl_lp": 21.9619,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 21.49,
+        "top1_pct_ex_lp": 6.83
+      },
+      "cg_categories": [],
+      "themes": [
+        "\u201cwarren\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.7
+      }
+    },
+    {
+      "pool": "7reoPwC4e6aYi1ubqXUumF3qWMvXHrUP6tVBia2jn3pQ",
+      "pair": "Omni / SOL",
+      "symbol": "Omni",
+      "name": "Omni",
+      "token": "Hh7j51TWhu5mPjLtegW6DmghhmNesqJMVWKmRvRrt6xN",
+      "age_h": 0.13043980583333334,
+      "created": "2026-12-03T00:39:43Z",
+      "price_usd": 1.3233509966163045e-05,
+      "fdv": null,
+      "liq": 18043.4353,
+      "vol": {
+        "m5": 51253.3256086649,
+        "m15": 171319.583431279,
+        "m30": 171319.583431279,
+        "h1": 171319.583431279,
+        "h6": 171319.583431279,
+        "h24": 171319.583431279
+      },
+      "chg": {
+        "m5": 16.409,
+        "m15": 44.646,
+        "m30": 44.646,
+        "h1": 44.646,
+        "h6": 44.646,
+        "h24": 44.646
+      },
+      "buys": {
+        "m5": 513,
+        "m15": 1726,
+        "m30": 1726,
+        "h1": 1726,
+        "h6": 1726,
+        "h24": 1726
+      },
+      "sells": {
+        "m5": 135,
+        "m15": 444,
+        "m30": 444,
+        "h1": 444,
+        "h6": 444,
+        "h24": 444
+      },
+      "buyers": {
+        "m15": 1301,
+        "h1": 1301,
+        "h6": 1301,
+        "h24": 1301
+      },
+      "sellers": {
+        "m15": 86,
+        "h1": 86,
+        "h6": 86,
+        "h24": 86
+      },
+      "traders": {
+        "m15": 1302,
+        "h1": 1302,
+        "h6": 1302,
+        "h24": 1302
+      },
+      "sources": [
+        "trending_5m"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/7reoPwC4e6aYi1ubqXUumF3qWMvXHrUP6tVBia2jn3pQ",
+      "sig": {
+        "score": 39.3,
+        "stage": "BUILDING",
+        "flags": [
+          "THIN_LIQ",
+          "BRAND_NEW",
+          "LOW_GT_SCORE"
+        ],
+        "sub": {
+          "vol_accel": 0.33,
+          "txn_growth": 0.33,
+          "buy_pressure": 1.0,
+          "participation": 0.98,
+          "liquidity": 0.38,
+          "age": 0.15,
+          "trend": 1.0
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.0,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 1.0,
+          "buy_ratio_15m": 0.8,
+          "buy_ratio_1h": 0.8,
+          "txn_per_trader_1h": 1.7,
+          "vol_to_liq_24h": 9.49
+        },
+        "enrich_penalty": 5.0
+      },
+      "enrich": {
+        "gt_score": 21.818181818181817,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": null,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": null,
+        "_partial": true
+      },
+      "cg_categories": [],
+      "themes": [
+        "\u201comni\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 6.4
+      }
+    },
+    {
+      "pool": "FaPTECtYz7dGtmi9dxTUW1nNKfXmwJBiW93pzUGgDnUa",
+      "pair": "ishoespeed / SOL",
+      "symbol": "ishoespeed",
+      "name": "I Shoe Speed",
+      "token": "BvDo9voZGZhZ4CkLMsPwJ7tyoTfv2gTnDxzYEbnuM9Ad",
+      "age_h": 8.010995361388888,
+      "created": "2026-12-02T16:46:53Z",
+      "price_usd": 0.00011886491768568686,
+      "fdv": 114956.247289431,
+      "liq": 25255.7301,
+      "vol": {
+        "m5": 547.1193882245,
+        "m15": 2537.0949087374,
+        "m30": 8879.3175649658,
+        "h1": 17154.9890450852,
+        "h6": 263801.984964802,
+        "h24": 1064577.77636019
+      },
+      "chg": {
+        "m5": 0.654,
+        "m15": -5.002,
+        "m30": -0.242,
+        "h1": 3.158,
+        "h6": 19.259,
+        "h24": 307.329
+      },
+      "buys": {
+        "m5": 11,
+        "m15": 59,
+        "m30": 179,
+        "h1": 354,
+        "h6": 4808,
+        "h24": 18445
+      },
+      "sells": {
+        "m5": 10,
+        "m15": 41,
+        "m30": 131,
+        "h1": 245,
+        "h6": 3289,
+        "h24": 13477
+      },
+      "buyers": {
+        "m15": 43,
+        "h1": 189,
+        "h6": 1572,
+        "h24": 4763
+      },
+      "sellers": {
+        "m15": 33,
+        "h1": 164,
+        "h6": 1346,
+        "h24": 4068
+      },
+      "traders": {
+        "m15": 65,
+        "h1": 283,
+        "h6": 2078,
+        "h24": 5388
+      },
+      "sources": [
+        "trending_6h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/FaPTECtYz7dGtmi9dxTUW1nNKfXmwJBiW93pzUGgDnUa",
+      "sig": {
+        "score": 37.6,
+        "stage": "BUILDING",
+        "flags": [],
+        "sub": {
+          "vol_accel": 0.04,
+          "txn_growth": 0.07,
+          "buy_pressure": 0.59,
+          "participation": 0.77,
+          "liquidity": 0.24,
+          "age": 1.0,
+          "trend": 0.54
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.59,
+          "vol_accel_1h_vs_6h": 0.39,
+          "txn_accel_15m_vs_1h": 0.67,
+          "buy_ratio_15m": 0.59,
+          "buy_ratio_1h": 0.59,
+          "txn_per_trader_1h": 2.1,
+          "vol_to_liq_24h": 42.15
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 70.64935064935065,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 1588,
+        "top10_pct_incl_lp": 30.6006,
+        "categories": [
+          "Pump Fun"
+        ],
+        "category_ids": [
+          "pump-fun"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 20.78,
+        "top1_pct_ex_lp": 2.62
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 10.6
+      }
+    },
+    {
+      "pool": "2E2jnDZX6bgDqt1z7nRwWABspv89d7zbxi6iFdnrbpiA",
+      "pair": "Omni / STONK",
+      "symbol": "Omni",
+      "name": "Omni",
+      "token": "3SGfcj3ij3JiziTYMw5kdMr6xeHXX9j9PvTxYXvcYxeU",
+      "age_h": 1.3634953613888887,
+      "created": "2026-12-02T23:25:44Z",
+      "price_usd": 0.00020657713302619428,
+      "fdv": null,
+      "liq": 34644.5027,
+      "vol": {
+        "m5": 6692.1644735986,
+        "m15": 46896.3129129968,
+        "m30": 188954.293844292,
+        "h1": 436821.590227695,
+        "h6": 553160.256522048,
+        "h24": 553160.256522048
+      },
+      "chg": {
+        "m5": 7.281,
+        "m15": 17.366,
+        "m30": 5.75,
+        "h1": 372.636,
+        "h6": 615.512,
+        "h24": 615.512
+      },
+      "buys": {
+        "m5": 75,
+        "m15": 646,
+        "m30": 2393,
+        "h1": 6015,
+        "h6": 7664,
+        "h24": 7664
+      },
+      "sells": {
+        "m5": 61,
+        "m15": 494,
+        "m30": 1875,
+        "h1": 4300,
+        "h6": 5599,
+        "h24": 5599
+      },
+      "buyers": {
+        "m15": 350,
+        "h1": 1986,
+        "h6": 2586,
+        "h24": 2586
+      },
+      "sellers": {
+        "m15": 282,
+        "h1": 1379,
+        "h6": 1878,
+        "h24": 1878
+      },
+      "traders": {
+        "m15": 540,
+        "h1": 2305,
+        "h6": 2858,
+        "h24": 2858
+      },
+      "sources": [
+        "trending_1h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/2E2jnDZX6bgDqt1z7nRwWABspv89d7zbxi6iFdnrbpiA",
+      "sig": {
+        "score": 36.8,
+        "stage": "EXTENDED",
+        "flags": [
+          "OVEREXTENDED"
+        ],
+        "sub": {
+          "vol_accel": 0.18,
+          "txn_growth": 0.18,
+          "buy_pressure": 0.57,
+          "participation": 0.85,
+          "liquidity": 0.57,
+          "age": 1.0,
+          "trend": 0.18
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.43,
+          "vol_accel_1h_vs_6h": 1.08,
+          "txn_accel_15m_vs_1h": 0.44,
+          "buy_ratio_15m": 0.57,
+          "buy_ratio_1h": 0.58,
+          "txn_per_trader_1h": 4.5,
+          "vol_to_liq_24h": 15.97
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 53.090941558441564,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 966,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 0.0,
+        "top1_pct_ex_lp": 0.0
+      },
+      "cg_categories": [],
+      "themes": [
+        "\u201comni\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": -4.3
+      }
+    },
+    {
+      "pool": "8vxYeNVGtcAhwXy7iEeHhtTCPQfuuNT1v7J2cnVKvZVj",
+      "pair": "SOLANA / SOL",
+      "symbol": "SOLANA",
+      "name": "Vamp69LarpPairFeesDrill",
+      "token": "Fzht2PhemsqYBn74eaboRhmxH3JoBReBvWLZCSWZERs7",
+      "age_h": 1.0440509169444445,
+      "created": "2026-12-02T23:44:54Z",
+      "price_usd": 0.0002918173541078599,
+      "fdv": null,
+      "liq": 35974.0204,
+      "vol": {
+        "m5": 58543.6738877412,
+        "m15": 335493.65972724,
+        "m30": 756854.821553461,
+        "h1": 1580813.15135869,
+        "h6": 1724716.79957677,
+        "h24": 1724716.79957677
+      },
+      "chg": {
+        "m5": 13.333,
+        "m15": 2.118,
+        "m30": 19.217,
+        "h1": 22.952,
+        "h6": 513.143,
+        "h24": 513.143
+      },
+      "buys": {
+        "m5": 582,
+        "m15": 3341,
+        "m30": 7501,
+        "h1": 16720,
+        "h6": 19286,
+        "h24": 19286
+      },
+      "sells": {
+        "m5": 363,
+        "m15": 2085,
+        "m30": 4699,
+        "h1": 9934,
+        "h6": 10905,
+        "h24": 10905
+      },
+      "buyers": {
+        "m15": 113,
+        "h1": 1039,
+        "h6": 2172,
+        "h24": 2172
+      },
+      "sellers": {
+        "m15": 108,
+        "h1": 144,
+        "h6": 158,
+        "h24": 158
+      },
+      "traders": {
+        "m15": 117,
+        "h1": 1047,
+        "h6": 2176,
+        "h24": 2176
+      },
+      "sources": [
+        "trending_5m",
+        "trending_1h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/8vxYeNVGtcAhwXy7iEeHhtTCPQfuuNT1v7J2cnVKvZVj",
+      "sig": {
+        "score": 35.1,
+        "stage": "EXTENDED",
+        "flags": [
+          "BOT_LIKE",
+          "OVEREXTENDED"
+        ],
+        "sub": {
+          "vol_accel": 0.28,
+          "txn_growth": 0.26,
+          "buy_pressure": 1.0,
+          "participation": 0.29,
+          "liquidity": 0.29,
+          "age": 1.0,
+          "trend": 0.79
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.85,
+          "vol_accel_1h_vs_6h": 0.96,
+          "txn_accel_15m_vs_1h": 0.81,
+          "buy_ratio_15m": 0.62,
+          "buy_ratio_1h": 0.63,
+          "txn_per_trader_1h": 25.5,
+          "vol_to_liq_24h": 47.94
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 63.82444805194806,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 2126,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 0.0,
+        "top1_pct_ex_lp": 0.0
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": -5.2
+      }
+    },
+    {
+      "pool": "HMzvsEEmtzHhvZNw9uwbaG85HCTmFnkbhzUx16cy7ca3",
+      "pair": "CATE / SOL",
+      "symbol": "CATE",
+      "name": "Catecoin",
+      "token": "Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump",
+      "age_h": 3104.2471064725,
+      "created": "2026-07-26T16:32:43Z",
+      "price_usd": 0.02088041307910368,
+      "fdv": 20131626.3940993,
+      "liq": 1418859.9223,
+      "vol": {
+        "m5": 24.0962451178,
+        "m15": 1573.860982614,
+        "m30": 7165.5509452571,
+        "h1": 15801.3021799453,
+        "h6": 333669.910216909,
+        "h24": 865331.112102177
+      },
+      "chg": {
+        "m5": -0.08,
+        "m15": -0.097,
+        "m30": 0.623,
+        "h1": -0.495,
+        "h6": -1.45,
+        "h24": -0.124
+      },
+      "buys": {
+        "m5": 2,
+        "m15": 25,
+        "m30": 69,
+        "h1": 155,
+        "h6": 2073,
+        "h24": 6171
+      },
+      "sells": {
+        "m5": 2,
+        "m15": 12,
+        "m30": 32,
+        "h1": 65,
+        "h6": 1562,
+        "h24": 4571
+      },
+      "buyers": {
+        "m15": 12,
+        "h1": 84,
+        "h6": 842,
+        "h24": 1721
+      },
+      "sellers": {
+        "m15": 10,
+        "h1": 32,
+        "h6": 805,
+        "h24": 1552
+      },
+      "traders": {
+        "m15": 20,
+        "h1": 104,
+        "h6": 1101,
+        "h24": 2355
+      },
+      "sources": [
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/HMzvsEEmtzHhvZNw9uwbaG85HCTmFnkbhzUx16cy7ca3",
+      "sig": {
+        "score": 33.6,
+        "stage": "FADING",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.11,
+          "txn_growth": 0.17,
+          "buy_pressure": 1.0,
+          "participation": 0.64,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.4,
+          "vol_accel_1h_vs_6h": 0.28,
+          "txn_accel_15m_vs_1h": 0.67,
+          "buy_ratio_15m": 0.68,
+          "buy_ratio_1h": 0.7,
+          "txn_per_trader_1h": 2.1,
+          "vol_to_liq_24h": 0.61
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 97.40259740259741,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 143985,
+        "top10_pct_incl_lp": 17.0494,
+        "categories": [
+          "Ansem Launchpad"
+        ],
+        "category_ids": [
+          "ansem-launchpad"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 12.62,
+        "top1_pct_ex_lp": 2.46
+      },
+      "cg_categories": [
+        "Ansem Launchpad"
+      ],
+      "themes": [
+        "CG: Ansem Launchpad"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": -2.1
+      }
+    },
+    {
+      "pool": "B4VFURUHHzyt8YzBGBV9jiarBvjh1EbMAbRNBnNqaxUD",
+      "pair": "SI / NVDAx",
+      "symbol": "SI",
+      "name": "Super Inu",
+      "token": "DEW9dSN6QpWyNthphCpMmAbZP1Q4cEKR9xQXAri98WDP",
+      "age_h": 1737.0421064725,
+      "created": "2026-09-21T15:45:01Z",
+      "price_usd": 0.020357611281785162,
+      "fdv": 20238371.9555305,
+      "liq": 569116.7075,
+      "vol": {
+        "m5": 291.593413584,
+        "m15": 2190.3295461503,
+        "m30": 7755.3016026091,
+        "h1": 45232.2048971575,
+        "h6": 849484.194700181,
+        "h24": 1530219.70490496
+      },
+      "chg": {
+        "m5": 0.794,
+        "m15": 4.527,
+        "m30": -2.682,
+        "h1": 14.233,
+        "h6": 43.47,
+        "h24": 42.565
+      },
+      "buys": {
+        "m5": 6,
+        "m15": 8,
+        "m30": 20,
+        "h1": 91,
+        "h6": 685,
+        "h24": 1692
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 5,
+        "m30": 23,
+        "h1": 69,
+        "h6": 1346,
+        "h24": 2368
+      },
+      "buyers": {
+        "m15": 5,
+        "h1": 62,
+        "h6": 371,
+        "h24": 792
+      },
+      "sellers": {
+        "m15": 4,
+        "h1": 42,
+        "h6": 581,
+        "h24": 886
+      },
+      "traders": {
+        "m15": 8,
+        "h1": 97,
+        "h6": 839,
+        "h24": 1452
+      },
+      "sources": [
+        "trending_1h",
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/B4VFURUHHzyt8YzBGBV9jiarBvjh1EbMAbRNBnNqaxUD",
+      "sig": {
+        "score": 33.2,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.14,
+          "txn_growth": 0.13,
+          "buy_pressure": 0.67,
+          "participation": 0.63,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.68
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.19,
+          "vol_accel_1h_vs_6h": 0.32,
+          "txn_accel_15m_vs_1h": 0.33,
+          "buy_ratio_15m": 0.62,
+          "buy_ratio_1h": 0.57,
+          "txn_per_trader_1h": 1.6,
+          "vol_to_liq_24h": 2.69
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 57.10123376623376,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 50646,
+        "top10_pct_incl_lp": 18.3807,
+        "categories": [
+          "Inu"
+        ],
+        "category_ids": [
+          "inu"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 18.38,
+        "top1_pct_ex_lp": 2.96
+      },
+      "cg_categories": [
+        "Inu"
+      ],
+      "themes": [
+        "Dogs",
+        "CG: Inu"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 10.4
+      }
+    },
+    {
+      "pool": "B4Cp45PGifVM5FAXfh6AeV8QZ3eUNQnqGBw7KuC7MHnB",
+      "pair": "CBUCKS / USDC",
+      "symbol": "CBUCKS",
+      "name": "Cartoon Money",
+      "token": "DtcicPCKTKeAh7TDEzTym3hXeoHAoMiBdYJhMYxZpump",
+      "age_h": 1374.2940509169446,
+      "created": "2026-10-06T18:29:54Z",
+      "price_usd": 0.0034851473240345206,
+      "fdv": 3284378.47026445,
+      "liq": 212028.4989,
+      "vol": {
+        "m5": 5588.0994929573,
+        "m15": 7158.6667953042,
+        "m30": 15244.6492295915,
+        "h1": 36466.7678080845,
+        "h6": 154451.163286881,
+        "h24": 288449.955828145
+      },
+      "chg": {
+        "m5": -2.419,
+        "m15": -2.287,
+        "m30": -11.547,
+        "h1": -13.976,
+        "h6": -25.882,
+        "h24": -36.588
+      },
+      "buys": {
+        "m5": 19,
+        "m15": 33,
+        "m30": 55,
+        "h1": 144,
+        "h6": 575,
+        "h24": 1268
+      },
+      "sells": {
+        "m5": 6,
+        "m15": 12,
+        "m30": 23,
+        "h1": 61,
+        "h6": 373,
+        "h24": 812
+      },
+      "buyers": {
+        "m15": 21,
+        "h1": 95,
+        "h6": 301,
+        "h24": 553
+      },
+      "sellers": {
+        "m15": 11,
+        "h1": 44,
+        "h6": 217,
+        "h24": 440
+      },
+      "traders": {
+        "m15": 30,
+        "h1": 123,
+        "h6": 405,
+        "h24": 771
+      },
+      "sources": [
+        "trending_5m",
+        "trending_1h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/B4Cp45PGifVM5FAXfh6AeV8QZ3eUNQnqGBw7KuC7MHnB",
+      "sig": {
+        "score": 32.5,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL",
+          "HOLDERS_TOP10>25%",
+          "WHALE>10%"
+        ],
+        "sub": {
+          "vol_accel": 0.4,
+          "txn_growth": 0.4,
+          "buy_pressure": 1.0,
+          "participation": 0.66,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.79,
+          "vol_accel_1h_vs_6h": 1.42,
+          "txn_accel_15m_vs_1h": 0.88,
+          "buy_ratio_15m": 0.73,
+          "buy_ratio_1h": 0.7,
+          "txn_per_trader_1h": 1.7,
+          "vol_to_liq_24h": 1.36
+        },
+        "enrich_penalty": 12.0
+      },
+      "enrich": {
+        "gt_score": 38.19286363636364,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 3220,
+        "top10_pct_incl_lp": 36.1007,
+        "categories": [
+          "Pump Fun",
+          "Defi"
+        ],
+        "category_ids": [
+          "pump-fun",
+          "defi"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 33.88,
+        "top1_pct_ex_lp": 12.43
+      },
+      "cg_categories": [
+        "Defi"
+      ],
+      "themes": [
+        "CG: Defi"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 5.5
+      }
+    },
+    {
+      "pool": "EvsNVnUzckXUndTwga3bDmKygQLbYDARAjHz6DikQp6b",
+      "pair": "CatBoy / SOL",
+      "symbol": "CatBoy",
+      "name": "CatBoy",
+      "token": "7u5N2a6aRjL3EpmvFp5LL7dNBHqeC6EAhZ6MMsUspump",
+      "age_h": 24.491828694722223,
+      "created": "2026-12-02T00:18:02Z",
+      "price_usd": 0.00010452042217079127,
+      "fdv": 123853.29268873,
+      "liq": 25532.0598,
+      "vol": {
+        "m5": 691.7924918882,
+        "m15": 6521.981749115,
+        "m30": 18688.3077823713,
+        "h1": 36604.7308223832,
+        "h6": 416997.972040577,
+        "h24": 1682874.12383796
+      },
+      "chg": {
+        "m5": 2.985,
+        "m15": 8.333,
+        "m30": -11.022,
+        "h1": -39.028,
+        "h6": -94.3,
+        "h24": -73.789
+      },
+      "buys": {
+        "m5": 363,
+        "m15": 2312,
+        "m30": 5196,
+        "h1": 10042,
+        "h6": 47084,
+        "h24": 160273
+      },
+      "sells": {
+        "m5": 71,
+        "m15": 295,
+        "m30": 682,
+        "h1": 2209,
+        "h6": 35794,
+        "h24": 160060
+      },
+      "buyers": {
+        "m15": 659,
+        "h1": 2887,
+        "h6": 5694,
+        "h24": 12683
+      },
+      "sellers": {
+        "m15": 75,
+        "h1": 595,
+        "h6": 5099,
+        "h24": 5783
+      },
+      "traders": {
+        "m15": 683,
+        "h1": 3008,
+        "h6": 5919,
+        "h24": 12881
+      },
+      "sources": [
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/EvsNVnUzckXUndTwga3bDmKygQLbYDARAjHz6DikQp6b",
+      "sig": {
+        "score": 31.5,
+        "stage": "FADING",
+        "flags": [
+          "DUMPING"
+        ],
+        "sub": {
+          "vol_accel": 0.16,
+          "txn_growth": 0.28,
+          "buy_pressure": 1.0,
+          "participation": 0.89,
+          "liquidity": 0.1,
+          "age": 1.0,
+          "trend": 0.0
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.71,
+          "vol_accel_1h_vs_6h": 0.53,
+          "txn_accel_15m_vs_1h": 0.85,
+          "buy_ratio_15m": 0.89,
+          "buy_ratio_1h": 0.82,
+          "txn_per_trader_1h": 4.1,
+          "vol_to_liq_24h": 65.91
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 60.23133116883117,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 13162,
+        "top10_pct_incl_lp": 16.5404,
+        "categories": [
+          "Pump Fun"
+        ],
+        "category_ids": [
+          "pump-fun"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 7.05,
+        "top1_pct_ex_lp": 0.75
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 5.4
+      }
+    },
+    {
+      "pool": "Q2sPHPdUWFMg7M7wwrQKLrn619cAucfRsmhVJffodSp",
+      "pair": "USELESS / SOL",
+      "symbol": "USELESS",
+      "name": "USELESS COIN",
+      "token": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+      "age_h": 5184.738495361389,
+      "created": "2026-05-01T00:03:14Z",
+      "price_usd": 0.09833255967136922,
+      "fdv": 98241846.8422086,
+      "liq": 2716950.5633,
+      "vol": {
+        "m5": 1473.9169698853,
+        "m15": 1830.4574074405,
+        "m30": 4074.7036520584,
+        "h1": 15359.5628843055,
+        "h6": 437195.016995312,
+        "h24": 1711951.00966102
+      },
+      "chg": {
+        "m5": 0.164,
+        "m15": 0.663,
+        "m30": 1.61,
+        "h1": 1.56,
+        "h6": -0.935,
+        "h24": 6.875
+      },
+      "buys": {
+        "m5": 10,
+        "m15": 15,
+        "m30": 28,
+        "h1": 72,
+        "h6": 1894,
+        "h24": 5210
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 12,
+        "h1": 50,
+        "h6": 2047,
+        "h24": 5951
+      },
+      "buyers": {
+        "m15": 5,
+        "h1": 20,
+        "h6": 673,
+        "h24": 1462
+      },
+      "sellers": {
+        "m15": 0,
+        "h1": 30,
+        "h6": 721,
+        "h24": 1572
+      },
+      "traders": {
+        "m15": 5,
+        "h1": 45,
+        "h6": 864,
+        "h24": 1932
+      },
+      "sources": [
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Q2sPHPdUWFMg7M7wwrQKLrn619cAucfRsmhVJffodSp",
+      "sig": {
+        "score": 29.1,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL",
+          "HOLDERS_TOP10>25%"
+        ],
+        "sub": {
+          "vol_accel": 0.07,
+          "txn_growth": 0.1,
+          "buy_pressure": 1.0,
+          "participation": 0.52,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.52
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.48,
+          "vol_accel_1h_vs_6h": 0.21,
+          "txn_accel_15m_vs_1h": 0.49,
+          "buy_ratio_15m": 1.0,
+          "buy_ratio_1h": 0.59,
+          "txn_per_trader_1h": 2.7,
+          "vol_to_liq_24h": 0.63
+        },
+        "enrich_penalty": 4.0
+      },
+      "enrich": {
+        "gt_score": 59.39691558441558,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 71299,
+        "top10_pct_incl_lp": 39.0887,
+        "categories": [
+          "Letsbonkfun Launchpad"
+        ],
+        "category_ids": [
+          "letsbonkfun-launchpad"
+        ],
+        "has_socials": true,
+        "launchpad_done": null,
+        "top10_pct_ex_lp": 39.09,
+        "top1_pct_ex_lp": 8.5
+      },
+      "cg_categories": [
+        "Letsbonkfun Launchpad"
+      ],
+      "themes": [
+        "CG: Letsbonkfun Launchpad"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 10.2
+      }
+    },
+    {
+      "pool": "DjbLtX1HRGZZrJgJ7CwTX6SN3D7tBLiytkGwomBUwTVB",
+      "pair": "FIONA / SOL",
+      "symbol": "FIONA",
+      "name": "Fiona the Hippo",
+      "token": "B34nXKzCgsJb9ChLuSHPRpXLE3WFSWyeT8Cqkzzmpump",
+      "age_h": 315.9009953613889,
+      "created": "2026-11-19T20:53:29Z",
+      "price_usd": 0.00044779944630290286,
+      "fdv": 440627.295549982,
+      "liq": 78571.9601,
+      "vol": {
+        "m5": 358.1780501418,
+        "m15": 1379.1266633552,
+        "m30": 3528.9011405902,
+        "h1": 8163.245173497,
+        "h6": 112492.520769369,
+        "h24": 263192.606843883
+      },
+      "chg": {
+        "m5": 1.524,
+        "m15": 4.931,
+        "m30": 5.097,
+        "h1": -0.415,
+        "h6": 41.565,
+        "h24": 41.118
+      },
+      "buys": {
+        "m5": 8,
+        "m15": 14,
+        "m30": 28,
+        "h1": 76,
+        "h6": 966,
+        "h24": 2482
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 6,
+        "m30": 23,
+        "h1": 75,
+        "h6": 1075,
+        "h24": 2457
+      },
+      "buyers": {
+        "m15": 10,
+        "h1": 63,
+        "h6": 377,
+        "h24": 894
+      },
+      "sellers": {
+        "m15": 6,
+        "h1": 55,
+        "h6": 421,
+        "h24": 975
+      },
+      "traders": {
+        "m15": 16,
+        "h1": 105,
+        "h6": 620,
+        "h24": 1343
+      },
+      "sources": [
+        "trending_6h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/DjbLtX1HRGZZrJgJ7CwTX6SN3D7tBLiytkGwomBUwTVB",
+      "sig": {
+        "score": 28.0,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.19,
+          "txn_growth": 0.13,
+          "buy_pressure": 0.72,
+          "participation": 0.64,
+          "liquidity": 0.81,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.68,
+          "vol_accel_1h_vs_6h": 0.44,
+          "txn_accel_15m_vs_1h": 0.53,
+          "buy_ratio_15m": 0.7,
+          "buy_ratio_1h": 0.5,
+          "txn_per_trader_1h": 1.4,
+          "vol_to_liq_24h": 3.35
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 76.2077922077922,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 8618,
+        "top10_pct_incl_lp": 24.6554,
+        "categories": [
+          "Pump Fun"
+        ],
+        "category_ids": [
+          "pump-fun"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 14.69,
+        "top1_pct_ex_lp": 1.82
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 8.4
+      }
+    },
+    {
+      "pool": "uGJxymSRLaYrFMk2PKM4x9Q2oCFmYt3cKaQDvtcjwBU",
+      "pair": "Jellykit / SOL",
+      "symbol": "Jellykit",
+      "name": "Jellykit",
+      "token": "As3rxG4S3zAfWiKfxdJmZNP2YERkif94yio9MZ7Jpump",
+      "age_h": 17.01599536138889,
+      "created": "2026-12-02T07:46:35Z",
+      "price_usd": 0.000514983999215795,
+      "fdv": 490030.652739959,
+      "liq": 63993.1749,
+      "vol": {
+        "m5": 957.6224147926,
+        "m15": 8748.9782681677,
+        "m30": 34325.314988088,
+        "h1": 61073.2352018278,
+        "h6": 735381.758559069,
+        "h24": 5450113.27485344
+      },
+      "chg": {
+        "m5": 1.251,
+        "m15": -9.215,
+        "m30": -4.072,
+        "h1": -14.374,
+        "h6": -47.736,
+        "h24": 1628.36
+      },
+      "buys": {
+        "m5": 16,
+        "m15": 123,
+        "m30": 379,
+        "h1": 762,
+        "h6": 7681,
+        "h24": 54649
+      },
+      "sells": {
+        "m5": 6,
+        "m15": 70,
+        "m30": 303,
+        "h1": 551,
+        "h6": 6103,
+        "h24": 45085
+      },
+      "buyers": {
+        "m15": 82,
+        "h1": 431,
+        "h6": 2489,
+        "h24": 11373
+      },
+      "sellers": {
+        "m15": 61,
+        "h1": 359,
+        "h6": 2495,
+        "h24": 10085
+      },
+      "traders": {
+        "m15": 128,
+        "h1": 656,
+        "h6": 3679,
+        "h24": 13656
+      },
+      "sources": [
+        "trending_1h",
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/uGJxymSRLaYrFMk2PKM4x9Q2oCFmYt3cKaQDvtcjwBU",
+      "sig": {
+        "score": 26.4,
+        "stage": "FADING",
+        "flags": [
+          "OVEREXTENDED"
+        ],
+        "sub": {
+          "vol_accel": 0.03,
+          "txn_growth": 0.06,
+          "buy_pressure": 0.69,
+          "participation": 0.89,
+          "liquidity": 0.15,
+          "age": 1.0,
+          "trend": 0.12
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.57,
+          "vol_accel_1h_vs_6h": 0.5,
+          "txn_accel_15m_vs_1h": 0.59,
+          "buy_ratio_15m": 0.64,
+          "buy_ratio_1h": 0.58,
+          "txn_per_trader_1h": 2.0,
+          "vol_to_liq_24h": 85.17
+        },
+        "enrich_penalty": 0.0
+      },
+      "enrich": {
+        "gt_score": 75.32467532467533,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 5231,
+        "top10_pct_incl_lp": 18.7814,
+        "categories": [
+          "Pump Fun"
+        ],
+        "category_ids": [
+          "pump-fun"
+        ],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 13.5,
+        "top1_pct_ex_lp": 2.02
+      },
+      "cg_categories": [],
+      "themes": [
+        "\u201cjellykit\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 1.8
+      }
+    },
+    {
+      "pool": "899ayRvfgS8u1dAfeqMjitZJhzYtfpPZCykkL8DZNag3",
+      "pair": "NOF / SOL",
+      "symbol": "NOF",
+      "name": "National Oil Fund",
+      "token": "NaVP1QLZz4VpiF6L6phzLAjJ8uPjxRnU5pqZi9Npump",
+      "age_h": 0.026828694722222223,
+      "created": "2026-12-03T00:45:56Z",
+      "price_usd": 0.0055121950258462254,
+      "fdv": null,
+      "liq": 164759.4067,
+      "vol": {
+        "m5": 76590.9339203972,
+        "m15": 76590.9339203972,
+        "m30": 76590.9339203972,
+        "h1": 76590.9339203972,
+        "h6": 76590.9339203972,
+        "h24": 76590.9339203972
+      },
+      "chg": {
+        "m5": 1261.211,
+        "m15": 1261.211,
+        "m30": 1261.211,
+        "h1": 1261.211,
+        "h6": 1261.211,
+        "h24": 1261.211
+      },
+      "buys": {
+        "m5": 12,
+        "m15": 12,
+        "m30": 12,
+        "h1": 12,
+        "h6": 12,
+        "h24": 12
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "buyers": {
+        "m15": 11,
+        "h1": 11,
+        "h6": 11,
+        "h24": 11
+      },
+      "sellers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "traders": {
+        "m15": 11,
+        "h1": 11,
+        "h6": 11,
+        "h24": 11
+      },
+      "sources": [
+        "new_p2"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/899ayRvfgS8u1dAfeqMjitZJhzYtfpPZCykkL8DZNag3",
+      "sig": {
+        "score": 25.6,
+        "stage": "EXTENDED",
+        "flags": [
+          "OVEREXTENDED",
+          "BRAND_NEW",
+          "FEW_TRADERS",
+          "LOW_GT_SCORE"
+        ],
+        "sub": {
+          "vol_accel": 0.33,
+          "txn_growth": 0.33,
+          "buy_pressure": 1.0,
+          "participation": 0.33,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.15
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.0,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 1.0,
+          "buy_ratio_15m": 1.0,
+          "buy_ratio_1h": 1.0,
+          "txn_per_trader_1h": 1.1,
+          "vol_to_liq_24h": 0.46
+        },
+        "enrich_penalty": 5.0
+      },
+      "enrich": {
+        "gt_score": 12.337662337662337,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": null,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": false,
+        "launchpad_done": true,
+        "_partial": true
+      },
+      "cg_categories": [],
+      "themes": [
+        "Tokenized stocks / RWA"
+      ],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "FnHWfV49ywCtGCDTyf34AVN8BiXxcgXUKqLctkrkP1gQ",
+      "pair": "JIMMY / SOL",
+      "symbol": "JIMMY",
+      "name": "Jimmy Rustles",
+      "token": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump",
+      "age_h": 219.60599536138886,
+      "created": "2026-11-23T21:11:11Z",
+      "price_usd": 0.0002292101349675638,
+      "fdv": 214032.770228474,
+      "liq": 46422.8633,
+      "vol": {
+        "m5": 92.1041749183,
+        "m15": 919.3015297711,
+        "m30": 3071.0014266521,
+        "h1": 11896.6514632368,
+        "h6": 43431.7942581522,
+        "h24": 204033.071032009
+      },
+      "chg": {
+        "m5": 0.227,
+        "m15": 6.379,
+        "m30": -0.4,
+        "h1": -5.868,
+        "h6": 10.869,
+        "h24": -8.088
+      },
+      "buys": {
+        "m5": 5,
+        "m15": 17,
+        "m30": 55,
+        "h1": 129,
+        "h6": 528,
+        "h24": 2614
+      },
+      "sells": {
+        "m5": 3,
+        "m15": 16,
+        "m30": 24,
+        "h1": 100,
+        "h6": 430,
+        "h24": 2252
+      },
+      "buyers": {
+        "m15": 16,
+        "h1": 90,
+        "h6": 280,
+        "h24": 886
+      },
+      "sellers": {
+        "m15": 15,
+        "h1": 77,
+        "h6": 248,
+        "h24": 1013
+      },
+      "traders": {
+        "m15": 29,
+        "h1": 143,
+        "h6": 415,
+        "h24": 1386
+      },
+      "sources": [
+        "trending_1h",
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/FnHWfV49ywCtGCDTyf34AVN8BiXxcgXUKqLctkrkP1gQ",
+      "sig": {
+        "score": 23.4,
+        "stage": "FADING",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.22,
+          "txn_growth": 0.23,
+          "buy_pressure": 0.38,
+          "participation": 0.68,
+          "liquidity": 0.66,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.31,
+          "vol_accel_1h_vs_6h": 1.64,
+          "txn_accel_15m_vs_1h": 0.58,
+          "buy_ratio_15m": 0.52,
+          "buy_ratio_1h": 0.56,
+          "txn_per_trader_1h": 1.6,
+          "vol_to_liq_24h": 4.4
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": -5.5
+      }
+    },
+    {
+      "pool": "E5Vafj6kE1wPFuv9DL4R6QKndKCe3cWRi2h3tF1wrT3h",
+      "pair": "GRCOMP / SOL",
+      "symbol": "GRCOMP",
+      "name": "Greek Rwanda Compass",
+      "token": "8M3ZiMQiwXxrQqvtbVYGgKV1NKT3P4fJTop7nm9Wpump",
+      "age_h": 0.011828694722222222,
+      "created": "2026-12-03T00:46:50Z",
+      "price_usd": 0.022671053489819723,
+      "fdv": null,
+      "liq": 83974.8668,
+      "vol": {
+        "m5": 3843.576747826,
+        "m15": 3843.576747826,
+        "m30": 3843.576747826,
+        "h1": 3843.576747826,
+        "h6": 3843.576747826,
+        "h24": 3843.576747826
+      },
+      "chg": {
+        "m5": 2.632,
+        "m15": 2.632,
+        "m30": 2.632,
+        "h1": 2.632,
+        "h6": 2.632,
+        "h24": 2.632
+      },
+      "buys": {
+        "m5": 16,
+        "m15": 16,
+        "m30": 16,
+        "h1": 16,
+        "h6": 16,
+        "h24": 16
+      },
+      "sells": {
+        "m5": 4,
+        "m15": 4,
+        "m30": 4,
+        "h1": 4,
+        "h6": 4,
+        "h24": 4
+      },
+      "buyers": {
+        "m15": 16,
+        "h1": 16,
+        "h6": 16,
+        "h24": 16
+      },
+      "sellers": {
+        "m15": 4,
+        "h1": 4,
+        "h6": 4,
+        "h24": 4
+      },
+      "traders": {
+        "m15": 16,
+        "h1": 16,
+        "h6": 16,
+        "h24": 16
+      },
+      "sources": [
+        "new_p1"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/E5Vafj6kE1wPFuv9DL4R6QKndKCe3cWRi2h3tF1wrT3h",
+      "sig": {
+        "score": 23.2,
+        "stage": "BUILDING",
+        "flags": [
+          "BRAND_NEW",
+          "LOW_ACTIVITY",
+          "LOW_GT_SCORE"
+        ],
+        "sub": {
+          "vol_accel": 0.33,
+          "txn_growth": 0.33,
+          "buy_pressure": 1.0,
+          "participation": 0.38,
+          "liquidity": 0.41,
+          "age": 0.15,
+          "trend": 0.53
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.0,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 1.0,
+          "buy_ratio_15m": 0.8,
+          "buy_ratio_1h": 0.8,
+          "txn_per_trader_1h": 1.2,
+          "vol_to_liq_24h": 0.05
+        },
+        "enrich_penalty": 5.0
+      },
+      "enrich": {
+        "gt_score": 0.0,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": null,
+        "top10_pct_incl_lp": null,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": false,
+        "launchpad_done": null,
+        "_partial": true
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "7a8xxAJBELDo6P9dikSYctdw6ce8F4mWr3ahcAD8Ao49",
+      "pair": "STONK / SPYx",
+      "symbol": "STONK",
+      "name": "STONK",
+      "token": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+      "age_h": 3173.670995361389,
+      "created": "2026-07-23T19:07:17Z",
+      "price_usd": 0.06220194698167968,
+      "fdv": 47556792.5507528,
+      "liq": 1000267.4323,
+      "vol": {
+        "m5": 7.8071498264,
+        "m15": 1392.3876235015,
+        "m30": 12291.2394033736,
+        "h1": 26733.7463325456,
+        "h6": 330587.666455466,
+        "h24": 878496.320307058
+      },
+      "chg": {
+        "m5": -0.02,
+        "m15": -0.237,
+        "m30": -2.386,
+        "h1": 4.265,
+        "h6": 18.163,
+        "h24": 56.203
+      },
+      "buys": {
+        "m5": 0,
+        "m15": 18,
+        "m30": 64,
+        "h1": 155,
+        "h6": 1012,
+        "h24": 2011
+      },
+      "sells": {
+        "m5": 4,
+        "m15": 22,
+        "m30": 90,
+        "h1": 224,
+        "h6": 2021,
+        "h24": 3303
+      },
+      "buyers": {
+        "m15": 7,
+        "h1": 56,
+        "h6": 240,
+        "h24": 405
+      },
+      "sellers": {
+        "m15": 22,
+        "h1": 183,
+        "h6": 1136,
+        "h24": 1579
+      },
+      "traders": {
+        "m15": 29,
+        "h1": 227,
+        "h6": 1280,
+        "h24": 1821
+      },
+      "sources": [
+        "trending_1h",
+        "trending_24h",
+        "trending_5m",
+        "trending_6h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/7a8xxAJBELDo6P9dikSYctdw6ce8F4mWr3ahcAD8Ao49",
+      "sig": {
+        "score": 23.2,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.11,
+          "txn_growth": 0.2,
+          "buy_pressure": 0.0,
+          "participation": 0.74,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.55
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.21,
+          "vol_accel_1h_vs_6h": 0.49,
+          "txn_accel_15m_vs_1h": 0.42,
+          "buy_ratio_15m": 0.45,
+          "buy_ratio_1h": 0.41,
+          "txn_per_trader_1h": 1.7,
+          "vol_to_liq_24h": 0.88
+        }
+      },
+      "themes": [
+        "Tokenized stocks / RWA"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 10.6
+      }
+    },
+    {
+      "pool": "FJs4LN9SpSUW5gdePMbBitncsLfh7ZvE7r4XaVUQ7LXt",
+      "pair": "ANT / USDC",
+      "symbol": "ANT",
+      "name": "Anthropic - Backpack Securities",
+      "token": "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
+      "age_h": 317.3732175836111,
+      "created": "2026-11-19T19:25:09Z",
+      "price_usd": 111.43072588125727,
+      "fdv": 0.0,
+      "liq": 427556.4371,
+      "vol": {
+        "m5": 16174.959071104,
+        "m15": 81468.9581372458,
+        "m30": 245596.839787127,
+        "h1": 542575.033086866,
+        "h6": 4954691.69882526,
+        "h24": 20095656.9468859
+      },
+      "chg": {
+        "m5": 0.628,
+        "m15": 0.619,
+        "m30": 0.95,
+        "h1": 0.45,
+        "h6": 1.703,
+        "h24": 1.971
+      },
+      "buys": {
+        "m5": 54,
+        "m15": 336,
+        "m30": 721,
+        "h1": 1327,
+        "h6": 10459,
+        "h24": 34005
+      },
+      "sells": {
+        "m5": 5,
+        "m15": 274,
+        "m30": 585,
+        "h1": 1275,
+        "h6": 10237,
+        "h24": 34711
+      },
+      "buyers": {
+        "m15": 168,
+        "h1": 389,
+        "h6": 2381,
+        "h24": 4351
+      },
+      "sellers": {
+        "m15": 145,
+        "h1": 371,
+        "h6": 2171,
+        "h24": 3933
+      },
+      "traders": {
+        "m15": 255,
+        "h1": 585,
+        "h6": 3186,
+        "h24": 5750
+      },
+      "sources": [
+        "top_vol_p1"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/FJs4LN9SpSUW5gdePMbBitncsLfh7ZvE7r4XaVUQ7LXt",
+      "sig": {
+        "score": 23.2,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.15,
+          "txn_growth": 0.3,
+          "buy_pressure": 0.37,
+          "participation": 0.75,
+          "liquidity": 0.5,
+          "age": 0.15,
+          "trend": 0.51
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.6,
+          "vol_accel_1h_vs_6h": 0.66,
+          "txn_accel_15m_vs_1h": 0.94,
+          "buy_ratio_15m": 0.55,
+          "buy_ratio_1h": 0.51,
+          "txn_per_trader_1h": 4.4,
+          "vol_to_liq_24h": 47.0
+        }
+      },
+      "themes": [
+        "\u201csecurities\u201d cluster",
+        "\u201cbackpack\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 4.4
+      }
+    },
+    {
+      "pool": "F1KKNyUCsQcZLRjwQ4abX6Ri8gDAQ46nHwSHFKA5sFQv",
+      "pair": "CLOUD / USDC",
+      "symbol": "CLOUD",
+      "name": "Cloud",
+      "token": "CLoUDKc4Ane7HeQcPpE3YHnznRxhMimJ4MyaUqyHFzAu",
+      "age_h": 20816.509050916942,
+      "created": "2024-07-18T16:17:00Z",
+      "price_usd": 0.06169605471870244,
+      "fdv": 45240055.4210791,
+      "liq": 427998.2618,
+      "vol": {
+        "m5": 2124.9369487854,
+        "m15": 24732.6960087186,
+        "m30": 77878.3147684352,
+        "h1": 156648.354610935,
+        "h6": 172439.188743185,
+        "h24": 482091.582053734
+      },
+      "chg": {
+        "m5": 1.495,
+        "m15": -2.442,
+        "m30": 4.478,
+        "h1": 19.766,
+        "h6": 21.942,
+        "h24": 0.839
+      },
+      "buys": {
+        "m5": 13,
+        "m15": 165,
+        "m30": 387,
+        "h1": 822,
+        "h6": 951,
+        "h24": 3720
+      },
+      "sells": {
+        "m5": 4,
+        "m15": 128,
+        "m30": 397,
+        "h1": 776,
+        "h6": 973,
+        "h24": 2512
+      },
+      "buyers": {
+        "m15": 62,
+        "h1": 150,
+        "h6": 165,
+        "h24": 532
+      },
+      "sellers": {
+        "m15": 21,
+        "h1": 119,
+        "h6": 170,
+        "h24": 322
+      },
+      "traders": {
+        "m15": 67,
+        "h1": 189,
+        "h6": 247,
+        "h24": 714
+      },
+      "sources": [
+        "trending_1h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/F1KKNyUCsQcZLRjwQ4abX6Ri8gDAQ46nHwSHFKA5sFQv",
+      "sig": {
+        "score": 22.5,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL",
+          "HOLDER_CONC",
+          "WHALE>10%"
+        ],
+        "sub": {
+          "vol_accel": 0.46,
+          "txn_growth": 0.48,
+          "buy_pressure": 0.44,
+          "participation": 0.33,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.75
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.63,
+          "vol_accel_1h_vs_6h": 5.45,
+          "txn_accel_15m_vs_1h": 0.73,
+          "buy_ratio_15m": 0.56,
+          "buy_ratio_1h": 0.51,
+          "txn_per_trader_1h": 8.5,
+          "vol_to_liq_24h": 1.13
+        },
+        "enrich_penalty": 18.0
+      },
+      "enrich": {
+        "gt_score": 75.58441558441558,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 76937,
+        "top10_pct_incl_lp": 71.5126,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": null,
+        "top10_pct_ex_lp": 71.51,
+        "top1_pct_ex_lp": 17.29
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": -1.7
+      }
+    },
+    {
+      "pool": "4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama",
+      "pair": "TROLL / SOL",
+      "symbol": "TROLL",
+      "name": "TROLL",
+      "token": "5UUH9RTDiSpq6HKS6bp4NdU9PNJpXRXuiw6ShBTBhgH2",
+      "age_h": 14190.285162028056,
+      "created": "2025-04-20T18:30:26Z",
+      "price_usd": 0.023421980513156523,
+      "fdv": 23392529.6245227,
+      "liq": 1908302.4848,
+      "vol": {
+        "m5": 381.697675165,
+        "m15": 410.8617534292,
+        "m30": 8659.5894476718,
+        "h1": 12922.1809020346,
+        "h6": 251620.086121494,
+        "h24": 597551.832699204
+      },
+      "chg": {
+        "m5": -0.05,
+        "m15": -0.033,
+        "m30": 1.942,
+        "h1": 1.483,
+        "h6": 2.76,
+        "h24": -3.63
+      },
+      "buys": {
+        "m5": 0,
+        "m15": 1,
+        "m30": 6,
+        "h1": 23,
+        "h6": 436,
+        "h24": 1184
+      },
+      "sells": {
+        "m5": 3,
+        "m15": 16,
+        "m30": 50,
+        "h1": 60,
+        "h6": 366,
+        "h24": 775
+      },
+      "buyers": {
+        "m15": 1,
+        "h1": 16,
+        "h6": 162,
+        "h24": 400
+      },
+      "sellers": {
+        "m15": 14,
+        "h1": 38,
+        "h6": 159,
+        "h24": 340
+      },
+      "traders": {
+        "m15": 15,
+        "h1": 51,
+        "h6": 250,
+        "h24": 551
+      },
+      "sources": [
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/4w2cysotX6czaUGmmWg13hDpY4QEMG2CzeKYEQyK9Ama",
+      "sig": {
+        "score": 21.9,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.12,
+          "txn_growth": 0.26,
+          "buy_pressure": 0.0,
+          "participation": 0.54,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.52
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.13,
+          "vol_accel_1h_vs_6h": 0.31,
+          "txn_accel_15m_vs_1h": 0.82,
+          "buy_ratio_15m": 0.06,
+          "buy_ratio_1h": 0.28,
+          "txn_per_trader_1h": 1.6,
+          "vol_to_liq_24h": 0.31
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.6
+      }
+    },
+    {
+      "pool": "Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr",
+      "pair": "CLAUDIA / SOL",
+      "symbol": "CLAUDIA",
+      "name": "Claudia",
+      "token": "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM",
+      "age_h": 1367.0507175836112,
+      "created": "2026-10-07T01:44:30Z",
+      "price_usd": 0.012799710054904462,
+      "fdv": 12171968.3351475,
+      "liq": 552266.5522,
+      "vol": {
+        "m5": 20.1585285623,
+        "m15": 3688.0705938205,
+        "m30": 41483.7851016595,
+        "h1": 70823.1188315616,
+        "h6": 569541.108845771,
+        "h24": 2839653.60125567
+      },
+      "chg": {
+        "m5": 0.075,
+        "m15": 0.131,
+        "m30": 5.305,
+        "h1": 4.765,
+        "h6": -6.955,
+        "h24": -1.854
+      },
+      "buys": {
+        "m5": 3,
+        "m15": 25,
+        "m30": 97,
+        "h1": 211,
+        "h6": 2467,
+        "h24": 14249
+      },
+      "sells": {
+        "m5": 1,
+        "m15": 29,
+        "m30": 224,
+        "h1": 360,
+        "h6": 2255,
+        "h24": 13014
+      },
+      "buyers": {
+        "m15": 22,
+        "h1": 124,
+        "h6": 796,
+        "h24": 3997
+      },
+      "sellers": {
+        "m15": 29,
+        "h1": 222,
+        "h6": 944,
+        "h24": 4328
+      },
+      "traders": {
+        "m15": 48,
+        "h1": 318,
+        "h6": 1404,
+        "h24": 6214
+      },
+      "sources": [
+        "trending_1h",
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr",
+      "sig": {
+        "score": 21.8,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.1,
+          "txn_growth": 0.09,
+          "buy_pressure": 0.0,
+          "participation": 0.79,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.56
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.21,
+          "vol_accel_1h_vs_6h": 0.75,
+          "txn_accel_15m_vs_1h": 0.38,
+          "buy_ratio_15m": 0.46,
+          "buy_ratio_1h": 0.37,
+          "txn_per_trader_1h": 1.8,
+          "vol_to_liq_24h": 5.14
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 2.8
+      }
+    },
+    {
+      "pool": "6hYFMyE2BYYScTErqUeCKhihQ5X9j2WD2z9waTdwy38N",
+      "pair": "STANK / STONK",
+      "symbol": "STANK",
+      "name": "STANK",
+      "token": "5wsjHxT5nW5jQuVupXUNnYszF3WoWCfGGk9LMcsCJzY8",
+      "age_h": 826.8454398058333,
+      "created": "2026-10-29T13:56:49Z",
+      "price_usd": 0.001475639156995458,
+      "fdv": 1475746.4586821,
+      "liq": 93582.4775,
+      "vol": {
+        "m5": 1696.1835164396,
+        "m15": 5320.6547261501,
+        "m30": 16951.8805127576,
+        "h1": 18159.1024741223,
+        "h6": 100214.039806586,
+        "h24": 196716.856546209
+      },
+      "chg": {
+        "m5": 7.18,
+        "m15": 14.822,
+        "m30": 33.394,
+        "h1": 40.58,
+        "h6": 78.69,
+        "h24": 124.759
+      },
+      "buys": {
+        "m5": 4,
+        "m15": 20,
+        "m30": 56,
+        "h1": 75,
+        "h6": 529,
+        "h24": 1143
+      },
+      "sells": {
+        "m5": 11,
+        "m15": 41,
+        "m30": 146,
+        "h1": 158,
+        "h6": 698,
+        "h24": 1736
+      },
+      "buyers": {
+        "m15": 14,
+        "h1": 45,
+        "h6": 294,
+        "h24": 505
+      },
+      "sellers": {
+        "m15": 33,
+        "h1": 107,
+        "h6": 332,
+        "h24": 566
+      },
+      "traders": {
+        "m15": 46,
+        "h1": 141,
+        "h6": 516,
+        "h24": 847
+      },
+      "sources": [
+        "trending_6h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/6hYFMyE2BYYScTErqUeCKhihQ5X9j2WD2z9waTdwy38N",
+      "sig": {
+        "score": 21.7,
+        "stage": "MATURE",
+        "flags": [
+          "SELL_PRESSURE",
+          "OLD_POOL",
+          "LOW_GT_SCORE"
+        ],
+        "sub": {
+          "vol_accel": 0.45,
+          "txn_growth": 0.41,
+          "buy_pressure": 0.0,
+          "participation": 0.68,
+          "liquidity": 0.86,
+          "age": 0.15,
+          "trend": 1.0
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.17,
+          "vol_accel_1h_vs_6h": 1.09,
+          "txn_accel_15m_vs_1h": 1.05,
+          "buy_ratio_15m": 0.33,
+          "buy_ratio_1h": 0.32,
+          "txn_per_trader_1h": 1.7,
+          "vol_to_liq_24h": 2.1
+        },
+        "enrich_penalty": 5.0
+      },
+      "enrich": {
+        "gt_score": 28.753246753246753,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 4356,
+        "top10_pct_incl_lp": 24.0176,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": true,
+        "top10_pct_ex_lp": 24.02,
+        "top1_pct_ex_lp": 4.48
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": -0.4
+      }
+    },
+    {
+      "pool": "HAUVBmNthCFmG9SRXMvZ1GAXNpU955hkPdSAsC2cx4C8",
+      "pair": "JOB / SOL",
+      "symbol": "JOB",
+      "name": "DogWifJob",
+      "token": "9Pq7aLAbhDG2tTnS22cm6kuysZVcZpLFE368HWuypump",
+      "age_h": 869.5679398058332,
+      "created": "2026-10-27T19:13:28Z",
+      "price_usd": 0.006075676725444865,
+      "fdv": 5920652.22506858,
+      "liq": 282445.8867,
+      "vol": {
+        "m5": 839.2295705996,
+        "m15": 7996.8617838835,
+        "m30": 25062.3310536455,
+        "h1": 42345.1170421556,
+        "h6": 512680.961788774,
+        "h24": 1668832.35628341
+      },
+      "chg": {
+        "m5": -1.346,
+        "m15": -0.271,
+        "m30": 0.488,
+        "h1": -1.152,
+        "h6": 48.529,
+        "h24": 70.314
+      },
+      "buys": {
+        "m5": 8,
+        "m15": 72,
+        "m30": 170,
+        "h1": 383,
+        "h6": 2719,
+        "h24": 10520
+      },
+      "sells": {
+        "m5": 21,
+        "m15": 91,
+        "m30": 215,
+        "h1": 435,
+        "h6": 2830,
+        "h24": 10625
+      },
+      "buyers": {
+        "m15": 53,
+        "h1": 110,
+        "h6": 390,
+        "h24": 715
+      },
+      "sellers": {
+        "m15": 60,
+        "h1": 130,
+        "h6": 459,
+        "h24": 814
+      },
+      "traders": {
+        "m15": 76,
+        "h1": 155,
+        "h6": 560,
+        "h24": 1002
+      },
+      "sources": [
+        "trending_1h",
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/HAUVBmNthCFmG9SRXMvZ1GAXNpU955hkPdSAsC2cx4C8",
+      "sig": {
+        "score": 21.2,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.19,
+          "txn_growth": 0.27,
+          "buy_pressure": 0.01,
+          "participation": 0.53,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.76,
+          "vol_accel_1h_vs_6h": 0.5,
+          "txn_accel_15m_vs_1h": 0.8,
+          "buy_ratio_15m": 0.44,
+          "buy_ratio_1h": 0.47,
+          "txn_per_trader_1h": 5.3,
+          "vol_to_liq_24h": 5.91
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": -0.8
+      }
+    },
+    {
+      "pool": "BVhp4ZzrjBJqQVf2smf8fH8c2jNLqoDJSUHDVyndtr3J",
+      "pair": "BUFFETT / SOL",
+      "symbol": "BUFFETT",
+      "name": "BuffettCoin",
+      "token": "ABtywYunkevdVu51jrxXoNR7hE7osVTD8v1LJ3eKpump",
+      "age_h": 0.8887731391666667,
+      "created": "2026-12-02T23:54:13Z",
+      "price_usd": 0.00012061001119445675,
+      "fdv": null,
+      "liq": 23328.2384,
+      "vol": {
+        "m5": 2901.8048012497,
+        "m15": 10468.0939804859,
+        "m30": 26877.2129006615,
+        "h1": 48205.9831033974,
+        "h6": 48205.9831033974,
+        "h24": 48205.9831033974
+      },
+      "chg": {
+        "m5": 7.291,
+        "m15": 48.406,
+        "m30": 118.596,
+        "h1": 306.294,
+        "h6": 306.294,
+        "h24": 306.294
+      },
+      "buys": {
+        "m5": 465,
+        "m15": 2616,
+        "m30": 5899,
+        "h1": 12299,
+        "h6": 12299,
+        "h24": 12299
+      },
+      "sells": {
+        "m5": 442,
+        "m15": 2552,
+        "m30": 5786,
+        "h1": 12124,
+        "h6": 12124,
+        "h24": 12124
+      },
+      "buyers": {
+        "m15": 132,
+        "h1": 257,
+        "h6": 257,
+        "h24": 257
+      },
+      "sellers": {
+        "m15": 128,
+        "h1": 250,
+        "h6": 250,
+        "h24": 250
+      },
+      "traders": {
+        "m15": 141,
+        "h1": 289,
+        "h6": 289,
+        "h24": 289
+      },
+      "sources": [
+        "trending_5m"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/BVhp4ZzrjBJqQVf2smf8fH8c2jNLqoDJSUHDVyndtr3J",
+      "sig": {
+        "score": 21.0,
+        "stage": "EXTENDED",
+        "flags": [
+          "THIN_LIQ",
+          "BOT_LIKE"
+        ],
+        "sub": {
+          "vol_accel": 0.27,
+          "txn_growth": 0.26,
+          "buy_pressure": 0.25,
+          "participation": 0.23,
+          "liquidity": 0.45,
+          "age": 0.6,
+          "trend": 0.53
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.77,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 0.75,
+          "buy_ratio_15m": 0.51,
+          "buy_ratio_1h": 0.5,
+          "txn_per_trader_1h": 84.5,
+          "vol_to_liq_24h": 2.07
+        }
+      },
+      "themes": [
+        "\u201cbuffett\u201d cluster",
+        "\u201cbuffettcoin\u201d cluster"
+      ],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC",
+      "pair": "ANSEM / SOL",
+      "symbol": "ANSEM",
+      "name": "The Black Bull",
+      "token": "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump",
+      "age_h": 4059.695717583611,
+      "created": "2026-06-16T21:05:48Z",
+      "price_usd": 0.018218402070035764,
+      "fdv": 18078324.1001916,
+      "liq": 751982.4733,
+      "vol": {
+        "m5": 90.7133945128,
+        "m15": 109.3369506445,
+        "m30": 956.1495339258,
+        "h1": 6516.0548671229,
+        "h6": 182826.55729214,
+        "h24": 559952.126805818
+      },
+      "chg": {
+        "m5": -0.046,
+        "m15": 0.012,
+        "m30": 0.076,
+        "h1": 1.581,
+        "h6": -7.467,
+        "h24": -4.127
+      },
+      "buys": {
+        "m5": 2,
+        "m15": 4,
+        "m30": 8,
+        "h1": 38,
+        "h6": 1097,
+        "h24": 2432
+      },
+      "sells": {
+        "m5": 3,
+        "m15": 9,
+        "m30": 30,
+        "h1": 43,
+        "h6": 804,
+        "h24": 2266
+      },
+      "buyers": {
+        "m15": 4,
+        "h1": 31,
+        "h6": 539,
+        "h24": 938
+      },
+      "sellers": {
+        "m15": 7,
+        "h1": 32,
+        "h6": 456,
+        "h24": 986
+      },
+      "traders": {
+        "m15": 9,
+        "h1": 57,
+        "h6": 671,
+        "h24": 1378
+      },
+      "sources": [
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC",
+      "sig": {
+        "score": 20.1,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.09,
+          "txn_growth": 0.17,
+          "buy_pressure": 0.0,
+          "participation": 0.55,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.52
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.07,
+          "vol_accel_1h_vs_6h": 0.21,
+          "txn_accel_15m_vs_1h": 0.64,
+          "buy_ratio_15m": 0.31,
+          "buy_ratio_1h": 0.47,
+          "txn_per_trader_1h": 1.4,
+          "vol_to_liq_24h": 0.74
+        }
+      },
+      "themes": [
+        "Animals (other)"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.8
+      }
+    },
+    {
+      "pool": "6oQ9wVex4mKZti2GsGCfD8FWTMMC9PLQkztRU5cd6MK8",
+      "pair": "HYPE / SOL",
+      "symbol": "HYPE",
+      "name": "HYPE",
+      "token": "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
+      "age_h": 5184.791828694722,
+      "created": "2026-05-01T00:00:02Z",
+      "price_usd": 64.10199687567008,
+      "fdv": 42880299.0938675,
+      "liq": 700695.4508,
+      "vol": {
+        "m5": 3095.9467727756,
+        "m15": 66380.4940940456,
+        "m30": 157308.89752364,
+        "h1": 260787.566969802,
+        "h6": 1923881.62211018,
+        "h24": 5934582.90159051
+      },
+      "chg": {
+        "m5": 0.159,
+        "m15": 0.205,
+        "m30": -0.135,
+        "h1": -0.352,
+        "h6": -3.074,
+        "h24": -4.513
+      },
+      "buys": {
+        "m5": 2,
+        "m15": 91,
+        "m30": 216,
+        "h1": 322,
+        "h6": 2100,
+        "h24": 9677
+      },
+      "sells": {
+        "m5": 7,
+        "m15": 41,
+        "m30": 129,
+        "h1": 262,
+        "h6": 1984,
+        "h24": 7432
+      },
+      "buyers": {
+        "m15": 33,
+        "h1": 81,
+        "h6": 259,
+        "h24": 1419
+      },
+      "sellers": {
+        "m15": 12,
+        "h1": 46,
+        "h6": 249,
+        "h24": 1291
+      },
+      "traders": {
+        "m15": 37,
+        "h1": 97,
+        "h6": 369,
+        "h24": 1900
+      },
+      "sources": [
+        "trending_5m"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/6oQ9wVex4mKZti2GsGCfD8FWTMMC9PLQkztRU5cd6MK8",
+      "sig": {
+        "score": 17.7,
+        "stage": "MATURE",
+        "flags": [
+          "OLD_POOL",
+          "MINT_AUTH",
+          "HOLDERS_TOP10>25%"
+        ],
+        "sub": {
+          "vol_accel": 0.33,
+          "txn_growth": 0.28,
+          "buy_pressure": 0.85,
+          "participation": 0.44,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.02,
+          "vol_accel_1h_vs_6h": 0.81,
+          "txn_accel_15m_vs_1h": 0.9,
+          "buy_ratio_15m": 0.69,
+          "buy_ratio_1h": 0.55,
+          "txn_per_trader_1h": 6.0,
+          "vol_to_liq_24h": 8.47
+        },
+        "enrich_penalty": 19.0
+      },
+      "enrich": {
+        "gt_score": 84.4155844155844,
+        "mint_authority": "yes",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 86510,
+        "top10_pct_incl_lp": 28.8592,
+        "categories": [],
+        "category_ids": [],
+        "has_socials": true,
+        "launchpad_done": null,
+        "top10_pct_ex_lp": 25.2,
+        "top1_pct_ex_lp": 6.61
+      },
+      "cg_categories": [],
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 13.2
+      }
+    },
+    {
+      "pool": "3peugE6Fm4fpaVvrV2KBFN3nvLbCGEhGoUXDDxAHuscR",
+      "pair": "SIDOOR / SOL",
+      "symbol": "SIDOOR",
+      "name": "SIDOOR",
+      "token": "zcRvzm7gAfYGde8gRwaSYxNryL47SjLVUQLAf1bdoor",
+      "age_h": 268.01738425027776,
+      "created": "2026-11-21T20:46:30Z",
+      "price_usd": 0.0003743329735105685,
+      "fdv": 334701.159591131,
+      "liq": 46010.2719,
+      "vol": {
+        "m5": 342.3062888198,
+        "m15": 630.759993812,
+        "m30": 1617.3098918563,
+        "h1": 4053.1411599868,
+        "h6": 17225.2211396699,
+        "h24": 83092.6792847506
+      },
+      "chg": {
+        "m5": -1.487,
+        "m15": -2.592,
+        "m30": 4.565,
+        "h1": 8.354,
+        "h6": -2.923,
+        "h24": -29.673
+      },
+      "buys": {
+        "m5": 1,
+        "m15": 5,
+        "m30": 12,
+        "h1": 24,
+        "h6": 189,
+        "h24": 876
+      },
+      "sells": {
+        "m5": 2,
+        "m15": 3,
+        "m30": 7,
+        "h1": 23,
+        "h6": 145,
+        "h24": 620
+      },
+      "buyers": {
+        "m15": 5,
+        "h1": 15,
+        "h6": 117,
+        "h24": 399
+      },
+      "sellers": {
+        "m15": 2,
+        "h1": 19,
+        "h6": 93,
+        "h24": 362
+      },
+      "traders": {
+        "m15": 6,
+        "h1": 33,
+        "h6": 187,
+        "h24": 598
+      },
+      "sources": [
+        "trending_1h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/3peugE6Fm4fpaVvrV2KBFN3nvLbCGEhGoUXDDxAHuscR",
+      "sig": {
+        "score": 14.6,
+        "stage": "MATURE",
+        "flags": [
+          "LOW_ACTIVITY",
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.25,
+          "txn_growth": 0.21,
+          "buy_pressure": 0.47,
+          "participation": 0.48,
+          "liquidity": 0.65,
+          "age": 0.15,
+          "trend": 0.6
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.62,
+          "vol_accel_1h_vs_6h": 1.41,
+          "txn_accel_15m_vs_1h": 0.68,
+          "buy_ratio_15m": 0.62,
+          "buy_ratio_1h": 0.51,
+          "txn_per_trader_1h": 1.4,
+          "vol_to_liq_24h": 1.81
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": -3.5
+      }
+    },
+    {
+      "pool": "3C5YE97HADPDxZehYq9Cis8AXr9aNyrUsczKzE1nDbW9",
+      "pair": "TRUMP / USDC",
+      "symbol": "TRUMP",
+      "name": "OFFICIAL TRUMP",
+      "token": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+      "age_h": 16409.89293980583,
+      "created": "2025-01-18T06:53:58Z",
+      "price_usd": 0.774605400146853,
+      "fdv": 774604411.663758,
+      "liq": 3531334.6987,
+      "vol": {
+        "m5": 5352.9416892051,
+        "m15": 10826.0253427787,
+        "m30": 23783.994020853,
+        "h1": 54650.1319178344,
+        "h6": 375810.816096031,
+        "h24": 2141623.90596975
+      },
+      "chg": {
+        "m5": 0.364,
+        "m15": 0.55,
+        "m30": 0.14,
+        "h1": -0.156,
+        "h6": -0.647,
+        "h24": -7.36
+      },
+      "buys": {
+        "m5": 17,
+        "m15": 39,
+        "m30": 52,
+        "h1": 107,
+        "h6": 552,
+        "h24": 3380
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 12,
+        "m30": 44,
+        "h1": 93,
+        "h6": 580,
+        "h24": 3670
+      },
+      "buyers": {
+        "m15": 17,
+        "h1": 38,
+        "h6": 80,
+        "h24": 377
+      },
+      "sellers": {
+        "m15": 4,
+        "h1": 24,
+        "h6": 71,
+        "h24": 350
+      },
+      "traders": {
+        "m15": 18,
+        "h1": 53,
+        "h6": 124,
+        "h24": 604
+      },
+      "sources": [
+        "trending_6h",
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/3C5YE97HADPDxZehYq9Cis8AXr9aNyrUsczKzE1nDbW9",
+      "sig": {
+        "score": 13.8,
+        "stage": "MATURE",
+        "flags": [
+          "FDV>>LIQ",
+          "OLD_POOL",
+          "HOLDER_CONC",
+          "WHALE>10%"
+        ],
+        "sub": {
+          "vol_accel": 0.22,
+          "txn_growth": 0.3,
+          "buy_pressure": 0.98,
+          "participation": 0.5,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.79,
+          "vol_accel_1h_vs_6h": 0.87,
+          "txn_accel_15m_vs_1h": 1.02,
+          "buy_ratio_15m": 0.76,
+          "buy_ratio_1h": 0.54,
+          "txn_per_trader_1h": 3.8,
+          "vol_to_liq_24h": 0.61
+        },
+        "enrich_penalty": 18.0
+      },
+      "enrich": {
+        "gt_score": 87.01298701298701,
+        "mint_authority": "no",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 693966,
+        "top10_pct_incl_lp": 88.0174,
+        "categories": [
+          "Donald Trump",
+          "Us Presidential Election 2024",
+          "Charms Character"
+        ],
+        "category_ids": [
+          "donald-trump",
+          "us-presidential-election-2024",
+          "charms-character"
+        ],
+        "has_socials": true,
+        "launchpad_done": null,
+        "top10_pct_ex_lp": 82.65,
+        "top1_pct_ex_lp": 70.61
+      },
+      "cg_categories": [
+        "Donald Trump",
+        "Us Presidential Election 2024",
+        "Charms Character"
+      ],
+      "themes": [
+        "Politics / Trump",
+        "CG: Donald Trump",
+        "CG: Us Presidential Election 2024",
+        "CG: Charms Character"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": -3.3
+      }
+    },
+    {
+      "pool": "FjuBy7jjf9DXj9d3R7cHpvcnoFW2iQxf7F7P3vqx4Jza",
+      "pair": "SPCX / USDC",
+      "symbol": "SPCX",
+      "name": "SpaceX - Backpack Securities",
+      "token": "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb",
+      "age_h": 4160.839050916945,
+      "created": "2026-06-12T15:57:12Z",
+      "price_usd": 138.7441194757908,
+      "fdv": 14945259.4790014,
+      "liq": 2618626.611,
+      "vol": {
+        "m5": 164.8866655468,
+        "m15": 3836.8186310239,
+        "m30": 36418.6644269886,
+        "h1": 65067.6018694861,
+        "h6": 1002361.85393986,
+        "h24": 2729884.32523665
+      },
+      "chg": {
+        "m5": 0.006,
+        "m15": 0.311,
+        "m30": 0.349,
+        "h1": 0.695,
+        "h6": -0.484,
+        "h24": 1.838
+      },
+      "buys": {
+        "m5": 4,
+        "m15": 19,
+        "m30": 196,
+        "h1": 473,
+        "h6": 8119,
+        "h24": 16553
+      },
+      "sells": {
+        "m5": 2,
+        "m15": 45,
+        "m30": 151,
+        "h1": 387,
+        "h6": 8405,
+        "h24": 17109
+      },
+      "buyers": {
+        "m15": 15,
+        "h1": 244,
+        "h6": 2616,
+        "h24": 4584
+      },
+      "sellers": {
+        "m15": 29,
+        "h1": 239,
+        "h6": 2836,
+        "h24": 5039
+      },
+      "traders": {
+        "m15": 38,
+        "h1": 333,
+        "h6": 3116,
+        "h24": 5509
+      },
+      "sources": [
+        "trending_1h",
+        "trending_6h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/FjuBy7jjf9DXj9d3R7cHpvcnoFW2iQxf7F7P3vqx4Jza",
+      "sig": {
+        "score": 12.1,
+        "stage": "MATURE",
+        "flags": [
+          "SELL_PRESSURE",
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.1,
+          "txn_growth": 0.13,
+          "buy_pressure": 0.0,
+          "participation": 0.79,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.51
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.24,
+          "vol_accel_1h_vs_6h": 0.39,
+          "txn_accel_15m_vs_1h": 0.3,
+          "buy_ratio_15m": 0.3,
+          "buy_ratio_1h": 0.55,
+          "txn_per_trader_1h": 2.6,
+          "vol_to_liq_24h": 1.04
+        }
+      },
+      "themes": [
+        "Space / sci-fi",
+        "\u201csecurities\u201d cluster",
+        "\u201cbackpack\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": -0.9
+      }
+    },
+    {
+      "pool": "9t1H1uDJ558iMPNkEPSN1fqkpC4XSPQ6cqSf6uEsTfTR",
+      "pair": "SPX / SOL",
+      "symbol": "SPX",
+      "name": "SPX6900 (Wormhole)",
+      "token": "J3NKxxXZcnNiMjKw9hYb2K4LUxgwB6t1FtPtQVsv3KFr",
+      "age_h": 25856.27099536139,
+      "created": "2023-12-21T16:31:17Z",
+      "price_usd": 0.278292116821607,
+      "fdv": 21733444.1033094,
+      "liq": 1510004.3172,
+      "vol": {
+        "m5": 257.6593060495,
+        "m15": 2446.0345800739,
+        "m30": 2515.1851237841,
+        "h1": 2832.7429045253,
+        "h6": 15216.140492781,
+        "h24": 53101.5715339433
+      },
+      "chg": {
+        "m5": 0.84,
+        "m15": 1.062,
+        "m30": 1.284,
+        "h1": 1.397,
+        "h6": 0.627,
+        "h24": 0.356
+      },
+      "buys": {
+        "m5": 4,
+        "m15": 20,
+        "m30": 21,
+        "h1": 28,
+        "h6": 118,
+        "h24": 456
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 21,
+        "m30": 21,
+        "h1": 21,
+        "h6": 113,
+        "h24": 425
+      },
+      "buyers": {
+        "m15": 16,
+        "h1": 22,
+        "h6": 45,
+        "h24": 157
+      },
+      "sellers": {
+        "m15": 16,
+        "h1": 16,
+        "h6": 45,
+        "h24": 165
+      },
+      "traders": {
+        "m15": 21,
+        "h1": 27,
+        "h6": 66,
+        "h24": 218
+      },
+      "sources": [
+        "trending_5m"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/9t1H1uDJ558iMPNkEPSN1fqkpC4XSPQ6cqSf6uEsTfTR",
+      "sig": {
+        "score": 11.7,
+        "stage": "MATURE",
+        "flags": [
+          "LOW_ACTIVITY",
+          "OLD_POOL",
+          "MINT_AUTH"
+        ],
+        "sub": {
+          "vol_accel": 0.66,
+          "txn_growth": 0.66,
+          "buy_pressure": 0.37,
+          "participation": 0.45,
+          "liquidity": 0.5,
+          "age": 0.15,
+          "trend": 0.52
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 3.45,
+          "vol_accel_1h_vs_6h": 1.12,
+          "txn_accel_15m_vs_1h": 3.35,
+          "buy_ratio_15m": 0.49,
+          "buy_ratio_1h": 0.57,
+          "txn_per_trader_1h": 1.8,
+          "vol_to_liq_24h": 0.04
+        },
+        "enrich_penalty": 15.0
+      },
+      "enrich": {
+        "gt_score": 40.7012987012987,
+        "mint_authority": "yes",
+        "freeze_authority": "no",
+        "is_honeypot": "unknown",
+        "dev_holding_pct": 0.0,
+        "holder_count": 78371,
+        "top10_pct_incl_lp": 17.1165,
+        "categories": [
+          "Wall Street Bets",
+          "Charms Character"
+        ],
+        "category_ids": [
+          "wall-street-bets",
+          "charms-character"
+        ],
+        "has_socials": true,
+        "launchpad_done": null,
+        "top10_pct_ex_lp": 14.09,
+        "top1_pct_ex_lp": 2.79
+      },
+      "cg_categories": [
+        "Wall Street Bets",
+        "Charms Character"
+      ],
+      "themes": [
+        "CG: Wall Street Bets",
+        "CG: Charms Character"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.0
+      }
+    },
+    {
+      "pool": "AHNN6JmvaGG6XUoSg7sEr38gRYDB2jTbUvqXVuqaRHpq",
+      "pair": "SPCXx / USDC",
+      "symbol": "SPCXx",
+      "name": "SpaceX xStock",
+      "token": "Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+      "age_h": 4160.6971064725,
+      "created": "2026-06-12T16:05:43Z",
+      "price_usd": 137.69067608846686,
+      "fdv": 78396468.9098637,
+      "liq": 1726813.8199,
+      "vol": {
+        "m5": 724.2899484092,
+        "m15": 2627.0932354297,
+        "m30": 8365.483371681,
+        "h1": 25592.0036360311,
+        "h6": 1063061.67890659,
+        "h24": 1183646.41853651
+      },
+      "chg": {
+        "m5": 1.691,
+        "m15": -0.067,
+        "m30": 1.475,
+        "h1": -0.018,
+        "h6": 0.442,
+        "h24": 3.456
+      },
+      "buys": {
+        "m5": 4,
+        "m15": 14,
+        "m30": 58,
+        "h1": 215,
+        "h6": 9077,
+        "h24": 9314
+      },
+      "sells": {
+        "m5": 10,
+        "m15": 36,
+        "m30": 83,
+        "h1": 258,
+        "h6": 9193,
+        "h24": 9419
+      },
+      "buyers": {
+        "m15": 9,
+        "h1": 103,
+        "h6": 2583,
+        "h24": 2639
+      },
+      "sellers": {
+        "m15": 18,
+        "h1": 126,
+        "h6": 2550,
+        "h24": 2657
+      },
+      "traders": {
+        "m15": 24,
+        "h1": 144,
+        "h6": 2902,
+        "h24": 3024
+      },
+      "sources": [
+        "trending_1h",
+        "trending_5m",
+        "trending_6h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/AHNN6JmvaGG6XUoSg7sEr38gRYDB2jTbUvqXVuqaRHpq",
+      "sig": {
+        "score": 11.3,
+        "stage": "FADING",
+        "flags": [
+          "SELL_PRESSURE",
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.19,
+          "txn_growth": 0.2,
+          "buy_pressure": 0.0,
+          "participation": 0.66,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.41,
+          "vol_accel_1h_vs_6h": 0.14,
+          "txn_accel_15m_vs_1h": 0.42,
+          "buy_ratio_15m": 0.28,
+          "buy_ratio_1h": 0.45,
+          "txn_per_trader_1h": 3.3,
+          "vol_to_liq_24h": 0.69
+        }
+      },
+      "themes": [
+        "Space / sci-fi",
+        "\u201cxstock\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 11.3
+      }
+    },
+    {
+      "pool": "Fg94oUwWSbPayuSgx8BLCumsYDGi5avvTUBXH1Fs7avJ",
+      "pair": "Jellykit / SOL",
+      "symbol": "Jellykit",
+      "name": "Jellykit",
+      "token": "DniwbabMYX5snBUxcojkSH72pDJLWbL6L65nGdDBZXsn",
+      "age_h": 0.010995361388888888,
+      "created": "2026-12-03T00:46:53Z",
+      "price_usd": 5.8422870729878594e-06,
+      "fdv": null,
+      "liq": 11515.0866,
+      "vol": {
+        "m5": 2.1347466844,
+        "m15": 2.1347466844,
+        "m30": 2.1347466844,
+        "h1": 2.1347466844,
+        "h6": 2.1347466844,
+        "h24": 2.1347466844
+      },
+      "chg": {
+        "m5": 0.066,
+        "m15": 0.066,
+        "m30": 0.066,
+        "h1": 0.066,
+        "h6": 0.066,
+        "h24": 0.066
+      },
+      "buys": {
+        "m5": 10,
+        "m15": 10,
+        "m30": 10,
+        "h1": 10,
+        "h6": 10,
+        "h24": 10
+      },
+      "sells": {
+        "m5": 2,
+        "m15": 2,
+        "m30": 2,
+        "h1": 2,
+        "h6": 2,
+        "h24": 2
+      },
+      "buyers": {
+        "m15": 10,
+        "h1": 10,
+        "h6": 10,
+        "h24": 10
+      },
+      "sellers": {
+        "m15": 2,
+        "h1": 2,
+        "h6": 2,
+        "h24": 2
+      },
+      "traders": {
+        "m15": 10,
+        "h1": 10,
+        "h6": 10,
+        "h24": 10
+      },
+      "sources": [
+        "new_p1"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Fg94oUwWSbPayuSgx8BLCumsYDGi5avvTUBXH1Fs7avJ",
+      "sig": {
+        "score": 10.8,
+        "stage": "BUILDING",
+        "flags": [
+          "THIN_LIQ",
+          "BRAND_NEW",
+          "FEW_TRADERS",
+          "LOW_ACTIVITY"
+        ],
+        "sub": {
+          "vol_accel": 0.33,
+          "txn_growth": 0.33,
+          "buy_pressure": 1.0,
+          "participation": 0.31,
+          "liquidity": 0.12,
+          "age": 0.15,
+          "trend": 0.5
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.0,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 1.0,
+          "buy_ratio_15m": 0.83,
+          "buy_ratio_1h": 0.83,
+          "txn_per_trader_1h": 1.2,
+          "vol_to_liq_24h": 0.0
+        }
+      },
+      "themes": [
+        "\u201cjellykit\u201d cluster"
+      ],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "GkJsRWzmA9zrummv611TNbEvwfQtvXZy9jQ4Q67fpiCY",
+      "pair": "HAKIMI / SOL",
+      "symbol": "HAKIMI",
+      "name": "Justice for Hakimi",
+      "token": "22FUbXhdsK3nsfagpjGUTwDG6xfXo5KVSeeKAeFyQMHH",
+      "age_h": 16.266550916944443,
+      "created": "2026-12-02T08:31:33Z",
+      "price_usd": 2.644804989942627e-05,
+      "fdv": 26458.93985,
+      "liq": 38125.8595,
+      "vol": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": 0.0
+      },
+      "chg": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": 80.285
+      },
+      "buys": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "buyers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sellers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "traders": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sources": [
+        "cat:justice-themed"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/GkJsRWzmA9zrummv611TNbEvwfQtvXZy9jQ4Q67fpiCY",
+      "sig": {
+        "score": 7.5,
+        "stage": "BUILDING",
+        "flags": [
+          "LOW_ACTIVITY"
+        ],
+        "sub": {
+          "vol_accel": 0.0,
+          "txn_growth": 0.0,
+          "buy_pressure": 0.0,
+          "participation": 0.0,
+          "liquidity": 0.3,
+          "age": 1.0,
+          "trend": 0.5
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.0,
+          "vol_accel_1h_vs_6h": 0.0,
+          "txn_accel_15m_vs_1h": 0.0,
+          "buy_ratio_15m": 0.5,
+          "buy_ratio_1h": 0.5,
+          "txn_per_trader_1h": 0.0,
+          "vol_to_liq_24h": 0.0
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.0
+      }
+    },
+    {
+      "pool": "Ac4Esnh5ehjeoHC44Rd6U6K7LcE21XSKNvEDHk7JpD6h",
+      "pair": "AIDOG / SOL",
+      "symbol": "AIDOG",
+      "name": "AIDOG",
+      "token": "BnzWG78Azq7mo74WQ3wcaPdFyNgYVzfRPKEBogQkLdYs",
+      "age_h": 9.563495361388888,
+      "created": "2026-12-02T15:13:44Z",
+      "price_usd": 1.923724523066939e-05,
+      "fdv": 19237.2452297378,
+      "liq": 30650.7536,
+      "vol": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": 0.0
+      },
+      "chg": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": 51.907
+      },
+      "buys": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "buyers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sellers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "traders": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sources": [
+        "cat:dog"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Ac4Esnh5ehjeoHC44Rd6U6K7LcE21XSKNvEDHk7JpD6h",
+      "sig": {
+        "score": 7.0,
+        "stage": "BUILDING",
+        "flags": [
+          "LOW_ACTIVITY"
+        ],
+        "sub": {
+          "vol_accel": 0.0,
+          "txn_growth": 0.0,
+          "buy_pressure": 0.0,
+          "participation": 0.0,
+          "liquidity": 0.27,
+          "age": 1.0,
+          "trend": 0.5
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.0,
+          "vol_accel_1h_vs_6h": 0.0,
+          "txn_accel_15m_vs_1h": 0.0,
+          "buy_ratio_15m": 0.5,
+          "buy_ratio_1h": 0.5,
+          "txn_per_trader_1h": 0.0,
+          "vol_to_liq_24h": 0.0
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.0
+      }
+    },
+    {
+      "pool": "7ubHeKYycMAPennvz9HQwjrNxzcQr8Khz3SxHdih5G1X",
+      "pair": "BUFFET / SOL",
+      "symbol": "BUFFET",
+      "name": "Warren Buffet",
+      "token": "Hk4oEyDLMYNnJNvpNEiEtYzxWXKEuadUUVpEPLjzfPEn",
+      "age_h": 20.863217583611114,
+      "created": "2026-12-02T03:55:45Z",
+      "price_usd": 3.9701218135229276e-08,
+      "fdv": 39.70121814,
+      "liq": 87899.2961,
+      "vol": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": 17765279.8884572
+      },
+      "chg": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": -99.942
+      },
+      "buys": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 21112
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 10680
+      },
+      "buyers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 2027
+      },
+      "sellers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 18
+      },
+      "traders": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 2027
+      },
+      "sources": [
+        "top_vol_p1"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/7ubHeKYycMAPennvz9HQwjrNxzcQr8Khz3SxHdih5G1X",
+      "sig": {
+        "score": 5.5,
+        "stage": "BUILDING",
+        "flags": [
+          "LOW_ACTIVITY"
+        ],
+        "sub": {
+          "vol_accel": 0.0,
+          "txn_growth": 0.0,
+          "buy_pressure": 0.0,
+          "participation": 0.0,
+          "liquidity": 0.17,
+          "age": 1.0,
+          "trend": 0.5
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.0,
+          "vol_accel_1h_vs_6h": 0.0,
+          "txn_accel_15m_vs_1h": 0.0,
+          "buy_ratio_15m": 0.5,
+          "buy_ratio_1h": 0.5,
+          "txn_per_trader_1h": 0.0,
+          "vol_to_liq_24h": 202.11
+        }
+      },
+      "themes": [
+        "\u201cwarren\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.0
+      }
+    },
+    {
+      "pool": "4XnsqdrwauF4pe6BcWfPatDmY9ZFTHZneBwSTWvyZdtA",
+      "pair": "TENUR / SOL",
+      "symbol": "TENUR",
+      "name": "Tenur",
+      "token": "D9XQszWwmXpJHnVFgwTWFjjipfa3iD8iP1NXnpCGABe8",
+      "age_h": 0.01,
+      "created": "2026-12-03T00:47:04Z",
+      "price_usd": 9.053043995616947e-05,
+      "fdv": null,
+      "liq": 90531.2184007868,
+      "vol": {
+        "m5": 0.6125090433,
+        "m15": 0.6125090433,
+        "m30": 0.6125090433,
+        "h1": 0.6125090433,
+        "h6": 0.6125090433,
+        "h24": 0.6125090433
+      },
+      "chg": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": 0.0
+      },
+      "buys": {
+        "m5": 1,
+        "m15": 1,
+        "m30": 1,
+        "h1": 1,
+        "h6": 1,
+        "h24": 1
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "buyers": {
+        "m15": 1,
+        "h1": 1,
+        "h6": 1,
+        "h24": 1
+      },
+      "sellers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "traders": {
+        "m15": 1,
+        "h1": 1,
+        "h6": 1,
+        "h24": 1
+      },
+      "sources": [
+        "new_p1"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/4XnsqdrwauF4pe6BcWfPatDmY9ZFTHZneBwSTWvyZdtA",
+      "sig": {
+        "score": 3.2,
+        "stage": "BUILDING",
+        "flags": [
+          "BRAND_NEW",
+          "FEW_TRADERS",
+          "LOW_ACTIVITY"
+        ],
+        "sub": {
+          "vol_accel": 0.33,
+          "txn_growth": 0.33,
+          "buy_pressure": 0.0,
+          "participation": 0.0,
+          "liquidity": 0.43,
+          "age": 0.15,
+          "trend": 0.5
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 1.0,
+          "vol_accel_1h_vs_6h": 1.0,
+          "txn_accel_15m_vs_1h": 1.0,
+          "buy_ratio_15m": 1.0,
+          "buy_ratio_1h": 1.0,
+          "txn_per_trader_1h": 1.0,
+          "vol_to_liq_24h": 0.0
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": true,
+        "score_delta": null
+      }
+    },
+    {
+      "pool": "HbF4gZka29r4tdUf7eJ17i3HfcfrzfK4rfTNGGtN8y4j",
+      "pair": "BUFFETT / BRK.Bx",
+      "symbol": "BUFFETT",
+      "name": "BuffettCoin",
+      "token": "GeGrjnLfeHs5snvTRrVZMcHjtKbceiZ5iLa2m8Uvpump",
+      "age_h": 25.68738425027778,
+      "created": "2026-12-01T23:06:18Z",
+      "price_usd": 3.532490737905142e-05,
+      "fdv": 35333.80324,
+      "liq": 18124.6112,
+      "vol": {
+        "m5": 18.359328799,
+        "m15": 58.2072558768,
+        "m30": 234.3368488572,
+        "h1": 2835.6081270924,
+        "h6": 34958.0902785456,
+        "h24": 1591880.94304239
+      },
+      "chg": {
+        "m5": 0.032,
+        "m15": -0.909,
+        "m30": -0.234,
+        "h1": 11.668,
+        "h6": -20.003,
+        "h24": -95.278
+      },
+      "buys": {
+        "m5": 1,
+        "m15": 5,
+        "m30": 7,
+        "h1": 49,
+        "h6": 929,
+        "h24": 17325
+      },
+      "sells": {
+        "m5": 6,
+        "m15": 15,
+        "m30": 19,
+        "h1": 42,
+        "h6": 428,
+        "h24": 12656
+      },
+      "buyers": {
+        "m15": 5,
+        "h1": 33,
+        "h6": 188,
+        "h24": 4121
+      },
+      "sellers": {
+        "m15": 14,
+        "h1": 38,
+        "h6": 300,
+        "h24": 4966
+      },
+      "traders": {
+        "m15": 19,
+        "h1": 68,
+        "h6": 396,
+        "h24": 6193
+      },
+      "sources": [
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/HbF4gZka29r4tdUf7eJ17i3HfcfrzfK4rfTNGGtN8y4j",
+      "sig": {
+        "score": 0.0,
+        "stage": "BUILDING",
+        "flags": [
+          "THIN_LIQ",
+          "SELL_PRESSURE",
+          "LOW_ACTIVITY"
+        ],
+        "sub": {
+          "vol_accel": 0.0,
+          "txn_growth": 0.14,
+          "buy_pressure": 0.0,
+          "participation": 0.58,
+          "liquidity": 0.08,
+          "age": 1.0,
+          "trend": 0.65
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.08,
+          "vol_accel_1h_vs_6h": 0.49,
+          "txn_accel_15m_vs_1h": 0.88,
+          "buy_ratio_15m": 0.25,
+          "buy_ratio_1h": 0.54,
+          "txn_per_trader_1h": 1.3,
+          "vol_to_liq_24h": 87.83
+        }
+      },
+      "themes": [
+        "\u201cbuffett\u201d cluster",
+        "\u201cbuffettcoin\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": -6.9
+      }
+    },
+    {
+      "pool": "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+      "pair": "Bonk / SOL",
+      "symbol": "Bonk",
+      "name": "Bonk",
+      "token": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "age_h": 5184.791273139167,
+      "created": "2026-05-01T00:00:04Z",
+      "price_usd": 2.1006164381682758e-06,
+      "fdv": 184838455.229179,
+      "liq": 214642.0373,
+      "vol": {
+        "m5": 170.0276979917,
+        "m15": 295.991188324,
+        "m30": 1015.9246057666,
+        "h1": 3017.4626705815,
+        "h6": 36966.443058582,
+        "h24": 2098822.3569976
+      },
+      "chg": {
+        "m5": 0.048,
+        "m15": -0.059,
+        "m30": 0.223,
+        "h1": 0.427,
+        "h6": -2.311,
+        "h24": -1.104
+      },
+      "buys": {
+        "m5": 0,
+        "m15": 8,
+        "m30": 38,
+        "h1": 134,
+        "h6": 1226,
+        "h24": 30857
+      },
+      "sells": {
+        "m5": 7,
+        "m15": 23,
+        "m30": 60,
+        "h1": 93,
+        "h6": 783,
+        "h24": 27238
+      },
+      "buyers": {
+        "m15": 7,
+        "h1": 66,
+        "h6": 428,
+        "h24": 7076
+      },
+      "sellers": {
+        "m15": 17,
+        "h1": 63,
+        "h6": 380,
+        "h24": 6994
+      },
+      "traders": {
+        "m15": 21,
+        "h1": 116,
+        "h6": 713,
+        "h24": 9003
+      },
+      "sources": [
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+      "sig": {
+        "score": 0.0,
+        "stage": "MATURE",
+        "flags": [
+          "SELL_PRESSURE",
+          "FDV>>LIQ",
+          "LOW_ACTIVITY",
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.0,
+          "txn_growth": 0.07,
+          "buy_pressure": 0.0,
+          "participation": 0.65,
+          "liquidity": 1.0,
+          "age": 0.15,
+          "trend": 0.51
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.39,
+          "vol_accel_1h_vs_6h": 0.49,
+          "txn_accel_15m_vs_1h": 0.55,
+          "buy_ratio_15m": 0.26,
+          "buy_ratio_1h": 0.59,
+          "txn_per_trader_1h": 2.0,
+          "vol_to_liq_24h": 9.78
+        }
+      },
+      "themes": [
+        "Dogs"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": -13.9
+      }
+    },
+    {
+      "pool": "Bxmqw98rbnVUBX4FdzqZVY1HiYwsomh2oek93dkHeers",
+      "pair": "BRK.Bx / SOL",
+      "symbol": "BRK.Bx",
+      "name": "Berkshire Hathaway xStock",
+      "token": "Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x",
+      "age_h": 2093.5598842502777,
+      "created": "2026-09-06T19:13:57Z",
+      "price_usd": 577.1118883364016,
+      "fdv": 18603358.8781674,
+      "liq": 60802.9163,
+      "vol": {
+        "m5": 9.6964070037,
+        "m15": 116.6127883429,
+        "m30": 2228.8373752382,
+        "h1": 3066.3679145004,
+        "h6": 264085.780250702,
+        "h24": 5916029.26824838
+      },
+      "chg": {
+        "m5": 0.228,
+        "m15": 0.134,
+        "m30": -0.049,
+        "h1": -0.172,
+        "h6": 0.919,
+        "h24": 1.174
+      },
+      "buys": {
+        "m5": 2,
+        "m15": 3,
+        "m30": 38,
+        "h1": 54,
+        "h6": 2516,
+        "h24": 46831
+      },
+      "sells": {
+        "m5": 1,
+        "m15": 2,
+        "m30": 50,
+        "h1": 61,
+        "h6": 2572,
+        "h24": 47839
+      },
+      "buyers": {
+        "m15": 3,
+        "h1": 23,
+        "h6": 703,
+        "h24": 5905
+      },
+      "sellers": {
+        "m15": 2,
+        "h1": 37,
+        "h6": 884,
+        "h24": 8396
+      },
+      "traders": {
+        "m15": 5,
+        "h1": 52,
+        "h6": 1097,
+        "h24": 9644
+      },
+      "sources": [
+        "trending_24h"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/Bxmqw98rbnVUBX4FdzqZVY1HiYwsomh2oek93dkHeers",
+      "sig": {
+        "score": 0.0,
+        "stage": "FADING",
+        "flags": [
+          "FDV>>LIQ",
+          "LOW_ACTIVITY",
+          "OLD_POOL"
+        ],
+        "sub": {
+          "vol_accel": 0.0,
+          "txn_growth": 0.0,
+          "buy_pressure": 0.31,
+          "participation": 0.54,
+          "liquidity": 0.15,
+          "age": 0.15,
+          "trend": 0.25
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.15,
+          "vol_accel_1h_vs_6h": 0.07,
+          "txn_accel_15m_vs_1h": 0.17,
+          "buy_ratio_15m": 0.6,
+          "buy_ratio_1h": 0.47,
+          "txn_per_trader_1h": 2.2,
+          "vol_to_liq_24h": 97.3
+        }
+      },
+      "themes": [
+        "\u201cxstock\u201d cluster"
+      ],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.0
+      }
+    },
+    {
+      "pool": "BrAs8hPMR8uf4LNys6ZfuE5fksGnKPcsZe6TMeAuSr7i",
+      "pair": "$HACHI / BabySol",
+      "symbol": "$HACHI",
+      "name": "Hachiko",
+      "token": "x95HN3DWvbfCBtTjGm587z8suK3ec6cwQwgZNLbWKyp",
+      "age_h": 4.075995361388889,
+      "created": "2026-12-02T20:42:59Z",
+      "price_usd": 6.380353194984185e-10,
+      "fdv": 613577.79660465,
+      "liq": 16541.1645,
+      "vol": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 0.0,
+        "h24": 0.0
+      },
+      "chg": {
+        "m5": 0.0,
+        "m15": 0.0,
+        "m30": 0.0,
+        "h1": 0.0,
+        "h6": 16.844,
+        "h24": 16.844
+      },
+      "buys": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sells": {
+        "m5": 0,
+        "m15": 0,
+        "m30": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "buyers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sellers": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "traders": {
+        "m15": 0,
+        "h1": 0,
+        "h6": 0,
+        "h24": 0
+      },
+      "sources": [
+        "cat:dog"
+      ],
+      "url": "https://www.geckoterminal.com/solana/pools/BrAs8hPMR8uf4LNys6ZfuE5fksGnKPcsZe6TMeAuSr7i",
+      "sig": {
+        "score": 0.0,
+        "stage": "BUILDING",
+        "flags": [
+          "THIN_LIQ",
+          "LOW_ACTIVITY"
+        ],
+        "sub": {
+          "vol_accel": 0.0,
+          "txn_growth": 0.0,
+          "buy_pressure": 0.0,
+          "participation": 0.0,
+          "liquidity": 0.18,
+          "age": 1.0,
+          "trend": 0.5
+        },
+        "metrics": {
+          "vol_accel_15m_vs_1h": 0.0,
+          "vol_accel_1h_vs_6h": 0.0,
+          "txn_accel_15m_vs_1h": 0.0,
+          "buy_ratio_15m": 0.5,
+          "buy_ratio_1h": 0.5,
+          "txn_per_trader_1h": 0.0,
+          "vol_to_liq_24h": 0.0
+        }
+      },
+      "themes": [],
+      "velocity": {
+        "new": false,
+        "score_delta": 0.0
+      }
+    }
+  ]
+}

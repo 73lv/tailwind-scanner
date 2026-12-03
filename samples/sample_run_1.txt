@@ -1,0 +1,45 @@
+Tailwind — Solana early-narrative scanner
+Data by Coingecko API
+Scanning Solana via coingecko-keyless ...
+  - trending_5m: 18 pools
+  - trending_1h: 19 pools
+  - trending_6h: 20 pools
+  - trending_24h: 20 pools
+  - new_p1: 20 pools
+  - new_p2: 20 pools
+  - top_vol_p1: 19 pools
+
+97 unique tokens collected, 55 dropped (liquidity < $8.0K), 7 API calls, sources: {'coingecko-keyless': 2, 'geckoterminal-public': 5}
+Scan time: 2026-12-03 01:37 (Africa/Lagos)
+
+TOP NARRATIVES
+ # Narrative                Score Tokens    Vol 1h  Accel Early%  Leaders
+ 1 “omni” cluster            60.9      4     $1.2M   2.74    75%  Omni(45), Omni(43), Omni(42)  Δvol -51%
+ 2 “airfeesdrill” cluster    42.3      2     $5.9M   0.87    50%  SOLANA(56), SOLANA(34)  Δvol +2%
+ 3 “warren” cluster          38.9      2    $37.1K   1.19   100%  Warren(41), BUFFET(6)  Δvol +2%
+ 4 “buffettcoin” cluster / “buffett”  37.4      3   $159.2K   1.04    67%  BUFFETT(34), BUFFETT(23), BUFFETT(6)
+ 5 “backpack” cluster / “securities”  27.6      3   $774.3K   0.57     0%  COST(33), SPCX(27), ANT(5)  Δvol +19%
+ 6 Space / sci-fi            24.9      2   $100.0K   0.44     0%  SPCX(27), SPCXx(26)  Δvol -3%
+ 7 Dogs                      18.3      2    $51.3K   0.13     0%  SI(22), Bonk(14)  Δvol -98%
+ 8 “xstock” cluster          17.6      2    $29.5K   0.36     0%  SPCXx(26), BRK.Bx(0)  Δvol -5%
+
+TOP SIGNALS
+ # Token          Score Stage       Age      Liq    Vol1h VolAcc Buy15m     1h%     24h%  Flags
+ 1 KBS             64.3 BUILDING    26m  $135.1K    $3.4M   0.79    66%     +25      +25  
+ 2 SOLANA          56.1 BUILDING    59m  $140.4K    $4.4M   0.85    50%    +108     +199  
+ 3 GROKIA          55.1 EXTENDED    17m   $29.7K  $299.4K   0.70    70%    +308     +308  
+ 4 SEED            54.6 BUILDING    51m  $191.0K    $5.2M   0.86    53%     +44      +44  
+ 5 Omni            44.8 BUILDING    12m   $19.4K  $285.5K   1.00    78%     +71      +71  THIN_LIQ,BRAND_NEW
+ 6 mihao           43.7 MATURE    38.3d  $260.7K   $37.3K   1.06    72%      -5      -14  OLD_POOL
+ 7 Omni            43.1 BUILDING    10m   $18.3K  $377.5K   1.00    70%     +33      +33  THIN_LIQ,BRAND_NEW
+ 8 Omni            42.4 BUILDING     3m   $15.5K   $55.0K   1.00    72%    +112     +112  THIN_LIQ,BRAND_NEW
+ 9 CATE            41.6 MATURE   129.3d    $1.4M   $18.0K   1.31    70%      -0       +1  OLD_POOL
+10 Warren          41.1 BUILDING  25.3h  $118.4K   $37.1K   1.19    49%     +18      +69  
+11 Omni            41.0 EXTENDED   1.2h   $34.2K  $449.6K   0.72    56%   +1750     +587  OVEREXTENDED
+12 CLOUD           39.1 MATURE   867.3d  $430.0K  $137.4K   0.90    46%     +21       +2  OLD_POOL
+13 CBUCKS          38.0 FADING    57.3d  $214.9K   $31.2K   0.36    62%     -12      -34  OLD_POOL
+14 ishoespeed      35.5 BUILDING   7.8h   $25.3K   $17.1K   0.82    55%      -0     +311  
+15 BUFFETT         34.2 FADING     7.5h   $30.5K  $117.7K   1.07    90%     -32      -41  DUMPING
+
+Stages: EARLY=young pool, accelerating, buyers in control; BUILDING=healthy momentum; REVIVAL=old pool re-igniting; MATURE=old/flat; EXTENDED=already ran, FADING=momentum dying.
+Not financial advice. Paper-trade first. Data by Coingecko API (https://www.coingecko.com/en/api).

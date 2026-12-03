@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+data/*.db
+data/*.db-*
+data/watch.pid
+data/watch.log
+data/snapshots.jsonl

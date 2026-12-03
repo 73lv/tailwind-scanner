@@ -1,0 +1,57 @@
+Tailwind — Solana early-narrative scanner
+Data by Coingecko API
+Scanning Solana via coingecko-pro ...
+  - trending_5m: 19 pools
+  - trending_1h: 19 pools
+  - trending_6h: 20 pools
+  - trending_24h: 20 pools
+  - new_p1: 20 pools
+  - new_p2: 20 pools
+  - top_vol_p1: 19 pools
+  - cat:pepe: 19 pools
+  - cat:justice-themed: 19 pools
+  - cat:dog: 19 pools
+
+145 unique tokens collected, 100 dropped (liquidity < $8.0K), 11 API calls (0 enrichment), sources: {'coingecko-pro': 11}
+All calls served by CoinGecko API: YES
+Scan time: 2026-12-03 01:47 (Africa/Lagos) | history: 4 prior scans, velocity vs 5m ago: available
+
+TOP NARRATIVES
+ # Narrative                      Score  Tok    Vol 1h  Accel Early%  Velocity              Leaders
+ 1 AI / agents                     55.6    2   $535.2K   1.93   100%  NEW                   GROKIA(47), AGI(44)
+ 2 “omni” cluster                  53.9    3     $1.5M   2.07    67%  RISING +16.0pt +214%volOmni(42), Omni(39), Omni(37)
+ 3 Dogs                            43.8    3   $136.3K   2.66    33%  RISING +12.7pt +124%volAGI(44), SI(33), Bonk(0)
+ 4 “buffett” cluster / “buffettc   41.0    3   $201.0K   1.48    67%  STEADY -2.4pt +32%vol BUFFETT(44), BUFFETT(21), BUFFETT(0)
+ 5 “warren” cluster                36.0    2    $36.7K   0.78   100%  STEADY -0.2pt +9%vol  Warren(42), BUFFET(6)
+ 6 Tokenized stocks / RWA          35.5    2   $103.3K   3.02     0%  STEADY -4.4pt +70%vol NOF(26), STONK(23)
+ 7 “jellykit” cluster              26.9    2    $61.1K   0.57    50%  NEW                   Jellykit(26), Jellykit(11)
+ 8 CG: Charms Character            21.6    2    $57.5K   0.92     0%  NEW                   TRUMP(14), SPX(12)
+
+COINGECKO CATEGORY MOMENTUM (all networks, 24h vol > $1M)  -> discovery: pepe, justice-themed, dog
+   Pepe                          vol1h     +2919%  vol6h       +189%  24h vol $12.6M
+   Justice Themed                vol1h      +188%  vol6h        +56%  24h vol $6.1M
+   Dog                           vol1h      +165%  vol6h       +136%  24h vol $19.8M
+   Stock Paired Tokens           vol1h       +65%  vol6h        +45%  24h vol $7.1M
+   Simply Drawn                  vol1h       +59%  vol6h    +328093%  24h vol $2.6M
+
+TOP SIGNALS
+ # Token         Score  Δ30m Stage       Age      Liq    Vol1h VolAcc Buy15m    1h%  Top10  Flags
+ 1 SEED           54.7    +1 BUILDING   1.0h  $195.0K    $6.1M   0.87    53%    +25     0%  
+ 2 GROKIA         46.6   new BUILDING    27m   $23.7K  $447.1K   0.68    78%   +171      -  THIN_LIQ,LOW_GT_SCORE
+ 3 mihao          45.4    -0 MATURE    38.3d  $261.3K   $43.7K   1.09    70%     -4    22%  OLD_POOL
+ 4 AGI            44.5   new BUILDING     6m   $28.2K   $88.0K   1.00    74%   +218      -  BRAND_NEW,LOW_GT_SCORE
+ 5 BUFFETT        43.5    +0 EARLY      7.7h   $24.5K  $150.0K   1.71    81%    -30    16%  THIN_LIQ
+ 6 Omni           42.4   new BUILDING    20m   $20.9K  $850.1K   0.85    66%    +68      -  THIN_LIQ,LOW_GT_SCORE
+ 7 Warren         41.6    +1 BUILDING  25.5h  $116.5K   $36.7K   0.78    60%    +13    21%  
+ 8 Omni           39.3    +6 BUILDING     8m   $18.0K  $171.3K   1.00    80%    +45      -  THIN_LIQ,BRAND_NEW,LOW_GT_SCORE
+ 9 ishoespeed     37.6   +11 BUILDING   8.0h   $25.3K   $17.2K   0.59    59%     +3    21%  
+10 Omni           36.8    -4 EXTENDED   1.4h   $34.6K  $436.8K   0.43    57%   +373     0%  OVEREXTENDED
+11 SOLANA         35.1    -5 EXTENDED   1.0h   $36.0K    $1.6M   0.85    62%    +23     0%  BOT_LIKE,OVEREXTENDED
+12 CATE           33.6    -2 FADING   129.3d    $1.4M   $15.8K   0.40    68%     -0    13%  OLD_POOL
+13 SI             33.2   +10 MATURE    72.4d  $569.1K   $45.2K   0.19    62%    +14    18%  OLD_POOL
+14 CBUCKS         32.5    +6 MATURE    57.3d  $212.0K   $36.5K   0.79    73%    -14    34%  OLD_POOL,HOLDERS_TOP10>25%,WHALE>10%
+15 CatBoy         31.5    +5 FADING    24.5h   $25.5K   $36.6K   0.71    89%    -39     7%  DUMPING
+
+Stages: EARLY=young, accelerating, buyers in control; BUILDING=healthy momentum; REVIVAL=old pool re-igniting; MATURE=old/flat; EXTENDED=already ran; FADING=momentum dying.
+Top10 = share held by top-10 non-LP holders. Δ30m = score change vs 30 min ago.
+Not financial advice. Paper-trade first. Data by Coingecko API (https://www.coingecko.com/en/api).
