@@ -14,6 +14,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.collect import collect
 from scanner.scoring import score_pool
 from scanner.narratives import detect, score_narratives
+from scanner.themes import category_theme, ALL_THEMES
 from scanner.categories import fetch_categories, discovery_ids
 from scanner.enrich import enrich_rows
 from scanner.store import Store
@@ -84,33 +85,37 @@ def run(args, store: Store, quiet=False):
     log(f"Scan time: {now.astimezone(LAGOS):%Y-%m-%d %H:%M} (Africa/Lagos) | history: {hist['history_scans']} prior scans, "
         f"velocity vs {args.lookback}m ago: {'available' if hist['ref_scan'] else 'collecting...'}\n")
 
-    log("TOP NARRATIVES")
-    log(f"{'#':>2} {'Narrative':<30}{'Score':>6} {'Tok':>4} {'Vol 1h':>9} {'Accel':>6} {'Early%':>6}  {'Velocity':<31}Leaders")
-    for i, n in enumerate(narr[:args.top_narr], 1):
+    themes_ranked = [n for n in narr if not n.get("unthemed")]
+    other = next((n for n in narr if n.get("unthemed")), None)
+    log("NARRATIVE THEMES (broad themes; every coin has ONE primary theme; see docs in README)")
+    log(f"{'#':>2} {'Theme':<30}{'Score':>6} {'Tok':>4} {'Vol 1h':>9} {'Accel':>6} {'Early%':>6}  {'Velocity':<31}Leaders")
+    for i, n in enumerate(themes_ranked[:args.top_narr], 1):
         lead = ", ".join(f"{s}({sc:.0f})" for s, sc, _ in n["top"][:3])
         v = n["velocity"]
         vtxt = "-" if not v else (v["label"] if v["new"] else f"{v['label']} {v['score_delta']:+.1f}pt {v['vol_pct']:+.0f}%vol")
         log(f"{i:>2} {n['narrative'][:29]:<30}{n['score']:>6.1f} {n['members']:>4} {money(n['vol_h1']):>9} "
             f"{n['vol_accel']:>6.2f} {n['early_share']*100:>5.0f}%  {vtxt:<31}{lead}")
 
+    if other:
+        log(f"   {other['narrative']}: {other['members']} tokens, {money(other['vol_h1'])} vol 1h (no theme matched; not ranked)")
     if cats:
         log("\nCOINGECKO CATEGORY MOMENTUM (all networks, 24h vol > $1M)  -> discovery: " + (", ".join(disc) or "none"))
         for c in cats[:5]:
-            log(f"   {c['name'][:28]:<29} vol1h {c['vol_chg_h1']:>+9.0f}%  vol6h {c['vol_chg_h6']:>+10.0f}%  24h vol {money(c['h24_volume'])}")
+            log(f"   {c['name'][:28]:<29} theme {(category_theme(c['id'], c['name']) or '-')[:20]:<20} vol1h {c['vol_chg_h1']:>+9.0f}%  vol6h {c['vol_chg_h6']:>+10.0f}%  24h vol {money(c['h24_volume'])}")
 
     log("\nTOP SIGNALS")
     dlabel = f"Δ{args.lookback}m"
-    log(f"{'#':>2} {'Token':<13}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  Flags")
+    log(f"{'#':>2} {'Token':<13}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  {'Theme':<20} Flags")
     for i, r in enumerate(pool[:args.top], 1):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
         log(f"{i:>2} {r['symbol'][:12]:<13}{s['score']:>6.1f} {arrow(dv) if r.get('velocity') else '-':>5} {s['stage']:<9}{age_str(r['age_h']):>6} "
             f"{money(r['liq']):>8} {money(r['vol']['h1']):>8} {m['vol_accel_15m_vs_1h']:>6.2f} "
-            f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {','.join(s['flags'])}")
+            f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {r['theme'][:20]:<20} {','.join(s['flags'])}")
     if args.explain:
         log("\nIN PLAIN WORDS")
-        for n in narr[:3]:
+        for n in themes_ranked[:3]:
             log(f" • {n['summary']}")
         for r in pool[:5]:
             log(f" • {r['summary']}")
@@ -144,22 +149,25 @@ def write_md(path, out, pool, narr, cats, now, args):
     L = [f"# {PROJECT} report",
          f"*{now.astimezone(LAGOS):%Y-%m-%d %H:%M} Africa/Lagos · source: {out['mode']}*",
          f"*{ATTRIBUTION}*", "",
-         "## Narratives", "| # | Narrative | Score | Tokens | Vol 1h | Accel | Velocity | Leaders |", "|--|--|--|--|--|--|--|--|"]
-    for i, n in enumerate(narr[:args.top_narr], 1):
+         "## Narrative themes", "| # | Theme | Score | Tokens | Vol 1h | Accel | Velocity | Leaders |", "|--|--|--|--|--|--|--|--|"]
+    for i, n in enumerate([x for x in narr if not x.get("unthemed")][:args.top_narr], 1):
         v = n.get("velocity")
         vtxt = "-" if not v else (v["label"] if v["new"] else f"{v['label']} {v['score_delta']:+.1f}pt")
         L.append(f"| {i} | {n['narrative']} | {n['score']} | {n['members']} | {money(n['vol_h1'])} | {n['vol_accel']} | {vtxt} | "
                  + ", ".join(f"{s} ({sc:.0f})" for s, sc, _ in n["top"][:3]) + " |")
+    oth = next((n for n in narr if n.get("unthemed")), None)
+    if oth:
+        L.append(f"\n*{oth['narrative']}: {oth['members']} tokens, {money(oth['vol_h1'])} vol 1h (no theme matched, not ranked).*")
     if cats:
-        L += ["", "## CoinGecko category momentum", "| Category | Vol 1h chg | Vol 6h chg | 24h volume |", "|--|--|--|--|"]
-        L += [f"| {c['name']} | {c['vol_chg_h1']:+.0f}% | {c['vol_chg_h6']:+.0f}% | {money(c['h24_volume'])} |" for c in cats[:5]]
-    L += ["", "## Signals", "| # | Token | Score | Δ | Stage | Age | Liquidity | Vol 1h | Vol accel | Buy% 15m | Top10 holders | Flags |",
-          "|--|--|--|--|--|--|--|--|--|--|--|--|"]
+        L += ["", "## CoinGecko category momentum", "| Category | Theme | Vol 1h chg | Vol 6h chg | 24h volume |", "|--|--|--|--|--|"]
+        L += [f"| {c['name']} | {category_theme(c['id'], c['name']) or '-'} | {c['vol_chg_h1']:+.0f}% | {c['vol_chg_h6']:+.0f}% | {money(c['h24_volume'])} |" for c in cats[:5]]
+    L += ["", "## Signals", "| # | Token | Theme | Score | Δ | Stage | Age | Liquidity | Vol 1h | Vol accel | Buy% 15m | Top10 holders | Flags |",
+          "|--|--|--|--|--|--|--|--|--|--|--|--|--|"]
     for i, r in enumerate(pool[:args.top], 1):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
-        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
+        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | {r['theme']} | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
                  f"{money(r['liq'])} | {money(r['vol']['h1'])} | {m['vol_accel_15m_vs_1h']} | {m['buy_ratio_15m']*100:.0f}% | {t10} | {', '.join(s['flags'])} |")
     L += ["", "## Thesis and narrative (top signals)"]
     for r in pool[:min(args.top, 5)]:
@@ -173,7 +181,7 @@ def write_md(path, out, pool, narr, cats, now, args):
         for title, k in (("Bull case", "bull"), ("Bear case / risks", "bear"), ("Confirms", "confirm"), ("Invalidates", "invalidate")):
             L += [f"**{title}**"] + [f"- {x}" for x in th[k]] + [""]
     L += ["_Thesis: deterministic, from real scan fields only. Not financial advice. Paper trade first._"]
-    L += ["", "## In plain words"] + [f"- {n['summary']}" for n in narr[:3]] + [f"- {r['summary']}" for r in pool[:5]]
+    L += ["", "## In plain words"] + [f"- {n['summary']}" for n in [x for x in narr if not x.get("unthemed")][:3]] + [f"- {r['summary']}" for r in pool[:5]]
     L += ["", f"_{ATTRIBUTION}. Not financial advice. Paper trade first._", ""]
     open(path, "w").write("\n".join(L))
 
@@ -205,7 +213,7 @@ def watch(args):
                     except Exception as e:
                         print(f"[{ts()}] backtest error {type(e).__name__}", flush=True)
                 top = out["signals"][0] if out["signals"] else None
-                tn = out["narratives"][0] if out["narratives"] else None
+                tn = next((n for n in out["narratives"] if not n.get("unthemed")), None)
                 print(f"[{ts()}] scan#{out['scan_id']} tokens={len(out['signals'])} calls={out['api_calls']} cg_only={out['all_calls_coingecko']} "
                       f"top_signal={top['symbol'] if top else '-'}({top['sig']['score'] if top else 0}) "
                       f"top_narrative={tn['narrative'] if tn else '-'}({tn['score'] if tn else 0})", flush=True)
@@ -268,7 +276,7 @@ if __name__ == "__main__":
     ap.add_argument("--db", default=DB_PATH)
     ap.add_argument("--json"); ap.add_argument("--md")
     ap.add_argument("--watch", type=int, default=0, help="scan every N seconds (e.g. 300) and store history")
-    ap.add_argument("--history", nargs="?", const="-", help="show stored history stats / narrative history matching NAME")
+    ap.add_argument("--history", nargs="?", const="-", help="show stored history stats / theme history matching NAME (e.g. Animal)")
     ap.add_argument("--explain-n", type=int, default=3, help="how many top signals get the full thesis with --explain (default 3)")
     ap.add_argument("--explain", action="store_true", help="print plain-language summaries of the top narratives and signals")
     ap.add_argument("--backtest", action="store_true", help="backtest stored signals with CoinGecko pool OHLCV")

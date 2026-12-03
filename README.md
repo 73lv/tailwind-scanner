@@ -1,8 +1,8 @@
 # Tailwind
 
 **Tailwind** is a Solana memecoin **early-narrative scanner** built for the CoinGecko API x Superteam *Long Tail* hackathon (Trading track).
-It watches CoinGecko's onchain data for Solana, scores every token with a transparent 0-100 signal, groups tokens into **narratives**
-(AI, animal meta, politics, tokenized stocks, CoinGecko categories...), and shows which themes are *accelerating* compared with 30 minutes ago, so a
+It watches CoinGecko's onchain data for Solana, scores every token with a transparent 0-100 signal, groups tokens into a small set of broad **narrative themes**
+(Animal, Tech / AI, Politics / Celebrity, Holiday / Seasonal, Gaming / Anime, Finance / DeFi, Culture / Memes), and shows which themes are *accelerating* compared with 30 minutes ago, so a
 trader can spot a narrative **before it peaks**. Risk is never hidden: each signal carries flags (thin liquidity, bot-like flow, holder
 concentration, mint/freeze authority, already overextended...). Built for paper trading first: a paper-trade ledger with live
 Jupiter quotes, a backtester that measures what the signal actually did after it fired, and a plain-language summary for every signal, and a **thesis + narrative** for every coin it picks up.
@@ -24,7 +24,7 @@ Jupiter quotes, a backtester that measures what the signal actually did after it
 2. **Scores** each token: volume acceleration, txn growth, buy pressure, liquidity quality, participation, age and price trend, minus risk penalties.
 3. **Enriches** the top candidates (Analyst plan) with token info and top holders: GeckoTerminal score, mint/freeze authority, honeypot, dev holding,
    holder concentration (excluding LP wallets) and CoinGecko categories.
-4. **Groups** tokens into narratives (curated themes, CoinGecko categories, and shared-word clusters) and scores each narrative.
+4. **Groups** every token into exactly **one broad theme** (see below) and scores each theme: rank, score, volume acceleration, share of early tokens, velocity.
 5. **Remembers** every scan in SQLite, so narratives and tokens get **velocity**: score / volume / member change vs ~30 min ago (`RISING`, `STEADY`, `COOLING`, `NEW`). Velocity only appears when real history exists.
 6. **Shows** it all in a local dashboard that auto-refreshes, with per-token 5-minute candles from CoinGecko pool OHLCV.
 7. **Explains** every signal and narrative in plain words ("In plain words"), built from deterministic templates over the same numbers. No LLM, no invented facts.
@@ -35,13 +35,33 @@ Jupiter quotes, a backtester that measures what the signal actually did after it
    it fetches CoinGecko 1-minute pool OHLCV and measures the forward return at +15m / +1h / +4h, hit rate, median and mean (gross and net of 1% costs),
    max drawdown and run-up. Rug-like candles (liquidity pulled) are counted as -100%. Groups with fewer than 10 events are labelled `small sample`.
 
+## Narrative themes (one primary theme per coin)
+Overlapping labels like "cat, dog, animal, cat coin" are collapsed into 7 broad themes plus an unthemed bucket. Each coin gets **one** primary theme from its name/symbol
+and its CoinGecko categories (+2 points per distinct name keyword, +3 per mapped CoinGecko category; highest wins; ties go to the earlier theme in this table, so any cat or dog coin lands on Animal).
+Theme stats (rank, score, velocity, siblings) are computed at theme level. Raw CoinGecko categories are kept only as a small detail line in the token drawer, and
+launchpad / generic categories (`pump-fun`, `*-launchpad`, `solana-meme`, ...) carry no theme.
+
+| Theme | What maps here (keywords in name/symbol, plus CoinGecko category ids) |
+|---|---|
+| **Animal** | cat, dog, doge, inu, shiba, pepe, frog, bonk, wif, bear, bull, ape, goat, penguin, hippo... and compounds like `gigacat`; categories `animal`, `cat`, `dog`, `doge`, `inu`, `pepe`, `goat`, `chicken`... |
+| **Tech / AI** | ai, agent, gpt, grok, claude, anthropic, llm, depin, infra, compute, privacy, zk, oracle...; categories `ai`, `ai-agents`, `depin`, `data`, `technology`... |
+| **Politics / Celebrity** | trump, maga, biden, elon, election, president, mrbeast, kanye, epstein...; categories `donald-trump`, `us-presidential-election-*`, `celebrity`, `influencer` |
+| **Holiday / Seasonal** | santa, xmas, christmas, new year, halloween, easter, snow, elf...; categories `christmas`, `holiday`, `halloween`... (so a name word like "santa" lands here, not in its own narrative) |
+| **Gaming / Anime** | game, gaming, gamefi, anime, pokemon, mario, minecraft, gta...; categories `gaming`, `gamefi`, `pokemon-themed`, `metaverse` |
+| **Finance / DeFi** | defi, swap, yield, stake, perp, rwa, stock, stonk, xstock, securities, treasury, gold, kamino, jupiter...; categories `defi`, `commodities`, `stock-paired-tokens`, `prestocks`, `wall-street-bets` |
+| **Culture / Memes** | meme, wojak, chad, npc, troll, tiktok, pizza, god, karma, moon, space, alien...; categories `wojak`, `religion`, `emoji`, `astrology`, `space-themed` |
+| **Other / Unthemed** | nothing matched. It is a bucket, never ranked as a narrative |
+
+The full word lists live in `scanner/themes.py` (`WORDS`, `CAT_RX`). History: older scans stored name/word-cluster narratives, so the first run remaps every stored scan to themes from its stored signals
+(original rows are kept in table `narratives_v1`), which keeps velocity comparisons valid. Bump `themes.VERSION` to re-map after editing the lists.
+
 ## Thesis and narrative for every coin
 Click any signal and the drawer opens with a **Thesis** section at the top (the signals table carries a one-line thesis too, and `--explain`, the markdown report and the JSON output include it as `thesis`).
 It is deterministic: templates over real fields only, no LLM and no invented facts. Where a field is missing, the thesis says it is missing.
 - **What it is**: name, symbol, description, website, X / Telegram and CoinGecko categories from CoinGecko token info. Missing pieces are listed as "not available"; malformed handles are not shown as links.
-- **Narrative context**: every narrative the token belongs to (curated themes, CoinGecko categories, shared-word clusters), the strongest one with its **rank** among all narratives, score and **velocity** (RISING / STEADY / COOLING / NEW vs 30 minutes ago, shown only when real history exists), plus **sibling tokens** in that narrative.
+- **Narrative context**: the coin's one primary theme with the evidence that put it there (name words, CoinGecko categories), its **rank** among the themes, score and **velocity** (RISING / STEADY / COOLING / NEW vs 30 minutes ago, shown only when real history exists), plus **sibling tokens** in that narrative.
 - **Bull case**: narrative heat, stage, volume acceleration, buy pressure, holder spread, liquidity, score momentum, GeckoTerminal trust score, disabled mint/freeze authority. A factor only appears when its number clears a stated threshold.
-- **Bear case / risks**: every risk flag, holder concentration (or "unknown"), mint/freeze status, overextension, thin liquidity, cooling narrative, weak shared-word narrative, very young pool, no website/socials.
+- **Bear case / risks**: every risk flag, holder concentration (or "unknown"), mint/freeze status, overextension, thin liquidity, cooling theme, no siblings in the theme, very young pool, no website/socials.
 - **What would confirm it / invalidate it**: concrete thresholds anchored to today's numbers (for example liquidity holding above 80% of today's level, or dropping below 60%, 15-minute volume vs its 1-hour pace, buy share, the narrative turning COOLING, score under 40). These are Tailwind rules of thumb, not predictions.
 - **Conviction** (HIGH / MEDIUM / LOW / AVOID): from the score (60+ / 45-59 / under 45), minus one step for severe flags (mint or freeze authority, holder concentration, whale, low liquidity, sell pressure, dev holding) and one more for 3+ severe flags or an already-extended move. It is capped at MEDIUM when holder concentration is unknown, and forced to AVOID for a honeypot, a dumping price or a FADING stage. The basis is printed next to the label.
 
@@ -61,7 +81,7 @@ Other commands:
 ```bash
 python3 scan.py --top 20 --json out.json --md report.md   # reports (MD includes an "In plain words" section)
 python3 scan.py --explain                                 # plain-language summaries + full thesis for the top signals (--explain-n N)
-python3 scan.py --history AI                              # stored narrative history
+python3 scan.py --history Animal                          # stored theme history
 python3 scan.py --ledger                                  # mark and print the paper-trade ledger
 python3 scan.py --backtest                                # run the signal backtest (also refreshed by the watcher about hourly)
 ```
@@ -126,7 +146,7 @@ This is one session, with small and overlapping samples and no 4h windows yet. I
 dominated by a few huge moves and rugs; the median is the more honest number. The dashboard shows the latest run.
 
 ## Limits and honesty
-Scores are heuristics, not predictions, and no profit is claimed. Pump.fun names are noisy, so some word clusters are junk. CoinGecko category ids
+Scores are heuristics, not predictions, and no profit is claimed. Pump.fun names are noisy, and many coins stay `Other / Unthemed` because no keyword or category matched. CoinGecko category ids
 span all networks, so only Solana pools are kept. Built during the hackathon window (from 1 Dec 2026).
 
 Data by Coingecko API.

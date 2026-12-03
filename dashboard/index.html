@@ -107,21 +107,22 @@ function render(){
   $("#wdot").className="dot"+(d.watcher.running?" on":""); $("#wtxt").textContent=d.watcher.running?`watcher live · pid ${d.watcher.pid}`:"watcher stopped";
   $("#scaninfo").textContent=`scan #${d.scan.id} · ${lagos(d.scan.ts)} Lagos · ${Math.round(d.scan.age_s/60)} min ago · ${d.scan.mode}`;
   $("#vinfo").textContent=`${d.stats.scans} scans stored · velocity vs ${d.velocity_meta.lookback_min}m ago: ${d.velocity_meta.ref_scan?"live":"collecting"}`;
-  let h=`<h2>Narratives gaining momentum</h2><div class="grid">`;
+  let h=`<h2>Narrative themes <span class="mut" style="text-transform:none;letter-spacing:0">(broad themes · every coin has one primary theme · ranked by score)</span></h2><div class="grid">`;
   for(const n of d.narratives){
-    h+=`<div class="card"><div class="top"><div><div class="nm">${esc(n.narrative)}</div><div style="margin-top:4px">${vel(n.velocity)}</div></div><div class="score">${n.score.toFixed(0)}</div></div>
+    h+=`<div class="card"><div class="top"><div><div class="nm" title="${esc(n.info||"")}"><span class="mut" style="font-weight:600">#${n.rank}</span> ${esc(n.narrative)}</div><div style="margin-top:4px">${vel(n.velocity)}</div></div><div class="score">${n.score.toFixed(0)}</div></div>
     <div class="bar"><i style="width:${Math.min(n.score,100)}%"></i></div>
-    <div class="meta"><span><b>${n.members}</b> tokens</span><span>vol 1h <b>${money(n.vol_h1)}</b></span><span>accel <b>${n.vol_accel.toFixed(2)}×</b></span><span><b>${Math.round(n.early_share*100)}%</b> early</span></div>
+    <div class="meta"><span><b>${n.members}</b> token${n.members==1?"":"s"}</span><span>vol 1h <b>${money(n.vol_h1)}</b></span><span>accel <b>${n.vol_accel.toFixed(2)}×</b></span><span><b>${Math.round(n.early_share*100)}%</b> early</span></div>
     <div class="say">${esc(n.summary||"")}</div>
     <div class="chips">${(n.tokens||[]).slice(0,6).map(t=>`<span class="chip" onclick="openD('${t.token}')">${esc(t.symbol)}<em>${Math.round(t.score)}</em></span>`).join("")}</div></div>`;}
   h+=`</div>`;
+  if(d.unthemed) h+=`<div class="mut" style="font-size:12px;margin-top:8px">Other / Unthemed: ${d.unthemed.members} tokens · ${money(d.unthemed.vol_h1)} vol 1h · no theme matched their name or CoinGecko categories, so they are not ranked as a narrative.</div>`;
   if(d.categories.length){h+=`<h2>CoinGecko category momentum <span class="mut" style="text-transform:none;letter-spacing:0">(all networks, 24h vol &gt; $1M)</span></h2><div class="cats">`+
-    d.categories.map(c=>`<div class="cat"><div class="mut">${esc(c.name)}</div><div class="v">${c.vol_chg_h1>=0?"+":""}${Math.round(c.vol_chg_h1)}%<span class="mut" style="font-size:12px;font-weight:400"> vol 1h</span></div><div class="mut" style="font-size:12px">6h ${c.vol_chg_h6>=0?"+":""}${Math.round(c.vol_chg_h6)}% · 24h ${money(c.h24_volume)}</div></div>`).join("")+`</div>`;}
+    d.categories.map(c=>`<div class="cat"><div class="mut">${esc(c.name)}${c.theme?` <span class="chip" style="cursor:default;font-size:11px">→ ${esc(c.theme)}</span>`:""}</div><div class="v">${c.vol_chg_h1>=0?"+":""}${Math.round(c.vol_chg_h1)}%<span class="mut" style="font-size:12px;font-weight:400"> vol 1h</span></div><div class="mut" style="font-size:12px">6h ${c.vol_chg_h6>=0?"+":""}${Math.round(c.vol_chg_h6)}% · 24h ${money(c.h24_volume)}</div></div>`).join("")+`</div>`;}
   h+=`<h2>Top signals <span class="mut" style="text-transform:none;letter-spacing:0">(click a row for the chart and risk detail)</span></h2>
-  <div style="overflow:auto"><table><thead><tr><th>#</th><th>Token</th><th>Score</th><th>Δ${d.velocity_meta.lookback_min}m</th><th>Stage</th><th>Age</th><th>Liquidity</th><th>Vol 1h</th><th>Vol accel</th><th>Buy% 15m</th><th>1h</th><th>Top-10 holders</th><th class="fl">Risk flags</th><th class="th">Thesis</th></tr></thead><tbody>`;
+  <div style="overflow:auto"><table><thead><tr><th>#</th><th>Token</th><th class="th">Theme</th><th>Score</th><th>Δ${d.velocity_meta.lookback_min}m</th><th>Stage</th><th>Age</th><th>Liquidity</th><th>Vol 1h</th><th>Vol accel</th><th>Buy% 15m</th><th>1h</th><th>Top-10 holders</th><th class="fl">Risk flags</th><th class="th">Thesis</th></tr></thead><tbody>`;
   d.signals.forEach((s,i)=>{const m=s.metrics||{},e=s.enrich||{};
     const t10=e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp.toFixed(0)+"%":"-";
-    h+=`<tr onclick="openD('${s.token}')" title="${esc(s.summary||"")}"><td class="mut">${i+1}</td><td><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,18))}</span></td>
+    h+=`<tr onclick="openD('${s.token}')" title="${esc(s.summary||"")}"><td class="mut">${i+1}</td><td><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,18))}</span></td><td class="th" style="max-width:150px" title="${esc((s.theme_evidence||[]).join(", "))}">${esc(s.theme||"")}</td>
     <td><span class="sc"><b>${s.score.toFixed(1)}</b><i style="width:${s.score*0.6}px"></i></span></td><td>${tvel(s.velocity)}</td><td><span class="badge ${s.stage}">${s.stage}</span></td>
     <td>${age(s.age_h)}</td><td>${money(s.liq)}</td><td>${money(s.vol_h1)}</td><td>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</td><td>${Math.round((m.buy_ratio_15m??0)*100)}%</td>
     <td class="${s.chg_h1>=0?"pos":"neg"}">${s.chg_h1>=0?"+":""}${Math.round(s.chg_h1)}%</td><td>${t10}</td><td class="fl">${flags(s.flags)||'<span class="mut">none</span>'}</td>
@@ -138,15 +139,14 @@ function thesisBox(t){ if(!t) return "";
     p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean);
   const sib=(n.siblings||[]).map(x=>x.token?`<span class="chip" onclick="openD('${esc(x.token)}')">${esc(x.symbol)}<em>${Math.round(x.score)} ${esc(x.stage.toLowerCase())}</em></span>`:"").join("");
-  const cats=(p.categories||[]).map(c=>`<span class="chip" style="cursor:default">${esc(c)}</span>`).join("");
   return `<div class="thesis"><h4>Thesis</h4>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${esc(t.conviction)}" title="Conviction label from the score and flags - not a prediction">${esc(t.conviction)} conviction</span><span class="mut" style="font-size:12px">${esc((t.conviction_basis||[]).join("; "))}</span></div>
   <div class="hl">${esc(t.headline)}</div>
   <div class="sec"><b>What it is</b><div style="font-size:12.5px;line-height:1.5">${p.description?esc(p.description):`<span class="mut">No description in CoinGecko token info.</span>`}</div>
    <div style="font-size:12.5px;margin-top:4px">${links.length?links.join(" · "):`<span class="mut">No website or socials listed.</span>`}</div>
-   ${cats?`<div class="chips" style="margin-top:6px">${cats}</div>`:""}
+   ${(p.categories||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:4px">CoinGecko categories (raw): ${esc(p.categories.join(", "))}</div>`:""}
    ${(p.missing||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:4px">Not available: ${esc(p.missing.join(", "))}</div>`:""}</div>
-  <div class="sec"><b>Narrative</b><div style="font-size:12.5px;line-height:1.5">${esc(n.text||"")}</div>
+  <div class="sec"><b>Narrative theme${pr?` · ${esc(pr.name)}`:` · ${esc(n.theme||"")}`}</b><div style="font-size:12.5px;line-height:1.5">${esc(n.text||"")}</div>
    ${pr?`<div style="margin-top:5px">${vel(pr.velocity)} <span class="mut" style="font-size:12px">rank #${pr.rank} of ${pr.of} · score ${pr.score.toFixed(0)}</span></div>`:""}
    ${sib?`<div class="chips" style="margin-top:6px">${sib}</div>`:""}</div>
   <div class="sec g"><b>Bull case</b>${ul(t.bull||[])}</div>
@@ -182,7 +182,6 @@ async function openD(tok){ history.replaceState(null,"","#t="+tok); $("#drawer")
   <div><small>GeckoTerminal score</small><b>${e.gt_score!=null?e.gt_score.toFixed(0):"-"}</b></div><div><small>Mint / freeze authority</small><b>${esc(e.mint_authority||"?")} / ${esc(e.freeze_authority||"?")}</b></div></div>
   <div class="mut" style="font-size:12px">Risk flags</div><div style="margin:6px 0 12px">${flags(d.flags)||'<span class="mut">none raised</span>'}</div>
   <div class="mut" style="font-size:12px">Score breakdown (0-100 each)</div><div class="subs">${subs}</div>
-  ${d.narratives.length?`<div class="mut" style="font-size:12px;margin-top:8px">In narratives</div><div class="chips">${d.narratives.map(n=>`<span class="chip">${esc(n.narrative)}<em>${Math.round(n.score)}</em></span>`).join("")}</div>`:""}
   <div class="box"><div style="display:flex;align-items:center;gap:8px"><b>Paper enter</b><span class="mut" style="font-size:12px">simulated only · entry = CoinGecko price at click</span></div>
    <div class="pt"><div><label>Size</label><input id="ps" type="number" value="50" min="1"></div><div><label>Unit</label><select id="pu"><option value="usd">USD</option><option value="sol">SOL</option></select></div>
    <div><label>Take profit %</label><input id="ptp" type="number" value="50"></div><div><label>Stop loss %</label><input id="psl" type="number" value="25"></div>

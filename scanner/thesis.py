@@ -3,7 +3,7 @@
 CoinGecko token info; when a field is missing the thesis says it is missing."""
 from __future__ import annotations
 from .explain import FLAG_TEXT, SEVERE, money, age
-from .narratives import THEMES
+from .themes import classify, OTHER, INFO
 
 DISCLAIMER = "Not financial advice. Paper trade first. A thesis is a checklist built from the data, not a prediction."
 CONV_SEVERE = ["MINT_AUTH", "FREEZE_AUTH", "HOLDER_CONC", "WHALE>10%", "LOW_LIQ", "SELL_PRESSURE", "DEV_HOLD>10%"]
@@ -14,23 +14,18 @@ def _pct(x):
     return f"{x*100:.0f}%"
 
 
-def _kind(name: str) -> int:
-    """Narrative preference: curated theme (0) > CoinGecko category (1) > shared-word cluster (2)."""
-    return 0 if name in THEMES else (1 if name.startswith("CG: ") else 2)
+def theme_of(t: dict) -> tuple[str, list[str]]:
+    """(primary theme, evidence) of a token view; classified on the fly when the caller did not provide it."""
+    if t.get("theme"):
+        return t["theme"], list(t.get("theme_evidence") or [])
+    e = t.get("enrich") or {}
+    c = classify(t.get("name"), t.get("symbol"), e.get("category_ids"), e.get("categories"))
+    return c["theme"], c["evidence"]
 
 
-def match_narratives(t: dict, narratives: list[dict]) -> list[dict]:
-    """Narratives (from a list sorted by score) that contain this token, each with its 1-based rank."""
-    themes, tok = set(t.get("themes") or []), t.get("token")
-    out = []
-    for i, n in enumerate(narratives or [], 1):
-        name = n["narrative"]
-        parts = [p.strip() for p in name.split(" / ")]
-        hit = (any(x.get("token") == tok for x in n.get("tokens") or []) or name in themes
-               or any(p in themes or (p + " cluster") in themes for p in parts))
-        if hit:
-            out.append({**n, "rank": i, "of": len(narratives)})
-    return out
+def real_themes(narratives: list[dict] | None) -> list[dict]:
+    """Ranked narratives: 'Other / Unthemed' is a bucket, not a narrative, so it is never ranked."""
+    return [n for n in (narratives or []) if not n.get("unthemed") and n["narrative"] != OTHER]
 
 
 def _vel_text(v) -> tuple[str | None, str]:
@@ -69,35 +64,37 @@ def profile_view(t: dict) -> dict:
 
 
 def narrative_view(t: dict, narratives: list[dict]) -> dict:
-    ms = match_narratives(t, narratives)
-    if not ms:
-        return {"primary": None, "others": [], "siblings": [], "text": "Not part of any detected narrative in this scan (no sibling tokens found)."}
-    ms_sorted = sorted(ms, key=lambda n: (_kind(n["narrative"]), -n["score"]))
-    p = ms_sorted[0]
+    """Theme-level context: the coin's ONE primary theme with rank, score, velocity and sibling tokens."""
+    theme, evidence = theme_of(t)
+    ranked = real_themes(narratives)
+    n = next(((i, x) for i, x in enumerate(ranked, 1) if x["narrative"] == theme), None)
+    if theme == OTHER or not n:
+        why = INFO[OTHER] if theme == OTHER else f"theme {theme} is not on the board in this scan"
+        return {"theme": theme, "evidence": evidence, "primary": None, "siblings": [],
+                "text": f"Theme: {OTHER}. No broad theme matched its name or CoinGecko categories, so there is no narrative tailwind to measure." if theme == OTHER
+                else f"Theme: {theme}, but {why}."}
+    rank, p = n
     label, vtxt = _vel_text(p.get("velocity"))
     sibs = [{"token": x.get("token"), "symbol": x["symbol"] + (f" (other mint …{x['token'][-4:]})" if x["symbol"] == t.get("symbol") and x.get("token") else ""),
              "score": x["score"], "stage": x["stage"]}
             for x in sorted(p.get("tokens") or [], key=lambda x: -x["score"]) if x.get("token") != t.get("token")][:4]
-    prim = {"name": p["narrative"], "rank": p["rank"], "of": p["of"], "score": p["score"], "members": p["members"],
-            "vol_h1": p["vol_h1"], "vol_accel": p["vol_accel"], "early_share": p.get("early_share"), "velocity": p.get("velocity"),
-            "label": label, "kind": ["curated theme", "CoinGecko category", "shared-word cluster"][_kind(p["narrative"])]}
-    others = [{"name": n["narrative"], "rank": n["rank"], "score": n["score"], "label": (_vel_text(n.get("velocity"))[0])} for n in ms_sorted[1:6]]
-    txt = (f"Strongest narrative: {p['narrative']} ({prim['kind']}), ranked #{p['rank']} of {p['of']} by score ({p['score']:.0f}), "
-           f"{p['members']} tokens, {money(p['vol_h1'])} volume in the last hour; {vtxt}.")
+    prim = {"name": theme, "rank": rank, "of": len(ranked), "score": p["score"], "members": p["members"], "vol_h1": p["vol_h1"],
+            "vol_accel": p["vol_accel"], "early_share": p.get("early_share"), "velocity": p.get("velocity"), "label": label,
+            "description": INFO.get(theme)}
+    txt = f"Theme: {theme}" + (f" (matched by {', '.join(evidence)})" if evidence else "") + \
+          f", ranked #{rank} of {len(ranked)} themes by score ({p['score']:.0f}), {p['members']} tokens, {money(p['vol_h1'])} volume in the last hour; {vtxt}."
     if sibs:
-        txt += " Siblings: " + ", ".join(f"{s['symbol']} ({s['score']:.0f}, {s['stage'].lower()})" for s in sibs) + "."
+        txt += " Siblings: " + ", ".join(f"{x['symbol']} ({x['score']:.0f}, {x['stage'].lower()})" for x in sibs) + "."
     else:
-        txt += " No other tokens from this narrative are in the top list."
-    if others:
-        txt += " Also in: " + ", ".join(o["name"] for o in others) + "."
-    return {"primary": prim, "others": others, "siblings": sibs, "text": txt}
+        txt += " It is the only token in this theme right now."
+    return {"theme": theme, "evidence": evidence, "primary": prim, "siblings": sibs, "text": txt}
 
 
 def thesis_view(r: dict) -> dict:
     """Adapt a scanner row (scan.py) to the flat shape build_thesis expects."""
     return {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "score": r["sig"]["score"], "stage": r["sig"]["stage"],
             "age_h": r["age_h"], "liq": r["liq"], "vol_h1": r["vol"]["h1"], "chg_h1": r["chg"]["h1"], "flags": r["sig"]["flags"],
-            "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {}, "themes": r.get("themes") or [],
+            "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {}, "theme": r.get("theme"), "theme_evidence": r.get("theme_evidence") or [],
             "cg_categories": r.get("cg_categories") or [], "velocity": r.get("velocity")}
 
 
@@ -126,8 +123,8 @@ def conviction(t: dict) -> tuple[str, list[str]]:
 
 
 def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
-    """t: token, symbol, name, score, stage, age_h, liq, vol_h1, chg_h1, flags, metrics, enrich, themes, cg_categories, velocity.
-    narratives: this scan's narratives sorted by score (each with velocity and tokens), or None."""
+    """t: token, symbol, name, score, stage, age_h, liq, vol_h1, chg_h1, flags, metrics, enrich, theme, theme_evidence, cg_categories, velocity.
+    narratives: this scan's theme-level narratives sorted by score (each with velocity and tokens), or None."""
     m, e, flags = t.get("metrics") or {}, t.get("enrich") or {}, t.get("flags") or []
     age_h = t.get("age_h") or 0
     va = m.get("vol_accel_15m_vs_1h") if age_h >= 0.25 else None   # pace ratio is meaningless for a pool under 15 min old
@@ -177,10 +174,10 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
         bear.append("Mint or freeze authority status is unknown.")
     if prim and prim["label"] == "COOLING":
         bear.append(f"Its narrative ({prim['name']}) is cooling versus 30 minutes ago.")
-    if prim and prim["kind"] == "shared-word cluster":
-        bear.append(f"Its strongest narrative is only a word shared in token names ({prim['name']}), which is a weak theme.")
+    if prim and not nv["siblings"]:
+        bear.append(f"No sibling tokens: it is the only {prim['name']} token on the board, so the theme is not confirming it.")
     if not prim:
-        bear.append("No narrative tailwind: no sibling tokens were detected.")
+        bear.append("No narrative tailwind: no broad theme matched its name or CoinGecko categories.")
     if t["stage"] in ("EXTENDED", "FADING"):
         bear.append(f"Stage is {t['stage']}: " + ("it has already run, so late entries carry poor risk/reward." if t["stage"] == "EXTENDED" else "momentum is dying."))
     if (t.get("chg_h1") or 0) >= 100 and "OVEREXTENDED" not in flags:
@@ -221,6 +218,8 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
     bits = [conv, t["stage"]]
     if prim:
         bits.append(f"{prim['name']} #{prim['rank']}/{prim['of']}" + (f" {prim['label']}" if prim["label"] else ""))
+    if not prim:
+        bits.append(nv["theme"])
     mom = []
     if va is not None:
         mom.append(f"{va:.1f}x vol pace")

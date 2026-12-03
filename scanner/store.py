@@ -35,6 +35,43 @@ class Store:
         if "members_json" not in cols("narratives"):
             self.db.execute("ALTER TABLE narratives ADD COLUMN members_json TEXT")
         self.db.commit()
+        self._remap_themes()
+
+    def _remap_themes(self):
+        """Narratives are broad themes (scanner/themes.py). Older scans stored name/word-cluster narratives, so on first open
+        (and whenever themes.VERSION changes) the narratives of every stored scan are re-computed from its stored signals
+        (name, symbol, CoinGecko category ids), which keeps velocity comparable across old and new scans. The original
+        rows are kept once in table narratives_v1."""
+        from .themes import VERSION, classify
+        from .narratives import score_narratives
+        if self.db.execute("PRAGMA user_version").fetchone()[0] >= VERSION:
+            return
+        self.db.execute("BEGIN IMMEDIATE")                       # one process remaps; the other waits, then sees the new version
+        try:
+            if self.db.execute("PRAGMA user_version").fetchone()[0] >= VERSION:
+                self.db.rollback()
+                return
+            if (not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='narratives_v1'").fetchone()
+                    and self.db.execute("SELECT 1 FROM narratives LIMIT 1").fetchone()):
+                self.db.execute("CREATE TABLE narratives_v1 AS SELECT * FROM narratives")
+            self.db.execute("DELETE FROM narratives")
+            for (sid,) in self.db.execute("SELECT id FROM scans ORDER BY id").fetchall():
+                groups: dict[str, list] = {}
+                for tok, sym, name, sc, stage, v15, vh1, det in self.db.execute(
+                        "SELECT token,symbol,name,score,stage,vol_m15,vol_h1,detail FROM signals WHERE scan_id=?", (sid,)).fetchall():
+                    d = json.loads(det) if det else {}
+                    e = d.get("enrich") or {}
+                    r = {"token": tok, "symbol": sym, "name": name, "sig": {"score": sc, "stage": stage}, "vol": {"m15": v15 or 0, "h1": vh1 or 0}}
+                    groups.setdefault(classify(name, sym, e.get("category_ids"), e.get("categories"))["theme"], []).append(r)
+                narr = score_narratives(groups)
+                self.db.executemany("INSERT INTO narratives(scan_id,name,score,members,vol_h1,vol_accel,early_share,top,members_json) VALUES(?,?,?,?,?,?,?,?,?)", [
+                    (sid, n["narrative"], n["score"], n["members"], n["vol_h1"], n["vol_accel"], n["early_share"],
+                     json.dumps(n["top"]), json.dumps(n["tokens"])) for n in narr])
+            self.db.execute(f"PRAGMA user_version={int(VERSION)}")
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
 
     # ---- enrichment cache -------------------------------------------------
     def cache_get(self, token, ttl_min):
@@ -61,7 +98,8 @@ class Store:
             e = {k: v for k, v in (r.get("enrich") or {}).items() if k != "categories"}
             return json.dumps({"sub": r["sig"]["sub"], "metrics": r["sig"]["metrics"], "chg": r["chg"], "fdv": r.get("fdv"),
                                "txns_h1": r["buys"]["h1"] + r["sells"]["h1"], "traders_h1": r["traders"]["h1"],
-                               "url": r.get("url"), "themes": r.get("themes", []), "enrich": e,
+                               "url": r.get("url"), "themes": r.get("themes", []), "theme": r.get("theme"),
+                               "theme_evidence": r.get("theme_evidence", []), "enrich": e,
                                "cg_categories": r.get("cg_categories", []), "vol": r["vol"],
                                "stage": r["sig"]["stage"], "enrich_penalty": r["sig"].get("enrich_penalty", 0)})
         self.db.executemany("INSERT INTO signals(scan_id,token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail) "

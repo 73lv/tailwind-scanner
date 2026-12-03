@@ -40,11 +40,14 @@ def test_vertical_move_is_extended_not_early():
 
 def test_narrative_grouping():
     rows = []
-    for i, n in enumerate(["DogeKing", "Shiba Moon", "PEPE AI"]):
+    for i, n in enumerate(["DogeKing", "Shiba Moon", "PEPE AI", "Omni"]):
         r = pool(token=f"t{i}", symbol=n, name=n); r["sig"] = score_pool(r); rows.append(r)
     g = detect(rows)
-    assert "Dogs" in g and len(g["Dogs"]) == 2
-    assert score_narratives(g)[0]["members"] >= 2
+    assert len(g["Animal"]) == 3 and "Other / Unthemed" in g          # dog, shiba, pepe(+ai) are ONE Animal theme; Omni is unthemed
+    assert sum(len(v) for v in g.values()) == 4                       # exactly one theme per coin
+    top = score_narratives(g)
+    assert top[0]["narrative"] == "Animal" and top[0]["members"] == 3
+    assert next(n for n in top if n["narrative"] == "Other / Unthemed")["unthemed"] is True
 
 
 if __name__ == "__main__":

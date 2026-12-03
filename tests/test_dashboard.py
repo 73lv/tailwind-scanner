@@ -12,9 +12,9 @@ def seeded(d):
     st = Store(os.path.join(d, "t.db"))
     now = datetime.now(timezone.utc)
     for mins, bump in ((31, 0), (0, 6)):
-        r = pool(token="T" * 32, symbol="DOGX", name="Doge X", pool="P" * 32, price_usd=0.5, url="u", themes=["Dogs"])
+        r = pool(token="T" * 32, symbol="DOGX", name="Doge X", pool="P" * 32, price_usd=0.5, url="u")
         r["sig"] = score_pool(r); r["sig"]["score"] += bump
-        n = {"narrative": "Dogs", "score": 40 + bump * 2, "members": 2, "vol_h1": 1e5 * (1 + bump), "vol_accel": 1.2,
+        n = {"narrative": "Animal", "score": 40 + bump * 2, "members": 2, "vol_h1": 1e5 * (1 + bump), "vol_accel": 1.2,
              "early_share": .5, "top": [("DOGX", 50, "EARLY")], "tokens": [{"token": "T" * 32, "symbol": "DOGX", "score": 50, "stage": "EARLY"}]}
         st.save_scan(now - timedelta(minutes=mins), "coingecko-pro", [r], [n],
                      [{"id": "dog", "name": "Dog", "vol_chg_h1": 5, "vol_chg_h6": 9, "h24_volume": 2e6, "h24_tx": 10}], 3)
@@ -30,9 +30,9 @@ def test_overview_and_token_detail():
         assert o["signals"][0]["velocity"]["score_delta"] == 6.0 and o["signals"][0]["metrics"]
         assert o["categories"][0]["name"] == "Dog" and o["watcher"]["running"] is False
         t = token_detail(st, None, "T" * 32)                     # no client -> no OHLCV, but no crash
-        assert t["symbol"] == "DOGX" and t["ohlcv"] == [] and len(t["history"]) == 2 and t["narratives"][0]["narrative"] == "Dogs"
+        assert t["symbol"] == "DOGX" and t["ohlcv"] == [] and len(t["history"]) == 2 and t["narratives"][0]["narrative"] == "Animal"
         th = t["thesis"]                                          # thesis + narrative context reach the API
-        assert th["symbol"] == "DOGX" and th["narrative"]["primary"]["name"] == "Dogs" and th["narrative"]["primary"]["label"] == "RISING"
+        assert th["symbol"] == "DOGX" and th["narrative"]["primary"]["name"] == "Animal" and o["signals"][0]["theme"] == "Animal" and th["narrative"]["primary"]["label"] == "RISING"
         assert th["bull"] and th["bear"] and th["confirm"] and th["invalidate"] and "Not financial advice" in th["disclaimer"]
         assert o["signals"][0]["thesis"]["headline"].startswith(o["signals"][0]["thesis"]["conviction"]) and "summary" in o["signals"][0]
         assert token_detail(st, None, "Z" * 32)["error"]

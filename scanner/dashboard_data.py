@@ -6,6 +6,7 @@ from .jupiter import swap_link
 from .explain import explain_signal, explain_narrative
 from .thesis import build_thesis
 from .enrich import profile
+from .themes import classify, category_theme, OTHER, INFO
 from datetime import datetime, timezone
 
 _OHLCV_CACHE: dict[str, tuple[float, list]] = {}
@@ -47,7 +48,9 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
 
     allnarr = _scan_narratives(db, sid)
     hist = store.narrative_velocity(now, allnarr, lookback_min=lookback)
-    narr = allnarr[:top_narr]
+    real = [n for n in allnarr if n["narrative"] != OTHER]
+    narr = real[:top_narr]
+    unthemed = next(({"members": n["members"], "vol_h1": n["vol_h1"], "top": n["top"][:3]} for n in allnarr if n["narrative"] == OTHER), None)
 
     sigs = []
     for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
@@ -58,6 +61,8 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
                      "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"),
                      "chg": d.get("chg", {}), "fdv": d.get("fdv"), "cg_categories": d.get("cg_categories", [])})
+        c = classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))     # theme computed on the fly, same rules as the scanner
+        sigs[-1]["theme"], sigs[-1]["themes"], sigs[-1]["theme_evidence"] = c["theme"], [c["theme"]], c["evidence"]
     # token velocity
     rows = [{"token": s["token"], "sig": {"score": s["score"]}} for s in sigs]
     store.token_velocity(now, rows, lookback_min=lookback)
@@ -66,17 +71,18 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
         s["summary"] = explain_signal(s)
         th = build_thesis(s, allnarr)                 # full thesis is served by /api/token/<addr>; the table gets the one-liner
         s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
-    for n in narr:
+    for i, n in enumerate(narr, 1):
         n["summary"] = explain_narrative(n)
+        n["rank"], n["info"] = i, INFO.get(n["narrative"], "")
 
-    cats = [{"id": c[0], "name": c[1], "vol_chg_h1": c[2], "vol_chg_h6": c[3], "h24_volume": c[4], "h24_tx": c[5]}
+    cats = [{"id": c[0], "name": c[1], "vol_chg_h1": c[2], "vol_chg_h6": c[3], "h24_volume": c[4], "h24_tx": c[5], "theme": category_theme(c[0], c[1])}
             for c in db.execute("SELECT cat_id,name,vol_chg_h1,vol_chg_h6,h24_volume,h24_tx FROM categories "
                                 "WHERE scan_id=? ORDER BY vol_chg_h1 DESC LIMIT 6", (sid,))]
     st = store.stats()
     age_s = (datetime.now(timezone.utc) - now).total_seconds()
     return {"empty": False, "scan": {"id": sid, "ts": ts, "mode": mode, "tokens": ntok, "api_calls": calls, "age_s": round(age_s)},
             "velocity_meta": {**hist, "lookback_min": lookback}, "stats": st, "watcher": watcher_status(data_dir),
-            "narratives": narr, "signals": sigs, "categories": cats,
+            "narratives": narr, "unthemed": unthemed, "signals": sigs, "categories": cats,
             "attribution": "Data by Coingecko API"}
 
 
@@ -99,8 +105,8 @@ def token_detail(store, client, token: str) -> dict:
     now = datetime.fromisoformat(ts)
     allnarr = _scan_narratives(db, sid)
     store.narrative_velocity(now, allnarr)
-    in_narr = [{"narrative": n["narrative"], "score": n["score"]} for n in allnarr
-               if any(t.get("token") == token for t in n["tokens"])]
+    c = classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))
+    in_narr = [{"narrative": n["narrative"], "score": n["score"]} for n in allnarr if n["narrative"] == c["theme"] and c["theme"] != OTHER]
     trow = [{"token": token, "sig": {"score": r[4]}}]
     store.token_velocity(now, trow)
     if enrich and enrich.get("_v", 1) < 3 and client is not None and getattr(client, "mode", "") != "coingecko-keyless":
@@ -115,7 +121,7 @@ def token_detail(store, client, token: str) -> dict:
             pass
     tv = {"token": token, "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
           "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
-          "themes": d.get("themes", []), "cg_categories": d.get("cg_categories", []), "velocity": trow[0]["velocity"]}
+          "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "velocity": trow[0]["velocity"]}
     return {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11],
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,

@@ -67,7 +67,7 @@ def explain_signal(s: dict) -> str:
 def explain_narrative(n: dict) -> str:
     """n: narrative, score, members, vol_h1, vol_accel, early_share, top[(sym, score, stage)], velocity|None."""
     lead = ", ".join(f"{t[0]} ({t[1]:.0f})" for t in (n.get("top") or [])[:3])
-    parts = [f"{n['narrative']} covers {n['members']} tokens with {money(n['vol_h1'])} of volume in the last hour."]
+    parts = [f"{n['narrative']} covers {n['members']} token{'s' if n['members'] != 1 else ''} with {money(n['vol_h1'])} of volume in the last hour."]
     acc = n.get("vol_accel") or 0
     pace = "accelerating" if acc >= 1.3 else ("holding its pace" if acc >= 0.8 else "slowing down")
     parts.append(f"Volume is {pace} ({acc:.1f}x the 1-hour pace), and {n.get('early_share', 0)*100:.0f}% of its tokens are still early or building.")
