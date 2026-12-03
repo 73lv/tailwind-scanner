@@ -178,6 +178,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         hn.apply(s, H, now)                               # optional narrative feed: s['hint'], and a counted strong hint becomes a 'Narrative watch' source
         conf = s["confirmation"]
         lv = _lore_for(store, s, conf, now, comps, len(_copycats(db, sid, s["symbol"], s["token"])), tlab.get(s.get("theme")))
+        lore_mod.apply_evidence_theme(s, lv["evidence_theme"])         # the story evidence decides the theme; the name is a fallback
         lore_mod.apply_viral(s, lv["viral"])                          # Viral theme: fresh catalyst + trending signals
         s["narr_strength"], s["lore_view"] = lv["strength"], lv       # the story is the edge: it caps conviction, feeds the rank and hides coins with no story
         s["confirmation"] = {"status": (conf or {}).get("status") or "UNKNOWN", "count": (conf or {}).get("count", 0)}
@@ -277,7 +278,8 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in allnarr}
     lv = _lore_for(store, tv, conf, now, comps, len(_copycats(db, sid, r[2], token)), tlab.get(c["theme"]), rec=rec or {})
     tv["narr_strength"] = lv["strength"]
-    if lore_mod.apply_viral(tv, lv["viral"]):
+    lore_mod.apply_evidence_theme(tv, lv["evidence_theme"])
+    if lore_mod.apply_viral(tv, lv["viral"]) or tv["theme"] != c["theme"]:
         c = {**c, "theme": tv["theme"], "evidence": tv["theme_evidence"]}
     nv_, th_ = _story(store, tv, allnarr, sid, now, conf), build_thesis(tv, allnarr)
     lv["thesis"]["conviction"] = th_["conviction"]

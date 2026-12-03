@@ -23,7 +23,7 @@ import html, ipaddress, json, os, re, socket, threading, time, urllib.parse, url
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from . import mcap as mc
-from .themes import OTHER, VIRAL
+from .themes import OTHER, VIRAL, evidence_theme
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
 VERSION = 1
@@ -570,6 +570,26 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     if is_viral:
         parts.append("viral moment: " + viral["reason"].removeprefix("Viral moment: "))
 
+    # ---- theme from the evidence (the name is only a fallback) -----------------------------------------------------------------
+    def _strip_name(tx: str) -> str:               # a headline that repeats the coin's own name ('Quantum Inu surges') says nothing about its topic
+        for w_ in sorted({name, sym, f"${sym}"}, key=len, reverse=True):
+            if w_ and len(w_) >= 3:
+                tx = re.sub(re.escape(w_), " ", tx or "", flags=re.I)
+        return tx
+    ev_texts = [(f"the post by {x['author']}", _strip_name(x["text"])) for x in tweets] + [("the headlines", _strip_name(n_["title"])) for n_ in news[:3]]
+    ev_texts += [("its site", _strip_name(" ".join(x for x in (site_title, site_desc) if x)))] if (site_title or site_desc) else []
+    et = evidence_theme(ev_texts)
+    if not et and desc:                             # a token-page description alone is weak: it needs two distinct words pointing at the same theme
+        d_ = evidence_theme([("its token page", _strip_name(desc))])
+        et = d_ if d_ and len({h for h, _ in d_["hits"]}) >= 2 else None
+    et_view = None
+    if et:
+        w_ = sorted({h for h, _ in et["hits"]})[:3]
+        where = et["hits"][0][1]
+        et_view = {"theme": et["theme"], "hits": w_, "where": where, "reason": f"story evidence: {', '.join(w_)} in {where}"}
+    if desc:
+        ev_texts += [("its token page", _strip_name(desc))]
+
     # ---- the narrative sentences ------------------------------------------------------------------------------------------
     cg = None
     from .coinstory import concept_of
@@ -577,12 +597,13 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     what = catalyst = drivers = None
     # The 'what' is written in our own words from facts (name, age, launchpad, theme, a concept read from the name / the project's own text).
     # Token-page and website descriptions are evidence only: they count for the rating and sit in the sources, they are never pasted into the narrative.
-    ref = cw or concept_of(" ".join(x for x in (desc, site_desc) if x), sym)
     lp = jup.get("launchpad")
-    th_ = t.get("theme")
+    th_ = (et_view or {}).get("theme") or t.get("theme")
     what = (f"{name} is a {_age_txt(t['age_h'])}-old " if t.get("age_h") is not None else f"{name} is a ") + (f"{lp} " if lp else "") + "meme coin"
-    if ref:
-        what += f" that reads as a nod to {ref['phrase']}"
+    if et_view:                                     # the evidence decides what it is about; the name is not consulted
+        what += f" that plays on {'an' if et_view['theme'][0] in 'AEIOU' else 'a'} {et_view['theme']} angle ({', '.join(et_view['hits'])} in {et_view['where']})"
+    elif cw and not et_view:                       # no evidence at all: the name is the only clue, and it is labelled as a guess
+        what += f" that reads as a nod to {cw['phrase']} (a guess from the name)"
     if th_ and not re.match(r"other|unthemed", th_, re.I):
         what += f", trading in the {th_} theme"
     what += "."
@@ -643,7 +664,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         th["why"] = [viral["reason"] + "."] + th["why"]
     return {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
             "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
-            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "viral": viral}
+            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "viral": viral, "evidence_theme": et_view}
 
 
 def _comps(t: dict, comps: list[dict], cap) -> list[dict]:
@@ -745,4 +766,13 @@ def apply_viral(r: dict, v: dict | None) -> int:
         return 0
     r["keyword_theme"] = cur
     r["theme"], r["themes"], r["theme_evidence"] = VIRAL, [VIRAL], [v["reason"]]
+    return 1
+
+
+def apply_evidence_theme(r: dict, et: dict | None) -> int:
+    """The story evidence (cited post, headlines, site) decides the theme when it points clearly at one; the name keywords stay a fallback. -> 1 if changed."""
+    if not et or r.get("theme") == et["theme"]:
+        return 0
+    r["keyword_theme"] = r.get("keyword_theme") or r.get("theme")
+    r["theme"], r["themes"], r["theme_evidence"] = et["theme"], [et["theme"]], [et["reason"]]
     return 1

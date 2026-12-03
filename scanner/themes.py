@@ -113,3 +113,35 @@ def assign(rows: list[dict]) -> None:
         e = r.get("enrich") or {}
         c = classify(r.get("name"), r.get("symbol"), e.get("category_ids"), e.get("categories"))
         r["theme"], r["themes"], r["theme_evidence"] = c["theme"], [c["theme"]], c["evidence"]
+
+
+# ---- theme from the story evidence ---------------------------------------------------------------------------------------------------
+# The name is only a weak fallback: 'Quantum Inu' is about quantum cryptography when the post it cites is, whatever the 'Inu' suffix says.
+# These word lists are deliberately stricter than the name keywords (no 'dev', 'data', 'code', 'bull', 'whale', 'protocol'... that fill crypto posts).
+EVIDENCE_WORDS = {
+    "Tech / AI": r"ai|agi|agents?|gpt|grok|claude|llm|openai|anthropic|deepseek|chatgpt|quantum\w*|cryptograph\w*|encrypt\w*|cyber\w*|robots?|robotics|neural|gpu|semiconductors?|machine learning|artificial intelligence|depin|zk",
+    "Animal": r"cats?|kittens?|dogs?|puppy|puppies|shiba|frogs?|hamsters?|capybaras?|penguins?|monkeys?|pandas?|horses?|ducks?|pigs?|rabbits?|bunny|foxes|fox|owls?|turtles?|wolf|wolves|lions?|tigers?|hippos?|llamas?|sheep|moo deng|pepe",
+    "Politics / Celebrity": r"trump|maga|biden|melania|potus|elections?|senators?|kamala|vance|kanye|drake|taylor swift|mrbeast|kardashian|kim k|epstein|white house|congress|politic\w*|celebrit\w*",
+    "Gaming": r"games?|gaming|gamers?|gamefi|pokemon|mario|zelda|minecraft|roblox|fortnite|esports?|gta|xbox|playstation|nintendo|steam",
+    "Finance / DeFi": r"defi|yields?|staking|perps?|rwa|etfs?|treasury|nasdaq|nyse|wall street|interest rates?|rate cuts?|gold|silver|oil|commodit\w*|stablecoins?|tokenized",
+}
+EVIDENCE_RX = {t: re.compile(rf"(?<![A-Za-z0-9$#@])(?:{w})(?![A-Za-z0-9])", re.I) for t, w in EVIDENCE_WORDS.items()}
+
+
+def evidence_theme(texts: list[tuple[str, str]]) -> dict | None:
+    """texts: [(where, text)] = the cited post, headlines about the coin, its site / token description. -> {'theme', 'hits': [(word, where)], 'scores'} or None.
+    The theme with the most distinct evidence words wins; a tie (or no hit) returns None so the caller falls back to the name."""
+    pts: dict[str, int] = {}
+    hits: dict[str, list] = {}
+    for where, tx in texts:
+        for t in KEYWORD_THEMES:
+            hs = sorted({m.group(0).lower() for m in EVIDENCE_RX[t].finditer(tx or "")})
+            if hs:
+                pts[t] = pts.get(t, 0) + len(hs)
+                hits.setdefault(t, []).extend((h, where) for h in hs)
+    if not pts:
+        return None
+    ranked = sorted(pts.items(), key=lambda kv: (-kv[1], KEYWORD_THEMES.index(kv[0])))
+    if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
+        return None
+    return {"theme": ranked[0][0], "hits": hits[ranked[0][0]], "scores": pts}

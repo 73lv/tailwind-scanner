@@ -100,12 +100,13 @@ def run(args, store: Store, quiet=False):
     for r in pool:
         by_sym.setdefault(r["symbol"].upper(), []).append(r)
     comps = [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme")} for r in pool]
-    nvir = 0
+    nvir = nev = 0
     for r in pool:                                      # Viral is decided from the story evidence (fresh catalyst + trending signals), not from the name
-        v = lore.assess(thesis_view(r), r.get("lore"), r.get("confirmation"), now, comps, copycats=len(by_sym[r["symbol"].upper()]) - 1)["viral"]
-        nvir += lore.apply_viral(r, v)
-    if nvir:
-        log(f"  viral: {nvir} coin(s) moved to the Viral theme (fresh catalyst + trending signals)")
+        a_ = lore.assess(thesis_view(r), r.get("lore"), r.get("confirmation"), now, comps, copycats=len(by_sym[r["symbol"].upper()]) - 1)
+        nev += lore.apply_evidence_theme(r, a_["evidence_theme"])      # the cited post / headlines / site decide the theme; the name is a fallback
+        nvir += lore.apply_viral(r, a_["viral"])
+    if nev or nvir:
+        log(f"  themes from story evidence: {nev} coin(s) re-themed, {nvir} moved to Viral (fresh catalyst + trending signals)")
     comps = [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme")} for r in pool]
     narr = score_narratives(detect(pool))
     boosted = hints.boost_themes(narr, pool, H)         # active metas heat their themes (+5)
