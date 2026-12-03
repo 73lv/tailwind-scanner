@@ -3,6 +3,7 @@
 from __future__ import annotations
 import json, os, time
 from .jupiter import swap_link
+from .explain import explain_signal, explain_narrative
 from datetime import datetime, timezone
 
 _OHLCV_CACHE: dict[str, tuple[float, list]] = {}
@@ -55,6 +56,9 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     store.token_velocity(now, rows, lookback_min=lookback)
     for s, r in zip(sigs, rows):
         s["velocity"] = r["velocity"]
+        s["summary"] = explain_signal(s)
+    for n in narr:
+        n["summary"] = explain_narrative(n)
 
     cats = [{"id": c[0], "name": c[1], "vol_chg_h1": c[2], "vol_chg_h6": c[3], "h24_volume": c[4], "h24_tx": c[5]}
             for c in db.execute("SELECT cat_id,name,vol_chg_h1,vol_chg_h6,h24_volume,h24_tx FROM categories "
@@ -89,6 +93,9 @@ def token_detail(store, client, token: str) -> dict:
     return {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": [f for f in (r[9] or "").split(",") if f], "age_h": r[11],
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
+            "summary": explain_signal({"symbol": r[2], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
+                                       "chg_h1": (d.get("chg") or {}).get("h1"), "flags": [f for f in (r[9] or "").split(",") if f],
+                                       "metrics": d.get("metrics", {}), "enrich": enrich, "velocity": None}),
             "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}
 
 

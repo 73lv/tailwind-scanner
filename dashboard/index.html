@@ -48,6 +48,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#171e2e}
 .pos{color:var(--acc)}.neg{color:var(--bad)}.mut{color:var(--mut)}
 .fg{display:inline-block;margin:1px 3px 1px 0;padding:0 6px;border-radius:5px;font-size:10.5px;font-weight:700;background:#3d3012;color:var(--warn)}
 .fg.hi{background:#3a1b1b;color:var(--bad)}
+.say{font-size:12.5px;color:#b9c2d3;margin-top:9px;line-height:1.45}
 .note{margin-top:18px;padding:12px 14px;border:1px solid #3d3012;background:#1c1810;color:#e8d9a8;border-radius:10px;font-size:13px}
 footer{position:fixed;bottom:0;left:0;right:0;background:rgba(11,14,20,.95);border-top:1px solid var(--line);padding:9px 24px;display:flex;gap:18px;font-size:12px;color:var(--mut);z-index:4}
 footer b{color:var(--txt)}
@@ -103,6 +104,7 @@ function render(){
     h+=`<div class="card"><div class="top"><div><div class="nm">${esc(n.narrative)}</div><div style="margin-top:4px">${vel(n.velocity)}</div></div><div class="score">${n.score.toFixed(0)}</div></div>
     <div class="bar"><i style="width:${Math.min(n.score,100)}%"></i></div>
     <div class="meta"><span><b>${n.members}</b> tokens</span><span>vol 1h <b>${money(n.vol_h1)}</b></span><span>accel <b>${n.vol_accel.toFixed(2)}×</b></span><span><b>${Math.round(n.early_share*100)}%</b> early</span></div>
+    <div class="say">${esc(n.summary||"")}</div>
     <div class="chips">${(n.tokens||[]).slice(0,6).map(t=>`<span class="chip" onclick="openD('${t.token}')">${esc(t.symbol)}<em>${Math.round(t.score)}</em></span>`).join("")}</div></div>`;}
   h+=`</div>`;
   if(d.categories.length){h+=`<h2>CoinGecko category momentum <span class="mut" style="text-transform:none;letter-spacing:0">(all networks, 24h vol &gt; $1M)</span></h2><div class="cats">`+
@@ -111,7 +113,7 @@ function render(){
   <div style="overflow:auto"><table><thead><tr><th>#</th><th>Token</th><th>Score</th><th>Δ${d.velocity_meta.lookback_min}m</th><th>Stage</th><th>Age</th><th>Liquidity</th><th>Vol 1h</th><th>Vol accel</th><th>Buy% 15m</th><th>1h</th><th>Top-10 holders</th><th class="fl">Risk flags</th></tr></thead><tbody>`;
   d.signals.forEach((s,i)=>{const m=s.metrics||{},e=s.enrich||{};
     const t10=e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp.toFixed(0)+"%":"-";
-    h+=`<tr onclick="openD('${s.token}')"><td class="mut">${i+1}</td><td><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,18))}</span></td>
+    h+=`<tr onclick="openD('${s.token}')" title="${esc(s.summary||"")}"><td class="mut">${i+1}</td><td><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,18))}</span></td>
     <td><span class="sc"><b>${s.score.toFixed(1)}</b><i style="width:${s.score*0.6}px"></i></span></td><td>${tvel(s.velocity)}</td><td><span class="badge ${s.stage}">${s.stage}</span></td>
     <td>${age(s.age_h)}</td><td>${money(s.liq)}</td><td>${money(s.vol_h1)}</td><td>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</td><td>${Math.round((m.buy_ratio_15m??0)*100)}%</td>
     <td class="${s.chg_h1>=0?"pos":"neg"}">${s.chg_h1>=0?"+":""}${Math.round(s.chg_h1)}%</td><td>${t10}</td><td class="fl">${flags(s.flags)||'<span class="mut">none</span>'}</td></tr>`;});
@@ -137,6 +139,7 @@ async function openD(tok){ history.replaceState(null,"","#t="+tok); $("#drawer")
   const subs=Object.entries(sub).map(([k,v])=>`<div><span>${esc(k.replace("_"," "))}</span><span class="b"><i style="width:${v*100}%"></i></span><span>${Math.round(v*100)}</span></div>`).join("");
   $("#dbody").innerHTML=`<div style="display:flex;gap:10px;align-items:center"><div class="nm" style="font-size:22px">${esc(d.symbol)}</div><span class="badge ${d.stage}">${d.stage}</span><div class="sp"></div><div class="score" style="margin-right:30px">${d.score.toFixed(1)}</div></div>
   <div class="mut" style="margin-bottom:8px">${esc(d.name||"")} · ${age(d.age_h)} old</div>
+  <div class="box" style="margin-top:4px"><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">In plain words</div><div style="font-size:13px;line-height:1.5">${esc(d.summary||"")}</div></div>
   <div class="mut" style="font-size:12px">Price, 5m candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""} · pool OHLCV</div>${candles(c)}
   <div class="mut" style="font-size:12px;margin-top:10px">Signal score history (per scan)</div>${spark(d.history.map(x=>x.score),70,"#38bdf8","rgba(56,189,248,.12)")}
   <div class="kv"><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Volume 1h</small><b>${money(d.vol_h1)}</b></div>

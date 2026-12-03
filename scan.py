@@ -19,6 +19,7 @@ from scanner.enrich import enrich_rows
 from scanner.store import Store
 from scanner.paper import Ledger
 from scanner import backtest
+from scanner.explain import explain_signal, explain_narrative, signal_view
 
 PROJECT = "Tailwind"
 ATTRIBUTION = "Data by Coingecko API"
@@ -70,6 +71,10 @@ def run(args, store: Store, quiet=False):
     hist = store.narrative_velocity(now, narr, lookback_min=args.lookback)
     store.token_velocity(now, pool, lookback_min=args.lookback)
 
+    for n in narr:
+        n["summary"] = explain_narrative(n)
+    for r in pool:
+        r["summary"] = explain_signal(signal_view(r))
     only_cg = set(client.sources_used) <= {"coingecko-pro", "coingecko-demo"}
     log(f"\n{len(rows)} unique tokens collected, {dropped} dropped (liquidity < {money(args.min_liq)}), "
         f"{client.calls} API calls ({enrich_calls} enrichment), sources: {client.sources_used}")
@@ -101,6 +106,12 @@ def run(args, store: Store, quiet=False):
         log(f"{i:>2} {r['symbol'][:12]:<13}{s['score']:>6.1f} {arrow(dv) if r.get('velocity') else '-':>5} {s['stage']:<9}{age_str(r['age_h']):>6} "
             f"{money(r['liq']):>8} {money(r['vol']['h1']):>8} {m['vol_accel_15m_vs_1h']:>6.2f} "
             f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {','.join(s['flags'])}")
+    if args.explain:
+        log("\nIN PLAIN WORDS")
+        for n in narr[:3]:
+            log(f" • {n['summary']}")
+        for r in pool[:5]:
+            log(f" • {r['summary']}")
     log("\nStages: EARLY=young, accelerating, buyers in control; BUILDING=healthy momentum; REVIVAL=old pool re-igniting; MATURE=old/flat; EXTENDED=already ran; FADING=momentum dying.")
     log("Top10 = share held by top-10 non-LP holders. Δ = score change vs the lookback scan (default 30 min).")
     log(f"Not financial advice. Paper-trade first. {ATTRIBUTION} (https://www.coingecko.com/en/api).")
@@ -144,7 +155,8 @@ def write_md(path, out, pool, narr, cats, now, args):
         dv = (r.get("velocity") or {}).get("score_delta")
         L.append(f"| {i} | [{r['symbol']}]({r['url']}) | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
                  f"{money(r['liq'])} | {money(r['vol']['h1'])} | {m['vol_accel_15m_vs_1h']} | {m['buy_ratio_15m']*100:.0f}% | {t10} | {', '.join(s['flags'])} |")
-    L += ["", f"_{ATTRIBUTION}. Not financial advice._", ""]
+    L += ["", "## In plain words"] + [f"- {n['summary']}" for n in narr[:3]] + [f"- {r['summary']}" for r in pool[:5]]
+    L += ["", f"_{ATTRIBUTION}. Not financial advice. Paper trade first._", ""]
     open(path, "w").write("\n".join(L))
 
 
@@ -239,6 +251,7 @@ if __name__ == "__main__":
     ap.add_argument("--json"); ap.add_argument("--md")
     ap.add_argument("--watch", type=int, default=0, help="scan every N seconds (e.g. 300) and store history")
     ap.add_argument("--history", nargs="?", const="-", help="show stored history stats / narrative history matching NAME")
+    ap.add_argument("--explain", action="store_true", help="print plain-language summaries of the top narratives and signals")
     ap.add_argument("--backtest", action="store_true", help="backtest stored signals with CoinGecko pool OHLCV")
     ap.add_argument("--ledger", action="store_true", help="show the paper-trade ledger (marks open trades)")
     ap.add_argument("--verbose", action="store_true")
