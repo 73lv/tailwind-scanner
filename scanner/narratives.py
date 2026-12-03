@@ -101,6 +101,8 @@ def score_narratives(groups: dict[str, list[dict]], prev: dict | None = None, mi
         out.append({"narrative": name, "score": round(min(score, 100), 1), "members": len(rows),
                     "vol_h1": vol_h1, "vol_accel": round(accel, 2), "early_share": round(early_share, 2),
                     "share_of_volume": round(100 * vol_h1 / total_h1, 1), "delta_vs_last_scan": delta,
-                    "top": [(r["symbol"], r["sig"]["score"], r["sig"]["stage"]) for r in rows[:5]]})
+                    "top": [(r["symbol"], r["sig"]["score"], r["sig"]["stage"]) for r in rows[:5]],
+                    "tokens": [{"token": r["token"], "symbol": r["symbol"], "score": r["sig"]["score"],
+                                "stage": r["sig"]["stage"]} for r in rows[:12]]})
     out.sort(key=lambda n: n["score"], reverse=True)
     return out

@@ -6,13 +6,16 @@ from __future__ import annotations
 GENERIC_CATEGORIES = {"pump-fun", "solana-meme", "meme", "memecoin", "solana-ecosystem", "pumpfun", "bonk-fun"}
 
 
+SCHEMA_V = 2     # bump to invalidate cached enrichment when summarise() semantics change
+
+
 def _yes(v) -> bool:
     return str(v).lower() in ("yes", "true", "1")
 
 
 def summarise(info: dict | None, holders: dict | None) -> dict:
     """Reduce raw API responses to the handful of fields Tailwind uses (no raw wallet lists stored)."""
-    out: dict = {}
+    out: dict = {"_v": SCHEMA_V}
 
     def attrs(resp):
         d = (resp or {}).get("data")
@@ -42,9 +45,9 @@ def summarise(info: dict | None, holders: dict | None) -> dict:
             out["top1_pct_ex_lp"] = round(pct[0], 2)
         else:
             out["holders_pct_unknown"] = True                     # shown as "-", never penalised
-    elif out:
+    elif len(out) > 1:
         out["_partial"] = True            # holder data not indexed yet (very new token) -> unknown, retry soon
-    return out
+    return out if len(out) > 1 else {}
 
 
 def risk_from(e: dict) -> tuple[list[str], float]:

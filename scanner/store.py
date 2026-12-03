@@ -22,7 +22,19 @@ class Store:
     def __init__(self, path: str):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         self.db = sqlite3.connect(path, timeout=30)
+        self.db.execute("PRAGMA journal_mode=WAL")      # dashboard reads while the watcher writes
         self.db.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self):
+        """Additive migrations so older databases keep working."""
+        def cols(t):
+            return {r[1] for r in self.db.execute(f"PRAGMA table_info({t})")}
+        if "detail" not in cols("signals"):
+            self.db.execute("ALTER TABLE signals ADD COLUMN detail TEXT")
+        if "members_json" not in cols("narratives"):
+            self.db.execute("ALTER TABLE narratives ADD COLUMN members_json TEXT")
+        self.db.commit()
 
     # ---- enrichment cache -------------------------------------------------
     def cache_get(self, token, ttl_min):
@@ -30,6 +42,8 @@ class Store:
         if not r:
             return None
         data = json.loads(r[1])
+        if data.get("_v", 1) < 2:                     # written by older summarise() semantics
+            return None
         if data.get("_partial"):                      # incomplete (e.g. no holder data yet): retry after 10 min
             ttl_min = min(ttl_min, 10)
         return data if time.time() - r[0] < ttl_min * 60 else None
@@ -43,13 +57,22 @@ class Store:
         cur = self.db.execute("INSERT INTO scans(ts,mode,tokens,api_calls) VALUES(?,?,?,?)",
                               (ts.isoformat(), mode, len(rows), api_calls))
         sid = cur.lastrowid
-        self.db.executemany("INSERT INTO signals VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+        def detail(r):
+            e = {k: v for k, v in (r.get("enrich") or {}).items() if k != "categories"}
+            return json.dumps({"sub": r["sig"]["sub"], "metrics": r["sig"]["metrics"], "chg": r["chg"], "fdv": r.get("fdv"),
+                               "txns_h1": r["buys"]["h1"] + r["sells"]["h1"], "traders_h1": r["traders"]["h1"],
+                               "url": r.get("url"), "themes": r.get("themes", []), "enrich": e,
+                               "cg_categories": r.get("cg_categories", []), "vol": r["vol"],
+                               "stage": r["sig"]["stage"], "enrich_penalty": r["sig"].get("enrich_penalty", 0)})
+        self.db.executemany("INSERT INTO signals(scan_id,token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail) "
+                            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
             (sid, r["token"], r["pool"], r["symbol"], r["name"], r["sig"]["score"], r["sig"]["stage"], r["liq"],
              r["vol"]["m15"], r["vol"]["h1"], r["vol"]["h24"], r["chg"]["h1"], r["age_h"], r["price_usd"],
-             ",".join(r["sig"]["flags"])) for r in rows])
-        self.db.executemany("INSERT INTO narratives VALUES(?,?,?,?,?,?,?,?)", [
+             ",".join(r["sig"]["flags"]), detail(r)) for r in rows])
+        self.db.executemany("INSERT INTO narratives(scan_id,name,score,members,vol_h1,vol_accel,early_share,top,members_json) "
+                            "VALUES(?,?,?,?,?,?,?,?,?)", [
             (sid, n["narrative"], n["score"], n["members"], n["vol_h1"], n["vol_accel"], n["early_share"],
-             json.dumps(n["top"])) for n in narratives])
+             json.dumps(n["top"]), json.dumps(n.get("tokens", []))) for n in narratives])
         self.db.executemany("INSERT INTO categories VALUES(?,?,?,?,?,?,?)", [
             (sid, c["id"], c["name"], c["vol_chg_h1"], c["vol_chg_h6"], c["h24_volume"], c["h24_tx"]) for c in categories])
         self.db.commit()
