@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
-from scanner.dashboard_data import overview, token_detail
+from scanner.dashboard_data import overview, token_detail, rotation
 from scanner.paper import Ledger
 from scanner import jupiter, backtest, alerts
 
@@ -55,11 +55,27 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(token_detail(store, self.server.client, m.group(1)))
                 finally:
                     store.db.close()
+            if u.path == "/api/rotation":
+                store = Store(self.server.db_path)
+                try:
+                    return self._json(rotation(store, int(q.get("points", ["60"])[0]), int(q.get("lookback", ["30"])[0])))
+                finally:
+                    store.db.close()
             if u.path == "/api/alerts":
                 store = Store(self.server.db_path)
                 try:
                     cfg = alerts.Config()
-                    return self._json({"config": cfg.describe(), "alerts": alerts.feed(store.db, int(q.get("limit", ["40"])[0]), (q.get("trigger", [None])[0] or None)),
+                    sample = None
+                    try:                                            # preview of the next alert, rendered from the live top signal (never stored or sent)
+                        top = store.db.execute("SELECT token FROM signals WHERE scan_id=(SELECT MAX(id) FROM scans) AND stage NOT IN ('EXTENDED','FADING') ORDER BY score DESC LIMIT 1").fetchone()
+                        if top:
+                            td = token_detail(store, self.server.client, top[0])
+                            card = alerts.make_card(alerts.detail_view(td), cfg)
+                            sample = {"title": "PREVIEW · what the next alert looks like", "symbol": card["symbol"], "ca": card["ca"],
+                                      "rendered": alerts.render_all(card, "new_cross", None, alerts.CHANNELS, cfg)}
+                    except Exception:
+                        sample = None
+                    return self._json({"config": cfg.describe(), "sample": sample, "alerts": alerts.feed(store.db, int(q.get("limit", ["40"])[0]), (q.get("trigger", [None])[0] or None)),
                                        "attribution": "Data by Coingecko API"})
                 finally:
                     store.db.close()

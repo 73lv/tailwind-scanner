@@ -7,7 +7,7 @@ from .explain import explain_signal, explain_narrative
 from .thesis import build_thesis
 from .enrich import profile
 from .themes import classify, category_theme, OTHER, INFO
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 _OHLCV_CACHE: dict[str, tuple[float, list]] = {}
 
@@ -38,6 +38,38 @@ def _scan_narratives(db, sid) -> list[dict]:
                 "WHERE scan_id=? ORDER BY score DESC", (sid,))]
 
 
+def rotation(store, points: int = 60, lookback_min: int = 30) -> dict:
+    """Narrative rotation: per-theme score series over the stored scans (newest `points`), plus the score change vs `lookback_min`
+    earlier at every point (the heat strip: positive = heating, negative = cooling). Computed from stored data only."""
+    db = store.db
+    scans = db.execute("SELECT id, ts FROM scans ORDER BY id DESC LIMIT ?", (points,)).fetchall()[::-1]
+    if not scans:
+        return {"empty": True, "ts": [], "themes": []}
+    ids = [s[0] for s in scans]
+    stamps = [datetime.fromisoformat(s[1]) for s in scans]
+    series: dict[str, dict[int, float]] = {}
+    for sid, name, score in db.execute(f"SELECT scan_id, name, score FROM narratives WHERE scan_id IN ({','.join('?' * len(ids))})", ids):
+        if name != OTHER:
+            series.setdefault(name, {})[sid] = score
+    latest = ids[-1]
+    names = sorted([n for n in series if latest in series[n]], key=lambda n: -series[n][latest])
+    out = []
+    for n in names:
+        sc = [series[n].get(i) for i in ids]
+        deltas = []
+        for i, t in enumerate(stamps):
+            tgt, best = t - timedelta(minutes=lookback_min), None
+            for j in range(i):
+                d = abs((stamps[j] - tgt).total_seconds())
+                if d <= lookback_min * 60 * 0.4 and (best is None or d < best[1]):
+                    best = (j, d)
+            deltas.append(None if best is None or sc[i] is None or sc[best[0]] is None else round(sc[i] - sc[best[0]], 1))
+        last = deltas[-1]
+        label = None if last is None else ("RISING" if last >= 5 else ("COOLING" if last <= -5 else "STEADY"))
+        out.append({"name": n, "rank": len(out) + 1, "scores": sc, "deltas": deltas, "label": label, "score": sc[-1], "delta": last})
+    return {"empty": False, "ts": [t.isoformat() for t in stamps], "scan_ids": ids, "lookback_min": lookback_min, "themes": out}
+
+
 def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     db = store.db
     sc = db.execute("SELECT id, ts, mode, tokens, api_calls FROM scans ORDER BY id DESC LIMIT 1").fetchone()
@@ -59,7 +91,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
         sigs.append({"token": r[0], "ca": r[0], "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
                      "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
-                     "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"),
+                     "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"), "vol": d.get("vol", {}),
                      "chg": d.get("chg", {}), "fdv": d.get("fdv"), "cg_categories": d.get("cg_categories", [])})
         c = classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))     # theme computed on the fly, same rules as the scanner
         sigs[-1]["theme"], sigs[-1]["themes"], sigs[-1]["theme_evidence"] = c["theme"], [c["theme"]], c["evidence"]

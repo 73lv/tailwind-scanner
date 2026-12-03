@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
 from scanner.store import Store
 from scanner.scoring import score_pool
-from scanner.dashboard_data import overview, token_detail
+from scanner.dashboard_data import overview, token_detail, rotation
 from test_scoring import pool
 
 
@@ -40,6 +40,17 @@ def test_overview_and_token_detail():
         assert overview(Store(os.path.join(d, "empty.db")), d)["empty"] is True
 
 
+def test_rotation_series_and_labels():
+    with tempfile.TemporaryDirectory() as d:
+        st = seeded(d)
+        r = rotation(st, 60, 30)
+        assert not r["empty"] and len(r["ts"]) == 2 and r["themes"][0]["name"] == "Animal" and r["themes"][0]["rank"] == 1
+        t = r["themes"][0]
+        assert len(t["scores"]) == len(t["deltas"]) == 2 and t["deltas"][0] is None            # first scan has nothing to compare with
+        assert t["deltas"][1] == 12.0 and t["label"] == "RISING" and t["delta"] == 12.0         # +12 pts vs the scan 31 min earlier
+        assert rotation(Store(os.path.join(d, "empty.db")))["empty"] is True
+
+
 def test_http_server_routes_and_no_secrets():
     import dashboard
     from http.server import ThreadingHTTPServer
@@ -52,6 +63,12 @@ def test_http_server_routes_and_no_secrets():
         html = urllib.request.urlopen(base + "/").read().decode()
         assert "Data by Coingecko API" in html and "Not financial advice" in html
         assert json.load(urllib.request.urlopen(base + "/api/overview"))["scan"]["mode"] == "coingecko-pro"
+        rot = json.load(urllib.request.urlopen(base + "/api/rotation"))
+        assert rot["themes"][0]["name"] == "Animal" and rot["lookback_min"] == 30
+        al = json.load(urllib.request.urlopen(base + "/api/alerts"))
+        assert "config" in al and "alerts" in al and "sample" in al and "TELEGRAM_BOT_TOKEN" not in json.dumps(al)
+        for tag in ('id="tabs"', "Narratives", "Watchlist", "Paper trades", "#tab=", "tw_watch", "Narrative rotation"):
+            assert tag in html, tag
         for bad in ("/api/token/short", "/api/token/..%2f..%2fetc%2fpasswd", "/nope"):
             try:
                 urllib.request.urlopen(base + bad); assert False
