@@ -277,7 +277,8 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
             lore_mod.backdrop(store)
             cw_ = concept_of(r[3], r[2])
             conf = confirm_mod.merge_cheap(conf, confirm_mod.Sources(store, lc).check({"token": token, "symbol": r[2], "name": r[3], "theme": c["theme"], "sources": d.get("sources"),
-                                                                                      "concept_query": cw_ and cw_["query"], "concept_word": cw_ and cw_["word"]}, cheap=True))
+                                                                                      "concept_query": cw_ and cw_["query"], "concept_word": cw_ and cw_["word"],
+                                                                                      "dup_symbol": len(_copycats(db, sid, r[2], token)) > 0}, cheap=True))
         except Exception:
             pass
     cap_v, cap_k = mc.of_detail(d)

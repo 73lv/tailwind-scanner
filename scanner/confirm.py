@@ -83,6 +83,8 @@ def title_matches(text: str, name: str | None, symbol: str | None, mint: str | N
     if mint and mint in text:
         return "contract address"
     sym = (symbol or "").strip()
+    if sym.isdigit():                                       # '2027' is a year, not a ticker: only the contract address can match it
+        return None
     if sym and re.search(rf"(?<![A-Za-z0-9])\${re.escape(sym)}(?![A-Za-z0-9])", text, re.I):
         return f"cashtag ${sym}"
     ctx = bool(CRYPTO_CTX.search(text))
@@ -280,6 +282,8 @@ class Sources:
         if not ok:
             return [], False
         m = sg.tg_mentions(c.get("token"), c.get("symbol"))
+        if c.get("dup_symbol"):                              # copycats share the ticker, so a ticker mention cannot say which coin it is: only the address counts
+            m = {**m, "ticker": []}
         if not (m["ca"] or len(m["ticker"]) >= 2):          # one $TICKER mention alone is noise (copycats share tickers); a contract address counts alone
             return [], True
         chans = m["ca"] + [x for x in m["ticker"] if x not in m["ca"]]
@@ -463,13 +467,17 @@ def confirm_rows(store, client, rows: list[dict], scan_id=None, max_checks: int 
     src = Sources(store, client, env)
     from .coinstory import concept_of
     done = 0
+    symcount: dict[str, int] = {}
+    for r in rows:
+        symcount[(r.get("symbol") or "").upper()] = symcount.get((r.get("symbol") or "").upper(), 0) + 1
     for i, r in enumerate(sorted(rows, key=lambda x: -x["sig"]["score"])):
         old = store.conf_get(r["token"])
         old_fresh = store.conf_get(r["token"], max_age_min=ttl_min)
         e = r.get("enrich") or {}
         cw = concept_of(r.get("name"), r.get("symbol"), r.get("theme_evidence"))
         c = {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "theme": r.get("theme"), "coingecko_coin_id": e.get("coingecko_coin_id"),
-             "sources": r.get("sources"), "concept_query": cw["query"] if cw else None, "concept_word": cw["word"] if cw else None}
+             "sources": r.get("sources"), "concept_query": cw["query"] if cw else None, "concept_word": cw["word"] if cw else None,
+             "dup_symbol": symcount.get((r.get("symbol") or "").upper(), 0) > 1}
         full_ok = old_fresh and old_fresh.get("sig_v") == SIG_V
         if full_ok or r["sig"]["score"] < min_score or done >= max_checks:
             if old is not None:
@@ -478,7 +486,7 @@ def confirm_rows(store, client, rows: list[dict], scan_id=None, max_checks: int 
                 stats["reused"] += 1
             else:
                 stats["skipped"] += 1
-            if sig_on and i < top_n and r["sig"]["score"] >= min_score:     # the cheap providers are free: refresh them on every one of the top candidates
+            if sig_on and i < top_n:                       # the cheap providers are free: refresh them on every one of the top candidates
                 res = merge_cheap(old, src.check(c, cheap=True))
                 store.conf_put(r["token"], scan_id, res)
                 r["confirmation"] = res

@@ -227,6 +227,18 @@ def test_punchy_slogans_only_and_never_a_pasted_description():
     assert d.startswith("Post-Quantum Cat") and "first-of-its-kind" not in d and "“" not in d.split(".")[0]                       # own words or nothing
 
 
+def test_a_year_is_not_a_ticker_and_copycat_tickers_do_not_confirm_through_telegram():
+    assert confirm.title_matches("Crypto teams set 2027 timelines for quantum defenses on Solana", "2027", "2027", MINT) is None
+    assert confirm.title_matches(f"gem {MINT}", "2027", "2027", MINT) == "contract address"                       # the address still can
+    ch = signals.CHANNELS
+    loaded(tg={ch[0]: (200, tg_html([(ch[0], "$WOLFY")])), ch[1]: (200, tg_html([(ch[1], "$WOLFY")]))})
+    confirm._http_get = Net({"trends.google.com": (200, trends_xml([])), "news.google.com": (200, rss([])), "dexscreener": (200, "[]"), "coingecko": (200, "[]")})
+    one = confirm.Sources(None, None, env={}).check(coin(token="OTHERMINT", symbol="WOLFY", name="Wolfy"), cheap=True)
+    assert [m["provider"] for m in one["sources"]] == ["telegram"] and one["status"] == "PARTIAL"
+    dup = confirm.Sources(None, None, env={}).check(coin(token="OTHERMINT", symbol="WOLFY", name="Wolfy", dup_symbol=True), cheap=True)
+    assert dup["sources"] == [] and dup["status"] == "UNCONFIRMED"                                                 # three coins called WOLFY: a ticker mention proves nothing
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):
