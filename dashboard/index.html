@@ -57,6 +57,12 @@ main{padding:6px 0 30px}
 .coin .sk{height:30px}.coin .sk svg{height:30px}
 .bd{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .coin .line{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);opacity:.85}
+.badge.ST-STRONG{background:var(--g);color:var(--gt)}.badge.ST-EMERGING{background:var(--blue-bg);color:var(--blue)}.badge.ST-THIN{background:var(--warn-bg);color:var(--warn)}.badge.ST-NONE{background:var(--panel2);color:var(--mut);border:1px solid var(--line)}
+.coin .nar{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt)}.coin .nar div{margin:1px 0}.coin .nar .l0{opacity:.78}.coin.ns .nar{opacity:.6}
+.coin .srcs{grid-column:3/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:-2px}
+a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:0 9px;color:var(--blue);background:var(--panel);text-decoration:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}a.sc:hover{border-color:var(--blue)}
+.sec.nr{border-color:var(--g);background:var(--gsoft)}.sec.nr h3{color:var(--ind2)}.sec.th{border-color:var(--blue)}.sec.th h3{color:var(--blue)}.sec.th .play{font-size:15.5px;font-weight:700;line-height:1.4;margin:0 0 8px}
+.sec h4{margin:10px 0 2px;font-size:12px;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}.sec.nr .nl{font-size:14.5px;line-height:1.5;margin:6px 0}.nostory{white-space:nowrap;flex:none;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--mut);margin-left:8px}
 .coin .c3{grid-column:3/-1;display:flex;align-items:center;gap:8px;margin-top:-2px;flex-wrap:wrap}
 .tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;background:var(--panel)}
 .tag.early{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.over{color:var(--warn);border-color:var(--warn)}.coin.dim{opacity:.62}
@@ -126,7 +132,7 @@ pre.raw{background:var(--code);border:1px solid var(--line);border-radius:10px;p
 footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 24px 26px;display:flex;gap:16px;font-size:13px;color:var(--mut);flex-wrap:wrap;align-items:center;background:var(--panel2)}
 footer a{color:var(--txt);font-weight:600;cursor:pointer}
 .cgbadge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 12px;font-weight:600;color:var(--txt)}.cgbadge i{width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block}
-@media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 84px 66px 88px}.coin .line,.coin .c3,.coin .bd{grid-column:2/-1;justify-content:flex-start}.coin .bd{order:5}}
+@media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 84px 66px 88px}.coin .line,.coin .nar,.coin .srcs,.coin .c3,.coin .bd{grid-column:2/-1;justify-content:flex-start}.coin .bd{order:5}}
 @media(max-width:600px){#chips{flex-wrap:wrap;overflow:visible}#chips select{max-width:100%}.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.tiers3{grid-template-columns:1fr}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
 </style>
 </head>
@@ -238,17 +244,21 @@ const THEME_LIST=["Animal","Tech / AI","Finance / DeFi","Gaming","Politics / Cel
 function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).filter(t=>!THEME_LIST.includes(t))];if(S.theme&&!th.includes(S.theme))th.push(S.theme);const nw=Object.keys(WL()).length,cp=(DATA&&DATA.cap)||{};
   $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
    `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]||0})</option>`).join("")}</select>`;
-  const on=getTiers();
+  const on=getTiers(),sc=((DATA||{}).story||{}).counts||{};
+  $("#chips").innerHTML+=`<label class="nostory" title="Coins where no description, post, news or feed hint says what the coin is are hidden by default"><input type="checkbox" ${NOSTORY?"checked":""} onchange="toggleNoStory()"> Show coins with no story${sc.NONE?` (${sc.NONE})`:""}</label>`;
   $("#tierchips").innerHTML=`<span class="lb">Market cap</span>`+TIERS.map(([k,l,r])=>`<button class="ch ${on.includes(k)?"on":""}" onclick="toggleTier('${k}')" title="${esc(l+" · "+r+" · tap to add or remove")}">${l} <small>${r}${cp[k]!=null?` · ${cp[k]}`:""}</small></button>`).join("");
-  $("#capnote").textContent=cp.coins?`${cp.shown} shown · ${cp.early_n} early (under ${money(cp.early)}) · ${cp.micro||0} under ${money(cp.min)} not listed · market cap is FDV when CoinGecko has no market cap yet`:""}
+  $("#capnote").textContent=cp.coins?`${((DATA.story||{}).counts||{}).STRONG||0} strong · ${((DATA.story||{}).counts||{}).EMERGING||0} emerging · ${((DATA.story||{}).counts||{}).THIN||0} thin stories · ${((DATA.story||{}).counts||{}).NONE||0} with no clear story (hidden unless you tick the box) · ${cp.shown} shown · ${cp.early_n} early (under ${money(cp.early)}) · ${cp.micro||0} under ${money(cp.min)} not listed · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
 const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
   confirmed:"No coin has been backed by an outside source (news, trending, DexScreener, social) yet. Only the best coins are checked each scan.",new:"No coin is under 6 hours old right now."};
+let NOSTORY=false;try{NOSTORY=localStorage.getItem("tw_nostory")==="1"}catch(e){}
+function toggleNoStory(){NOSTORY=!NOSTORY;try{localStorage.setItem("tw_nostory",NOSTORY?"1":"0")}catch(e){}drawChips();drawView()}
 function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
   if(c==="hot")l=l.filter(s=>s.card.hot);else if(c==="confirmed")l=l.filter(s=>["CONFIRMED","PARTIAL"].includes(s.card.confirm_code));
   else if(c==="new")l=l.filter(s=>(s.age_h??99)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
   if(S.theme)l=l.filter(s=>s.theme===S.theme);
+  if(!NOSTORY&&c!=="watch")l=l.filter(s=>(s.card.strength||"")!=="NONE");
   const seen=new Set();l=l.filter(s=>!seen.has(s.ca)&&seen.add(s.ca));
   return l.sort((a,b)=>c==="new"?a.age_h-b.age_h:b.card.rank-a.card.rank)}
 const realTheme=t=>t&&!/^other|unthemed/i.test(t)?t:"";
@@ -257,14 +267,17 @@ const logo=(s,cls)=>`<span class="lg">${safeUrl(s.image)?`<img src="${esc(s.imag
 function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font-size:11px">new</span>`;const w=84,h=30,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;
   const pts=v.map((x,i)=>(i*w/(v.length-1)).toFixed(1)+","+(h-3-((x-mn)/rg)*(h-6)).toFixed(1));
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts.join(" ")}" fill="none" stroke="${up?"var(--acc)":"var(--bad)"}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
+const SRCICON={post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
+const srcShort=x=>({post:"post by "+((x.label.match(/\(@([^)]+)\)/)||[])[1]?"@"+x.label.match(/\(@([^)]+)\)/)[1]:"X"),site:"website"}[x.kind]||x.label.replace(/ \(.*\)$/,""));
+const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(x.label+": "+x.title)}" onclick="event.stopPropagation()">${SRCICON[x.kind]||"🔗 "}${esc(srcShort(x))} ↗</a>`;
 function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0;
-  return `<div class="coin" onclick="openD('${esc(s.ca)}')">
+  return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
    <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span><span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
-   <div class="bd"><span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
-   <div class="line">${esc(k.line)}</div>
+   <div class="bd">${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is: a fresh catalyst, independent sources, social presence, a live trend">${esc(k.strength_label)}</span>`:""}<span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
+   ${k.lore?`<div class="nar">${(k.lore.story||[]).map((x,j)=>`<div class="l${j}">${esc(x)}</div>`).join("")}</div>${(k.lore.sources||[]).filter(x=>safeUrl(x.url)).length?`<div class="srcs">${k.lore.sources.filter(x=>safeUrl(x.url)).slice(0,4).map(srcChip).join("")}</div>`:""}`:`<div class="line">${esc(k.line)}</div>`}
    <div class="c3">${caShort(s.ca)}${k.early?`<span class="tag early" title="Market cap under the early sweet spot">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?`<span class="tag tier" title="Market-cap tier">${esc(k.tier_label)}</span>`:""}${k.hint?`<span class="tag hint ${k.hint.risk?"risk":""} ${k.hint.level==="weak"?"weak":""}" title="${esc((k.hint.level==="weak"?"Weak match (by name): ":"Narrative watch: ")+k.hint.text)}">📡 ${esc(k.hint.risk?k.hint.label:k.hint.level==="weak"?"Related meta":k.hint.label)}</span>`:""}${th?`<span class="tag">${esc(th)}</span>`:""}<span class="tag">${esc(k.stage)}</span></div></div>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
@@ -283,6 +296,19 @@ function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Bo
     p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean)}
 function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.ago?" · "+esc(x.ago):""}${x.paid?" · paid, not proof":""}</span></li>`}
+function narrativeBlock(d){const L=d.lore,k=d.card||{},p=d.plain||{story:[],why:[]};
+  if(!L)return `<div class="sec story"><h3>The story</h3>${ul(p.story)}</div><div class="sec why"><h3>Why it could run</h3>${ul(p.why)}</div><div class="sec exit"><h3>When to get out</h3>${ul(p.exit)}</div>`;
+  const T=L.thesis||{},srcs=(L.sources||[]),links=profLinks((d.thesis||{}).profile);
+  const li=a=>(a||[]).length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<div class="mut" style="font-size:13.5px">Nothing found.</div>`;
+  const srow=x=>{const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(x.title)} ↗</a>`:esc(x.title)}${x.ago?` <span class="mut">· ${esc(x.ago)}</span>`:""}</li>`};
+  return `<div class="sec nr"><h3>Narrative <span class="badge ST-${esc(L.strength)}" style="margin-left:6px;text-transform:none;letter-spacing:0">${esc(L.label)}</span></h3>
+   ${(L.story||[]).map(x=>`<div class="nl">${esc(x)}</div>`).join("")}
+   ${srcs.length?`<h4>Sources (click to check)</h4><ul>${srcs.map(srow).join("")}</ul>`:`<div class="mut" style="font-size:13px;margin-top:6px">No sources found: nothing was invented to fill the gap.</div>`}
+   ${links.length?`<div style="margin-top:6px;font-size:13.5px">${links.join(" · ")}</div>`:""}
+   <details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why this rating (${L.points} points)</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details></div>
+  <div class="sec th"><h3>Thesis</h3><div class="play">${esc(T.play||"")}</div>
+   <h4>Why it can run</h4>${li(T.why)}<h4>What must happen next</h4>${li(T.next)}<h4>What kills it</h4>${li(T.kills)}
+   <h4>Conviction</h4><div style="font-size:14px"><b>${esc(k.conviction||"")}</b> <span class="mut">· ${esc((((d.thesis||{}).conviction_basis)||[]).join("; "))}</span></div></div>`}
 async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open"); $("#dbody").innerHTML=`<div class="empty">Loading…</div>`;
   let d;try{d=await (await fetch("/api/token/"+tok)).json()}catch(e){d={error:"Could not load this coin."}}
   if(d.error){$("#dbody").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return}
@@ -298,11 +324,9 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   ${caFull(d.ca)}
   <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>
   ${d.cap_kind==="FDV"?`<div class="mut" style="font-size:12px;margin-top:4px">Shown as FDV: no market cap yet from CoinGecko. For pump.fun coins nearly all supply circulates, so FDV is close to market cap.</div>`:""}
-  <div class="sec story"><h3>The story</h3>${ul(p.story)}${links.length?`<div style="margin-top:6px;font-size:13.5px">${links.join(" · ")}</div>`:`<div class="mut" style="margin-top:6px;font-size:13px">No website or socials listed.</div>`}</div>
-  <div class="sec why"><h3>Why it could run</h3>${ul(p.why)}</div>
+  ${narrativeBlock(d)}
   <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
-  <div class="sec exit"><h3>When to get out</h3>${ul(p.exit)}</div>
-  <div class="sec"><h3>Sources</h3>${outside||`<div class="mut" style="font-size:14px">${esc(p.sources_note||"")}</div>`}${outside?`<div class="mut" style="font-size:12px">${esc(p.sources_note||"")}</div>`:""}${ctx}${unav?`<div class="mut" style="font-size:11.5px;margin-top:6px">Could not reach: ${esc(unav)}.</div>`:""}
+  <div class="sec"><h3>Everything checked</h3>${outside||`<div class="mut" style="font-size:14px">${esc(p.sources_note||"")}</div>`}${outside?`<div class="mut" style="font-size:12px">${esc(p.sources_note||"")}</div>`:""}${ctx}${unav?`<div class="mut" style="font-size:11.5px;margin-top:6px">Could not reach: ${esc(unav)}.</div>`:""}
    <div style="margin-top:8px;font-size:13.5px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">Chart ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></div></div>
   <details class="md"><summary>More data</summary>
    <div class="mut" style="font-size:13px;margin:4px 0 8px">${esc(d.summary||"")}</div>

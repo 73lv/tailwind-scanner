@@ -27,6 +27,7 @@ from scanner.coinstory import build_story, story_text
 from scanner import confirm
 from scanner import mcap
 from scanner import hints
+from scanner import lore
 
 PROJECT = "Tailwind"
 ATTRIBUTION = "Data by Coingecko API"
@@ -99,11 +100,18 @@ def run(args, store: Store, quiet=False):
         hp = [r for r in pool if r.get("hint")]
         log(f"  narrative hints ({os.path.basename(H.path or '')}): {len([r for r in hp if r['hint']['level'] == 'strong'])} strong (exact address), "
             f"{len([r for r in hp if r['hint']['level'] == 'weak'])} weak (name / active meta), {len(H.metas)} active metas, {boosted} theme(s) heated")
+    lore_stats = {}
+    if not args.no_lore:                                # the coin-specific story: X post it cites, website, Jupiter / DexScreener profile (cached 6 h, top N only, no CoinGecko credits)
+        lore_stats = lore.collect(store, [r for r in pool if mcap.is_pick(r)], now, log=log)
     by_sym: dict[str, list] = {}
     for r in pool:
         by_sym.setdefault(r["symbol"].upper(), []).append(r)
+    comps = [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme")} for r in pool]
+    tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in narr}
     for r in pool:
         r["summary"] = explain_signal(signal_view(r))
+        lv = lore.assess(thesis_view(r), r.get("lore"), r.get("confirmation"), now, comps, copycats=len(by_sym[r["symbol"].upper()]) - 1, theme_label=tlab.get(r.get("theme")))
+        r["lore_view"], r["narr_strength"] = lv, lv["strength"]
         tv = thesis_view(r)
         prim = narrative_view(tv, narr)["primary"]
         r["narrative"] = build_story(
@@ -111,7 +119,11 @@ def run(args, store: Store, quiet=False):
             [{"token": c["token"], "symbol": c["symbol"], "liq": c["liq"]} for c in by_sym[r["symbol"].upper()] if c["token"] != r["token"]],
             {"name": prim["name"], "rank": prim["rank"], "of": prim["of"], "label": prim["label"]} if prim else None, now)
         r["thesis"] = build_thesis(tv, narr)
+        r["lore_view"]["thesis"]["conviction"] = r["thesis"]["conviction"]
     picks = [r for r in pool if mcap.is_pick(r)]
+    dist = {k: len([r for r in picks if r["narr_strength"] == k]) for k in ("STRONG", "EMERGING", "THIN", "NONE")}
+    log(f"  narrative strength of the {len(picks)} picks: " + ", ".join(f"{lore.LABEL[k]} {v}" for k, v in dist.items()))
+    picks.sort(key=lambda r: -(r["sig"]["score"] + lore.RANK_BOOST.get(r["narr_strength"], 0)))
     only_cg = set(client.sources_used) <= {"coingecko-pro", "coingecko-demo"}
     log(f"\n{len(rows)} unique tokens collected, {dropped} dropped (liquidity < {money(args.min_liq)}), "
         f"{client.calls} API calls ({enrich_calls} enrichment), sources: {client.sources_used}")
@@ -358,7 +370,7 @@ def build_parser():
     ap.add_argument("--new-pages", type=int, default=5, help="pages of newest Solana pools to scan (20 pools each): sub-$100K coins are mostly new")
     ap.add_argument("--max-mcap", type=float, default=None, help="override MAX_MCAP_USD (0 = no cap)")
     ap.add_argument("--enrich-top", type=int, default=25, help="token info + holders for the top N (Analyst)")
-    ap.add_argument("--no-enrich", action="store_true"); ap.add_argument("--no-confirm", action="store_true", help="skip the off-chain news/social confirmation layer"); ap.add_argument("--no-categories", action="store_true")
+    ap.add_argument("--no-enrich", action="store_true"); ap.add_argument("--no-lore", action="store_true", help="skip the per-coin story research (X post, website, Jupiter / DexScreener profile)"); ap.add_argument("--no-confirm", action="store_true", help="skip the off-chain news/social confirmation layer"); ap.add_argument("--no-categories", action="store_true")
     ap.add_argument("--discover", type=int, default=3, help="extra candidate pools from top N momentum categories")
     ap.add_argument("--lookback", type=int, default=30, help="velocity lookback in minutes")
     ap.add_argument("--db", default=DB_PATH)

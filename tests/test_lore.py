@@ -1,0 +1,252 @@
+import sys, os, json, tempfile
+from datetime import datetime, timezone, timedelta
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+sys.path.insert(0, os.path.dirname(__file__))
+from scanner import lore, plain, alerts
+from scanner.thesis import conviction
+from scanner.store import Store
+from scanner.dashboard_data import overview, token_detail
+from test_dashboard import seeded
+
+NOW = datetime(2026, 12, 3, 13, 0, tzinfo=timezone.utc)
+MINT = "kQ7vLoHAyf8PMdBY92uZMdnHyioD9kHPj66hJGz9CBD"
+TWEET_ID = "2128329942144323974"                                   # 2026-12-03 03:26:15 UTC (the id carries the time)
+TURL = f"https://x.com/WatcherGuru/status/{TWEET_ID}"
+OEMBED = {"author_name": "Watcher Guru", "author_url": "https://twitter.com/WatcherGuru", "html":
+          '<blockquote class="twitter-tweet"><p lang="en" dir="ltr">JUST IN: Top AI &amp; tech companies issue joint statement on quantum-resistant encryption<br><br>'
+          '<a href="https://t.co/abc">https://t.co/abc</a> <a href="https://t.co/xyz">pic.twitter.com/xyz</a></p>&mdash; Watcher Guru</blockquote>'}
+JUP = [{"id": MINT, "name": "Post-Quantum Cat", "symbol": "PQC", "twitter": TURL, "website": "https://pqc.example.org", "launchpad": "pump.fun",
+        "graduatedAt": (NOW - timedelta(hours=1)).isoformat(), "createdAt": (NOW - timedelta(hours=9)).isoformat(), "holderCount": 900, "organicScore": 71.0,
+        "organicScoreLabel": "medium", "stats1h": {"holderChange": 40.0, "numOrganicBuyers": 12, "numTraders": 300},
+        "audit": {"isSus": False, "devBalancePercentage": 8.2, "devMints": 12, "devMigrations": 1, "topHoldersPercentage": 30}}]
+DEX = [{"url": "https://dexscreener.com/solana/pool1", "liquidity": {"usd": 50000}, "info": {"websites": [{"url": "https://pqc.example.org"}],
+        "socials": [{"type": "telegram", "url": "https://t.me/pqccat"}, {"type": "twitter", "url": "https://x.com/pqccat"}]}, "boosts": {"active": 3}}]
+PAGE = '<html><head><title> PQC — Post-Quantum Cat </title><meta property="og:description" content="The cat that survives Q-day. $PQC"></head></html>'
+
+
+def fake_http(calls):
+    def f(url, **k):
+        calls.append(url)
+        if "jup.ag" in url:
+            return 200, json.dumps(JUP)
+        if "dexscreener" in url:
+            return 200, json.dumps(DEX)
+        if "oembed" in url:
+            return 200, json.dumps(OEMBED)
+        return 404, ""
+    return f
+
+
+def T(**kw):
+    t = {"token": MINT, "symbol": "PQC", "name": "Post-Quantum Cat", "age_h": 9.0, "liq": 50000.0, "vol_h1": 20000.0, "cap_usd": 60000.0, "chg_h1": 12.0, "flags": [],
+         "metrics": {"buy_ratio_1h": 0.6}, "enrich": {}, "theme": "Tech / AI", "hint": None, "score": 55.0, "stage": "BUILDING"}
+    t.update(kw)
+    return t
+
+
+def gathered():
+    calls = []
+    old = lore.HTTP, lore.PAGE
+    lore.HTTP, lore.PAGE = fake_http(calls), lambda u, **k: (200, PAGE)
+    try:
+        return lore.gather(T(), NOW), calls
+    finally:
+        lore.HTTP, lore.PAGE = old
+
+
+def test_post_time_comes_from_its_id_and_oembed_text_is_clean():
+    assert lore.tweet_time(TWEET_ID).isoformat() == "2026-12-03T03:26:15.322000+00:00"
+    tw = lore.parse_oembed(OEMBED, TURL)
+    assert tw["author"] == "Watcher Guru" and tw["handle"] == "WatcherGuru" and tw["url"] == TURL
+    assert tw["text"] == "JUST IN: Top AI & tech companies issue joint statement on quantum-resistant encryption" and tw["ts"].startswith("2026-12-03T03:26")
+    assert lore.parse_oembed({"nope": 1}, TURL) is None
+
+
+def test_website_title_and_description_are_parsed_and_capped():
+    p = lore.parse_page(PAGE)
+    assert p["title"] == "PQC — Post-Quantum Cat" and p["description"] == "The cat that survives Q-day. $PQC"
+    assert lore.parse_page("") == {"title": None, "description": None}
+    assert len(lore.parse_page("<title>" + "x" * 900 + "</title>")["title"]) <= 120
+
+
+def test_website_fetch_refuses_private_hosts_and_odd_schemes():
+    for u in ("http://127.0.0.1/", "http://localhost:8080/x", "http://169.254.169.254/latest/meta-data", "http://10.0.0.5/", "file:///etc/passwd", "ftp://example.com/"):
+        assert lore._fetch_page(u) == (0, ""), u
+    assert not lore._public_host("localhost") and not lore._public_host("nonexistent.invalid")
+
+
+def test_gather_collects_every_source_and_sorts_the_links():
+    rec, calls = gathered()
+    assert rec["jup"]["organic_label"] == "medium" and rec["jup"]["audit"]["dev_mints"] == 12 and rec["dex"]["boosts"] == 3
+    assert [t["handle"] for t in rec["tweets"]] == ["WatcherGuru"]                       # the post the coin links, read through X oEmbed
+    assert rec["links"]["telegram"] == ["https://t.me/pqccat"] and "https://x.com/pqccat" in rec["links"]["twitter"] and rec["links"]["website"] == ["https://pqc.example.org"]
+    assert rec["sites"][0]["description"].startswith("The cat that survives") and not rec["failed"]
+    assert sum("jup.ag" in u for u in calls) == 1 and sum("dexscreener" in u for u in calls) == 1 and sum("oembed" in u for u in calls) == 1
+
+
+def test_links_in_the_wrong_field_are_reclassified_and_explorers_dropped():
+    l = lore._links({"website": "https://x.com/dev/status/2128047275910033741", "twitter": None}, {"websites": [{"url": "https://solscan.io/token/abc"}]},
+                    {"websites": ["https://t.me/grp", "https://good.example.com"]})
+    assert l["twitter"] == ["https://x.com/dev/status/2128047275910033741"] and l["telegram"] == ["https://t.me/grp"] and l["website"] == ["https://good.example.com"]
+
+
+def test_a_failing_source_is_recorded_and_never_raises():
+    old = lore.HTTP
+    lore.HTTP = lambda url, **k: (503, "")
+    try:
+        rec = lore.gather(T(), NOW)
+    finally:
+        lore.HTTP = old
+    assert rec["jup"] is None and set(rec["failed"]) >= {"jupiter", "dexscreener"} and rec["tweets"] == []
+    assert lore.needs_refresh(rec, NOW + timedelta(minutes=10)) is False and lore.needs_refresh(rec, NOW + timedelta(minutes=40)) is True     # failures retry after 30 min
+    ok, _ = gathered()
+    assert lore.needs_refresh(ok, NOW + timedelta(hours=5)) is False and lore.needs_refresh(ok, NOW + timedelta(hours=7)) is True               # 6 h cache
+
+
+def test_fresh_catalyst_with_a_second_source_is_strong_and_quotes_real_text():
+    rec, _ = gathered()
+    news = {"sources": [{"kind": "news", "provider": "google_news", "title": "Quantum meme coins surge", "url": "https://n.example/1", "source": "CoinDesk",
+                         "ts": (NOW - timedelta(hours=3)).isoformat(), "ago": "3h ago"}], "context": []}
+    a = lore.assess(T(), rec, news, NOW, comps=[], copycats=0)
+    assert a["strength"] == "STRONG" and a["has_story"] and a["rank_boost"] == 25
+    assert "Watcher Guru" in a["catalyst"] and "quantum-resistant encryption" in a["catalyst"] and "10h ago" in a["catalyst"]
+    assert 2 <= len(a["story"]) <= 3 and any("PQC" in x or "Post-Quantum" in x for x in a["story"])
+    kinds = [s["kind"] for s in a["sources"]]
+    assert "post" in kinds and "news" in kinds and all(s["url"] for s in a["sources"] if s["kind"] in ("post", "news"))
+    assert "pqc.example.org" in " ".join(s["url"] or "" for s in a["sources"]) and a["points"] >= 50
+
+
+def test_one_fresh_post_is_emerging_and_an_old_post_is_not_a_catalyst():
+    rec, _ = gathered()
+    rec["sites"] = []; rec["links"]["website"] = []; rec["links"]["telegram"] = []; rec["dex"] = None
+    a = lore.assess(T(), rec, None, NOW)
+    assert a["strength"] == "EMERGING" and "Why now" in a["catalyst"]
+    old = lore.assess(T(), rec, None, NOW + timedelta(days=90))
+    assert old["strength"] in ("THIN", "NONE") and "Lore:" in old["catalyst"] and "not a fresh catalyst" in old["catalyst"]
+
+
+def test_links_and_a_description_without_a_catalyst_are_thin():
+    rec = {"v": 1, "ts": NOW.isoformat(), "jup": None, "dex": None, "tweets": [], "sites": [], "failed": {},
+           "links": {"twitter": ["https://x.com/somecoin"], "telegram": ["https://t.me/somecoin"], "website": ["https://somecoin.xyz"]}}
+    a = lore.assess(T(enrich={"description": "A dog that watches the chart all day long, forever."}), rec, None, NOW)
+    assert a["strength"] == "THIN" and "No catalyst found" in " ".join(a["story"]) and a["rank_boost"] < 0
+    assert "no confirmed catalyst" in a["thesis"]["play"]
+
+
+def test_nothing_found_says_no_clear_story_and_sinks():
+    a = lore.assess(T(), None, None, NOW)
+    assert a["strength"] == "NONE" and not a["has_story"] and a["story"][0].startswith("No clear story found")
+    assert a["sources"] == [] and a["rank_boost"] == -30 and a["thesis"]["play"].startswith("No clear play")
+    assert "story" not in a["thesis"]["play"].lower() or "no story" in a["thesis"]["play"].lower()
+    good = plain.rank_score(50, "BUILDING", "MEDIUM", "UNCONFIRMED", "under", 0.0, "STRONG")
+    none = plain.rank_score(50, "BUILDING", "MEDIUM", "UNCONFIRMED", "under", 0.0, "NONE")
+    assert good - none == 55 and not plain.hot_now(80, "EARLY", "MEDIUM", "NONE") and plain.hot_now(80, "EARLY", "MEDIUM", "THIN")
+    nm = lore.assess(T(name="Santa Claus", symbol="XMAS"), None, None, NOW)
+    assert nm["strength"] == "NONE" and any("guess" in x for x in nm["story"])                       # a name guess is labelled, and does not make a story
+
+
+def test_hints_only_count_when_they_name_the_coin():
+    strong = {"level": "strong", "type": "EARLY", "story": "Quantum meta ping", "confirms": True, "risk": False, "faded": False, "urls": ["https://x.com/a/status/1234567890123"]}
+    weak = {"level": "weak", "type": "META", "story": "Active meta: quantum", "confirms": False, "risk": False, "faded": False, "metas": ["quantum"]}
+    risk = {**strong, "risk": True, "confirms": False, "risk_text": "Narrative watch noted: copy of a rug"}
+    assert lore.assess(T(hint=strong), None, None, NOW)["strength"] in ("EMERGING", "STRONG")
+    w = lore.assess(T(hint=weak), None, None, NOW)
+    assert w["strength"] != "STRONG" and "by name only" in (w["catalyst"] or "")
+    r = lore.assess(T(hint=risk), None, None, NOW)
+    assert r["strength"] in ("THIN", "NONE") and any("Narrative watch noted" in k for k in r["thesis"]["kills"])
+
+
+def test_thesis_has_a_play_why_next_and_kill_levels_from_real_numbers():
+    rec, _ = gathered()
+    comps = [{"symbol": "BIG", "cap": 400000.0, "theme": "Tech / AI"}, {"symbol": "OTHER", "cap": 500000.0, "theme": "Animal"}, {"symbol": "TINY", "cap": 70000.0, "theme": "Tech / AI"}]
+    a = lore.assess(T(), rec, None, NOW, comps=comps, copycats=2)
+    th = a["thesis"]
+    assert th["play"].startswith("$PQC is riding Watcher Guru's post, launched ") and "after it" in th["play"] and "2 copycats" in th["play"]
+    assert any("BIG $400K" in x and "6.7x" in x for x in th["why"]) and not any("OTHER" in x or "TINY" in x for x in th["why"])
+    assert any("$90K" in x for x in th["next"]) and any("$30K" in x for x in th["kills"]) and any("$36K" in x for x in th["kills"])
+    assert any("12 tokens" in x for x in th["kills"])                                                 # serial launcher, from the Jupiter audit
+    assert any("organic" in x for x in th["why"]) and any("holders" in x for x in th["why"])
+    assert len(th["why"]) <= 5 and len(th["next"]) <= 4 and len(th["kills"]) <= 5
+
+
+def test_story_caps_conviction():
+    base = {"score": 70.0, "stage": "BUILDING", "flags": [], "enrich": {"top10_pct_ex_lp": 10.0}, "confirmation": {"status": "CONFIRMED", "count": 2}}
+    assert conviction(base)[0] == "HIGH" and conviction({**base, "narr_strength": "NONE"})[0] == "LOW"
+    assert conviction({**base, "narr_strength": "THIN"})[0] == "MEDIUM" and conviction({**base, "narr_strength": "STRONG"})[0] == "HIGH"
+    unconf = {**base, "score": 40.0, "confirmation": {"status": "UNCONFIRMED", "count": 0}, "narr_strength": "STRONG"}
+    assert conviction(unconf)[0] == "MEDIUM" and conviction({**unconf, "narr_strength": "EMERGING"})[0] == "LOW"
+
+
+def test_collect_caches_per_coin_and_limits_the_number_researched():
+    calls = []
+    old = lore.HTTP, lore.PAGE
+    lore.HTTP, lore.PAGE = fake_http(calls), lambda u, **k: (200, PAGE)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            st = Store(os.path.join(d, "t.db"))
+            rows = [{"token": f"M{i}" + "x" * 30, "symbol": f"S{i}", "name": f"Coin {i}", "enrich": {}} for i in range(5)]
+            s1 = lore.collect(st, rows, NOW, max_n=3, log=lambda m: None)
+            assert s1["researched"] == 3 and s1["skipped"] == 2 and "lore" in rows[0] and "lore" not in rows[4]
+            n = len(calls)
+            s2 = lore.collect(st, rows, NOW + timedelta(hours=2), max_n=3, log=lambda m: None)           # inside the 6 h cache: no network at all
+            assert s2["researched"] == 0 and s2["cached"] == 3 and len(calls) == n
+            s3 = lore.collect(st, rows, NOW + timedelta(hours=7), max_n=3, log=lambda m: None)
+            assert s3["researched"] == 3 and len(calls) > n
+            os.environ["LORE_ENABLED"] = "false"
+            try:
+                assert lore.collect(st, rows, NOW + timedelta(days=2), log=lambda m: None)["researched"] == 0
+            finally:
+                del os.environ["LORE_ENABLED"]
+    finally:
+        lore.HTTP, lore.PAGE = old
+
+
+def test_dashboard_lists_stories_first_and_keeps_no_story_coins_for_the_toggle():
+    with tempfile.TemporaryDirectory() as d:
+        st = seeded(d)
+        o0 = overview(st, d)
+        s0 = o0["signals"][0]
+        assert s0["card"]["strength"] == "NONE" and s0["card"]["lore"]["story"][0].startswith("No clear story found") and o0["story"]["counts"]["NONE"] == 1
+        assert not s0["card"]["hot"]
+        rec, _ = gathered()
+        rec["token"] = "T" * 32
+        st.lore_put("T" * 32, rec)
+        o = overview(st, d)
+        c = o["signals"][0]["card"]
+        assert c["strength"] in ("EMERGING", "STRONG") and c["lore"]["sources"] and c["lore"]["sources"][0]["url"] and o["story"]["counts"]["NONE"] == 0
+        assert c["rank"] > s0["card"]["rank"] + 30
+        td = token_detail(st, None, "T" * 32)
+        L = td["lore"]
+        assert L["strength"] == c["strength"] and L["thesis"]["play"] and L["thesis"]["kills"] and L["thesis"]["conviction"] == td["thesis"]["conviction"]
+        assert td["card"]["lore"]["label"] == L["label"]
+
+
+def test_telegram_alert_shows_the_narrative_the_play_and_clickable_sources():
+    rec, _ = gathered()
+    lv = lore.assess(T(), rec, None, NOW, comps=[], copycats=0)
+    th = {"ca": MINT, "headline": "h", "conviction": "MEDIUM", "conviction_basis": ["score 55"], "bull": ["b"], "bear": ["r"], "invalidate": ["Liquidity falls below $30K"],
+          "theme_context": {"theme": "Tech / AI", "primary": {"rank": 1, "of": 3, "label": "RISING", "velocity": {}}}, "profile": {}}
+    v = {"token": MINT, "symbol": "PQC", "name": "PQC", "pool": "P", "price": 1.0, "score": 55.0, "stage": "BUILDING", "liq": 50000.0, "age_h": 9.0, "flags": [], "chg": {"h1": 12.0},
+         "vol": {"h1": 20000.0, "h6": 40000.0}, "metrics": {}, "enrich": {"holder_count": 900}, "thesis": th, "narrative": None, "lore": lv, "cap_usd": 60000.0, "cap_kind": "MCap", "cap_status": "early"}
+    card = alerts.make_card(v)
+    m = alerts.telegram_message(card, "new_cross")
+    assert "📖 <b>" in m["text"] and "Watcher Guru" in m["text"] and "🎯 <b>Play:</b>" in m["text"] and "☠️ <b>Kills it:</b>" in m["text"]
+    first = m["buttons"][0]
+    assert first[0]["url"] == TURL and first[0]["text"].startswith("𝕏") and all(b["url"].startswith("http") for b in first)
+    assert len(m["text"]) < 3500 and card["lore"]["sources"][0]["url"] == TURL
+
+
+def test_alerts_skip_coins_with_no_story():
+    import sqlite3
+    db = sqlite3.connect(":memory:")
+    cfg = alerts.Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true"})
+    row = {"token": "Z" * 40, "symbol": "ZZ", "sig": {"score": 80.0, "stage": "BUILDING", "flags": [], "metrics": {}}, "thesis": {"conviction": "HIGH"}, "narr_strength": "NONE",
+           "cap_tier": "low", "liq": 1.0, "age_h": 1}
+    out = alerts.process_scan(db, cfg, [row], [], 1, NOW, log=lambda m: None)
+    assert out.get("skipped_nostory") == 1 and out["new"] == 0
+
+
+if __name__ == "__main__":
+    for k, fn in list(globals().items()):
+        if k.startswith("test_"):
+            fn(); print("ok", k)

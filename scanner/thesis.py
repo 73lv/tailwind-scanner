@@ -98,7 +98,8 @@ def thesis_view(r: dict) -> dict:
             "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {}, "theme": r.get("theme"), "theme_evidence": r.get("theme_evidence") or [],
             "cg_categories": r.get("cg_categories") or [], "velocity": r.get("velocity"),
             "confirmation": r.get("confirmation"), "hint": r.get("hint"), "price": r.get("price_usd"), "fdv": r.get("fdv"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"),
-            "cap_status": r.get("cap_status"), "sources": r.get("sources"), "n_pools": r.get("n_pools")}
+            "cap_status": r.get("cap_status"), "sources": r.get("sources"), "n_pools": r.get("n_pools"),
+            "narr_strength": r.get("narr_strength")}
 
 
 def conviction(t: dict) -> tuple[str, list[str]]:
@@ -112,6 +113,10 @@ def conviction(t: dict) -> tuple[str, list[str]]:
         return "AVOID", ["stage is FADING (momentum dying)"]
     lvl = 2 if score >= 60 else (1 if score >= 45 else 0)
     basis = [f"score {score:.1f} ({'60 or more' if lvl == 2 else '45-59' if lvl == 1 else 'under 45'})"]
+    ns = t.get("narr_strength")                           # from scanner/lore.py: how strong the coin-specific story is (None = not assessed)
+    if ns == "STRONG" and lvl < 2 and score >= 35:
+        lvl += 1
+        basis.append("+1: strong story (a fresh, sourced catalyst)")
     sev = [f for f in flags if f in CONV_SEVERE]
     if sev:
         lvl -= 1
@@ -123,12 +128,18 @@ def conviction(t: dict) -> tuple[str, list[str]]:
         lvl = 1
         basis.append("capped at MEDIUM because holder concentration is unknown")
     cstat = (t.get("confirmation") or {}).get("status") or "UNKNOWN"
-    if cstat in ("UNCONFIRMED", "UNKNOWN") and lvl > 1:
+    if cstat in ("UNCONFIRMED", "UNKNOWN") and lvl > 1 and ns != "STRONG":
         lvl = 1
         basis.append("capped at MEDIUM: no off-chain confirmation (" + ("on-chain only, no news or social mentions found" if cstat == "UNCONFIRMED" else "sources not checked or unreachable") + ")")
     elif cstat in ("CONFIRMED", "PARTIAL"):
         k = (t.get("confirmation") or {}).get("count", 0)
         basis.append(f"off-chain: {cstat.lower()} by {k} source{'s' if k != 1 else ''}")
+    if ns == "NONE":
+        lvl = min(lvl, 0)
+        basis.append("capped at LOW: no clear story found for this coin")
+    elif ns == "THIN":
+        lvl = min(lvl, 1)
+        basis.append("capped at MEDIUM: the story is thin (no fresh catalyst)")
     h = t.get("hint")
     if h and h.get("level") == "strong" and h.get("risk") and not h.get("faded"):
         if h["type"] == "THESIS_BROKEN":

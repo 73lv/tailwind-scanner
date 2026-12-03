@@ -12,11 +12,12 @@ Triggers (all numbers are real scan fields): `new_cross` (score crosses ALERTS_M
 and follow-ups on a flagged coin: `followup_invalidated` / `followup_confirmed`. Per-token cooldown + dedupe and an hourly rate
 limit are kept in SQLite. Messages are deterministic templates; no LLM."""
 from __future__ import annotations
-import base64, hashlib, hmac, html, json, os, secrets, time, urllib.parse, urllib.request
+import base64, hashlib, hmac, html, json, os, re, secrets, time, urllib.parse, urllib.request
 from datetime import datetime, timezone, timedelta
 from .explain import money, age
 from .jupiter import swap_link
 from . import plain
+from . import lore
 from . import mcap as mc
 
 DISCLAIMER = "Not financial advice. Paper trade first."
@@ -104,7 +105,7 @@ def row_view(r: dict) -> dict:
     return {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "pool": r.get("pool"), "price": r.get("price_usd"),
             "score": r["sig"]["score"], "stage": r["sig"]["stage"], "liq": r["liq"], "age_h": r["age_h"], "flags": r["sig"]["flags"],
             "chg": r.get("chg") or {}, "vol": r.get("vol") or {}, "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {},
-            "thesis": r["thesis"], "narrative": r.get("narrative"),
+            "thesis": r["thesis"], "narrative": r.get("narrative"), "lore": r.get("lore_view"),
             "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"), "cap_status": r.get("cap_status")}
 
 
@@ -114,7 +115,7 @@ def detail_view(td: dict) -> dict:
     return {"token": td["token"], "symbol": td["symbol"], "name": td.get("name"), "pool": td.get("pool"), "price": td.get("price"),
             "score": td["score"], "stage": td["stage"], "liq": td["liq"], "age_h": td["age_h"], "flags": td["flags"],
             "chg": d.get("chg") or {}, "vol": d.get("vol") or {}, "metrics": d.get("metrics") or {}, "enrich": td.get("enrich") or {},
-            "thesis": td["thesis"], "narrative": td.get("narrative"),
+            "thesis": td["thesis"], "narrative": td.get("narrative"), "lore": td.get("lore"),
             "cap_usd": td.get("cap_usd"), "cap_kind": td.get("cap_kind"), "cap_status": td.get("cap_status")}
 
 
@@ -147,6 +148,16 @@ def _risk1(v: dict, th: dict) -> str:
     return rk[0] if rk else "Coins like this can go to zero."
 
 
+def lore_card(lv: dict | None) -> dict | None:
+    """Compact narrative + thesis stored on an alert card (what the Telegram message and the X text show)."""
+    if not lv:
+        return None
+    th = lv.get("thesis") or {}
+    return {"strength": lv["strength"], "label": lv["label"], "story": lv.get("story") or [], "play": th.get("play"), "why": (th.get("why") or [])[:2],
+            "next": (th.get("next") or [])[:2], "kills": [k for k in (th.get("kills") or []) if not k.startswith(("Liquidity", "Price falls"))][:2],
+            "sources": [{"kind": x["kind"], "label": x["label"], "title": x["title"], "url": x["url"]} for x in (lv.get("sources") or []) if x.get("url")][:4]}
+
+
 def make_card(v: dict, cfg: Config | None = None) -> dict:
     th, m, e, chg, vol = v["thesis"], v["metrics"], v["enrich"], v["chg"], v["vol"]
     cfg = cfg or Config({})
@@ -170,7 +181,7 @@ def make_card(v: dict, cfg: Config | None = None) -> dict:
             "invalid1": next((x for x in th["invalidate"] if x.startswith("Liquidity")), th["invalidate"][0]),
             "headline": th["headline"],
             "story": list((v.get("narrative") or {}).get("short") or []), "hook": (v.get("narrative") or {}).get("hook"),
-            "confirmation": _conf_view(v.get("narrative")),
+            "confirmation": _conf_view(v.get("narrative")), "lore": lore_card(v.get("lore")),
             "cap_usd": v.get("cap_usd"), "cap_kind": v.get("cap_kind"), "cap_status": v.get("cap_status"), "cap_label": mc.label(v.get("cap_kind")) if v.get("cap_kind") else "MCap",
             "cap_txt": mc.fmt(v.get("cap_usd")), "early": v.get("cap_status") == "early",
             "tier": mc.tier(v.get("cap_usd")), "tier_label": mc.tier_label(mc.tier(v.get("cap_usd"))) if v.get("cap_usd") else "",
@@ -185,6 +196,11 @@ def make_card(v: dict, cfg: Config | None = None) -> dict:
 # ---------------------------------------------------------------- renderers
 def _p(x, d=0, sign=False):
     return "n/a" if x is None else (f"{x:+.{d}f}%" if sign else f"{x:.{d}f}%")
+
+
+def _cut(x, n):
+    x = " ".join(str(x or "").split())
+    return x if len(x) <= n else x[:n].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…"
 
 
 def _esc(x):
@@ -230,10 +246,16 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         head += " · 🌱 Early"
     L = [head]
     story = _esc(c.get("line") or (c.get("hook") or ""))
+    lv = c.get("lore")
     if trigger == "followup_invalidated":
         L += [f"<b>Why:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
     elif trigger == "followup_confirmed":
         L += [f"<b>After {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
+    elif lv and lv.get("story"):                     # the coin-specific narrative: what it is, why now, who is driving it (from real, linked sources)
+        L.append(f"📖 <b>{_esc(lv['label'])}</b>")
+        L += [f"<i>{_esc(_cut(x, 230))}</i>" for x in lv["story"][:3]]
+        if lv.get("play") and lv["strength"] != "NONE":
+            L.append(f"🎯 <b>Play:</b> {_esc(_cut(lv['play'], 200))}")
     elif story:
         L.append(f"<i>{story}</i>")
     if cf["status"] == "CONFIRMED" and cf.get("names") and trigger not in ("followup_invalidated",):
@@ -242,13 +264,19 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
           + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]
     if trigger not in ("followup_invalidated", "followup_confirmed"):
         L.append(f"⚠️ <b>Risk:</b> {_esc(c.get('risk1') or c['bear1'])}")
+        if lv and lv.get("kills"):
+            L.append(f"☠️ <b>Kills it:</b> {_esc(_cut(lv['kills'][0], 150))}")
         if c.get("exit1"):
             L.append(f"🚪 <b>Exit:</b> {_esc(c['exit1'])}")
     L += ["", f"<code>{_esc(c['ca'])}</code>", f"<i>{DISCLAIMER} {ATTRIB}.</i>"]
     btn = [{"text": "Chart", "url": c["links"]["chart"]}, {"text": "Jupiter quote", "url": c["links"]["jupiter"]},
            {"text": "Tailwind page", "url": c["links"]["dashboard"]}]
     rows = [[b for b in btn if b["url"]]]
-    if cf.get("links"):
+    if lv and lv.get("sources") and trigger not in ("followup_invalidated", "followup_confirmed"):     # clickable proof for the narrative
+        ic = {"post": "𝕏 ", "news": "📰 ", "trending": "📈 ", "site": "🌐 ", "watch": "👁 "}
+        rows.insert(0, [{"text": (ic.get(x["kind"], "🔗 ") + {"post": "post", "site": "website", "link": x["label"].split(" (")[0]}.get(x["kind"], x["label"].split(" (")[0]))[:26], "url": x["url"]}
+                        for x in lv["sources"][:3]])
+    elif cf.get("links"):
         rows.append([{"text": ("📰 " if l.get("news") else "🔗 ") + l["text"][:24], "url": l["url"]} for l in cf["links"]])
     return {"text": "\n".join(L), "parse_mode": "HTML", "buttons": rows}
 
@@ -500,7 +528,10 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
 
     by_token = {r["token"]: r for r in rows}
     cands = []
-    for r in sorted(rows, key=lambda r: -r["sig"]["score"]):
+    for r in sorted(rows, key=lambda r: -(r["sig"]["score"] + lore.RANK_BOOST.get(r.get("narr_strength") or "", 0.0))):      # best story first
+        if r.get("narr_strength") == "NONE":        # no clear story found: never worth a ping
+            out["skipped_nostory"] = out.get("skipped_nostory", 0) + 1
+            continue
         rt = r.get("cap_tier") or ("low" if "cap_status" not in r else None)
         if rt not in tiers_on:                      # alerts only for tiers somebody wants (default Low cap); unknown market cap never alerts
             out["skipped_tier"] = out.get("skipped_tier", 0) + 1

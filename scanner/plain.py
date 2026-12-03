@@ -6,6 +6,7 @@ import re
 from .explain import money, age
 from . import mcap as mc
 from . import hints
+from . import lore
 
 CONV = {"HIGH": "Strong", "MEDIUM": "Watch", "LOW": "Weak", "AVOID": "Avoid"}
 CONV_ICON = {"HIGH": "🟢", "MEDIUM": "🟡", "LOW": "⚪", "AVOID": "🔴"}
@@ -239,14 +240,16 @@ def hint_card(h: dict | None) -> dict | None:
             "history": h.get("history") or []}
 
 
-def hot_now(score: float, stage: str, conviction: str) -> bool:
-    return score >= 50 and stage in ("EARLY", "BUILDING") and conviction != "AVOID"
+def hot_now(score: float, stage: str, conviction: str, strength: str | None = None) -> bool:
+    return score >= 50 and stage in ("EARLY", "BUILDING") and conviction != "AVOID" and strength != "NONE"      # no story, no 'to watch' 
 
 
-def rank_score(score: float, stage: str, conviction: str, status: str, cap_status: str | None = None, hint_boost: float = 0.0) -> float:
+def rank_score(score: float, stage: str, conviction: str, status: str, cap_status: str | None = None, hint_boost: float = 0.0,
+               strength: str | None = None) -> float:
     """Best-first ordering: the score, plus a bonus for outside confirmation and for Early market cap (under EARLY_MCAP_USD), minus a penalty for
     already-pumped / fading, Avoid last. Coins above the cap (shown only on request) sort after every pick."""
     r = score + {"CONFIRMED": 8, "PARTIAL": 4}.get(status, 0) - {"EXTENDED": 10, "FADING": 15}.get(stage, 0) + mc.boost(cap_status or "") + hint_boost
+    r += lore.RANK_BOOST.get(strength or "", 0.0)                 # the story is the edge: Strong +25 ... No clear story -30
     return round(r - (100 if conviction == "AVOID" else 0) - (200 if cap_status == "unknown" else 0), 1)
 
 
@@ -255,7 +258,9 @@ def card_fields(s: dict, nv: dict, th_conv: str) -> dict:
     cs = s.get("cap_status") or mc.status(s.get("cap_usd")) if "cap_usd" in s else None
     return {"conviction": CONV.get(th_conv, th_conv), "conviction_code": th_conv, "confirm": CONF_SHORT.get(status, status), "confirm_code": status,
             "stage": STAGE.get(s["stage"], s["stage"]), "line": story_line(nv, s),
-            "rank": rank_score(s["score"], s["stage"], th_conv, status, cs, hints.rank_boost(s.get("hint")) if s.get("hint") else 0.0), "hot": hot_now(s["score"], s["stage"], th_conv),
+            "rank": rank_score(s["score"], s["stage"], th_conv, status, cs, hints.rank_boost(s.get("hint")) if s.get("hint") else 0.0, s.get("narr_strength")),
+            "hot": hot_now(s["score"], s["stage"], th_conv, s.get("narr_strength")),
+            "strength": s.get("narr_strength"), "strength_label": lore.LABEL.get(s.get("narr_strength") or ""), "lore": s.get("lore_view"),
             "new": (s.get("age_h") is not None and s["age_h"] < 6), "theme": s.get("theme"),
             "cap": mc.fmt(s.get("cap_usd")), "cap_label": mc.label(s.get("cap_kind")) if s.get("cap_kind") else "MCap", "cap_status": cs,
             "early": cs == "early", "tier": mc.tier(s.get("cap_usd")) if "cap_usd" in s else None, "tier_label": mc.tier_label(mc.tier(s.get("cap_usd"))) if s.get("cap_usd") else "", "hint": hint_card(s.get("hint"))}

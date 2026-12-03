@@ -1,0 +1,635 @@
+"""LORE: the coin-specific narrative and the meme-native thesis (the core of Tailwind).
+
+Two halves.
+
+1. EVIDENCE (collect): for each candidate coin, gather what is publicly reachable about WHAT the coin is and WHY it is moving, from
+     - Jupiter token search (lite-api.jup.ag, no key): the project's X link (often the exact post the meme is about), website, dev wallet audit,
+       holder change, organic-trading score, launchpad and graduation time
+     - DexScreener token profile (api.dexscreener.com): website / social links, paid boost flag
+     - GeckoTerminal token info (already fetched by scanner/enrich.py, passed in): description, website, X, Telegram
+     - X oEmbed (publish.x.com/oembed, no key) for every cited post: the real text, the author and (from the post id) the exact time
+     - the coin's website: <title> and meta description (public hosts only, size capped)
+   plus, at assessment time, what scanner/confirm.py (Google News / CoinGecko news) and scanner/hints.py (the read-only narrative feed) found.
+   Everything is cached per coin (LORE_TTL_H, default 6 h) and fetched for at most LORE_MAX_PER_SCAN coins per scan. None of these calls use CoinGecko credits.
+   X search is not used: the app has no X credentials, so only posts that the coin itself links are read.
+
+2. ASSESSMENT (assess): a deterministic, no-LLM reading of that evidence into
+     - a narrative of 2-3 plain sentences (what it is / why now / who is driving it), every sentence quoting or citing a real source
+     - a narrative STRENGTH (Strong / Emerging / Thin / No clear story) from catalyst freshness, independent sources, social presence and live-trend ties
+     - a meme-native thesis: the play, why it can run (with real comparables from the same scan), what must happen next, what kills it.
+   Nothing is invented. A coin with no story evidence says 'No clear story found' and is ranked down."""
+from __future__ import annotations
+import html, ipaddress, json, os, re, socket, threading, time, urllib.parse, urllib.request, urllib.error
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone, timedelta
+from . import mcap as mc
+
+UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
+VERSION = 1
+LEVELS = ["NONE", "THIN", "EMERGING", "STRONG"]
+LABEL = {"STRONG": "Strong story", "EMERGING": "Emerging story", "THIN": "Thin story", "NONE": "No clear story"}
+RANK_BOOST = {"STRONG": 25.0, "EMERGING": 12.0, "THIN": -3.0, "NONE": -30.0}
+FRESH_H = 72                      # a cited post / headline counts as a fresh catalyst for this long
+NOT_A_SITE = {"solscan.io", "pump.fun", "dexscreener.com", "geckoterminal.com", "birdeye.so", "photon-sol.tinyastro.io", "bonk.fun", "payday.direct"}
+SKIP_SITE_HOSTS = ("x.com", "twitter.com", "t.me", "telegram.me", "telegram.org", "linktr.ee", "bit.ly", "t.co", "tinyurl.com", "discord.gg", "discord.com",
+                   "instagram.com", "tiktok.com", "youtube.com", "youtu.be", "payday.direct", "pump.fun", "dexscreener.com", "geckoterminal.com")
+
+# ---------------------------------------------------------------------------------------------------------- HTTP
+_lock = threading.Lock()
+_last: dict[str, float] = {}
+GAP = {"lite-api.jup.ag": 0.15, "api.dexscreener.com": 0.25, "publish.x.com": 0.2, "publish.twitter.com": 0.2}
+CALLS = {"n": 0}
+
+
+def _throttle(host: str) -> None:
+    with _lock:
+        wait = _last.get(host, 0) + GAP.get(host, 0.3) - time.time()
+        _last[host] = max(time.time(), _last.get(host, 0) + GAP.get(host, 0.3))
+    if wait > 0:
+        time.sleep(wait)
+
+
+def _get(url: str, timeout: float = 10.0, max_bytes: int = 400_000, headers: dict | None = None) -> tuple[int, str]:
+    """-> (status, body); (0, "") on network errors. Replaced in tests. Follows redirects only to https/http."""
+    _throttle(urllib.parse.urlparse(url).netloc)
+    with _lock:
+        CALLS["n"] += 1
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json, text/html;q=0.9, */*;q=0.5", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read(max_bytes).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except Exception:
+        return 0, ""
+
+
+HTTP = _get
+
+
+def _public_host(host: str) -> bool:
+    """True only when every address of the host is a public one (no loopback / private / link-local / metadata addresses)."""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except Exception:
+        return False
+    return bool(infos) and all(ipaddress.ip_address(i[4][0]).is_global for i in infos)
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    max_redirections = 3
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        u = urllib.parse.urlparse(newurl)
+        if u.scheme not in ("http", "https") or not u.hostname or not _public_host(u.hostname):
+            raise urllib.error.URLError("blocked redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _fetch_page(url: str, timeout: float = 6.0, max_bytes: int = 160_000) -> tuple[int, str]:
+    """GET an untrusted website safely: http(s) only, public addresses only (also after redirects), small and time-boxed."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname or not _public_host(u.hostname):
+        return 0, ""
+    with _lock:
+        CALLS["n"] += 1
+    opener = urllib.request.build_opener(_SafeRedirect)
+    try:
+        with opener.open(urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"}), timeout=timeout) as r:
+            ct = r.headers.get("Content-Type", "")
+            if "html" not in ct and "xml" not in ct:
+                return r.status, ""
+            return r.status, r.read(max_bytes).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except Exception:
+        return 0, ""
+
+
+PAGE = _fetch_page
+
+
+def _json(body: str):
+    try:
+        return json.loads(body)
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------------------------------------- parsing helpers
+def _clean(x, n: int) -> str:
+    x = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", str(x or ""))).split())
+    return (x[:n - 1].rstrip() + "…") if len(x) > n else x
+
+
+def _norm_url(u: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "", (u or "").strip().lower()).rstrip("/")
+
+
+_TW = re.compile(r"^https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/([A-Za-z0-9_]{1,30})/status/(\d{8,25})", re.I)
+_TW_PROFILE = re.compile(r"^https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/@?([A-Za-z0-9_]{1,15})/?(?:\?.*)?$", re.I)
+
+
+def tweet_time(status_id: str) -> datetime | None:
+    """A post id carries its creation time (X snowflake id)."""
+    try:
+        return datetime.fromtimestamp(((int(status_id) >> 22) + 1288834974657) / 1000, timezone.utc)
+    except Exception:
+        return None
+
+
+def parse_oembed(data: dict, url: str) -> dict | None:
+    """oEmbed JSON -> {url, author, handle, text, ts}. The text is the post as published, cleaned and capped."""
+    if not isinstance(data, dict) or "html" not in data:
+        return None
+    m = _TW.match(url)
+    p = re.search(r"<p[^>]*>(.*?)</p>", data["html"], re.S)
+    if not p:
+        return None
+    t = re.sub(r"<br\s*/?>", " ", p.group(1))
+    t = re.sub(r"(?:https?://t\.co/\S+|pic\.(?:x|twitter)\.com/\S+)", "", _clean(t, 600))
+    t = " ".join(t.split())
+    au = data.get("author_url") or ""
+    handle = (_TW_PROFILE.match(au) or [None, m.group(1) if m else ""])[1]
+    ts = tweet_time(m.group(2)) if m else None
+    return {"url": f"https://x.com/{handle}/status/{m.group(2)}" if m and handle else url, "author": _clean(data.get("author_name"), 60) or handle,
+            "handle": handle, "text": t[:280], "ts": ts.isoformat() if ts else None}
+
+
+_META = re.compile(r"<meta\b[^>]*>", re.I)
+_ATTR = re.compile(r'([a-zA-Z:-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
+
+
+def parse_page(body: str) -> dict:
+    """<title> and meta / og description of a page (what the project says about itself)."""
+    title = re.search(r"<title[^>]*>(.*?)</title>", body or "", re.S | re.I)
+    desc = None
+    for tag in _META.findall(body or ""):
+        a = {k.lower(): (v1 or v2) for k, v1, v2 in _ATTR.findall(tag)}
+        if (a.get("name", "").lower() in ("description", "twitter:description") or a.get("property", "").lower() == "og:description") and a.get("content"):
+            desc = desc or _clean(a["content"], 220)
+    return {"title": _clean(title.group(1), 120) if title else None, "description": desc}
+
+
+# ---------------------------------------------------------------------------------------------------------- collect
+def _links(jup: dict | None, dex: dict | None, e: dict) -> dict:
+    """Unified, de-duplicated social links from every source: {'twitter': [...], 'telegram': [...], 'website': [...]}."""
+    out: dict[str, list[str]] = {"twitter": [], "telegram": [], "website": []}
+    seen: set[str] = set()
+
+    def add(kind, url):
+        if isinstance(url, str) and url.lower().startswith(("http://", "https://")) and len(url) < 300 and _norm_url(url) not in seen:
+            seen.add(_norm_url(url))
+            host = (urllib.parse.urlparse(url).hostname or "").lower().removeprefix("www.")
+            if host in ("x.com", "twitter.com", "mobile.twitter.com"):           # projects often put their X post / account in the 'website' field
+                kind = "twitter"
+            elif host in ("t.me", "telegram.me"):
+                kind = "telegram"
+            elif host in NOT_A_SITE or host.endswith(".solscan.io"):
+                return
+            out[kind].append(url.strip())
+    if jup:
+        add("twitter", jup.get("twitter")); add("website", jup.get("website")); add("telegram", jup.get("telegram"))
+    for s in (dex or {}).get("socials") or []:
+        t = (s.get("type") or "").lower()
+        if t in ("twitter", "telegram"):
+            add(t, s.get("url"))
+    for w in (dex or {}).get("websites") or []:
+        add("website", w.get("url") if isinstance(w, dict) else w)
+    for w in e.get("websites") or []:
+        add("website", w)
+    if e.get("twitter"):
+        add("twitter", f"https://x.com/{e['twitter']}")
+    if e.get("telegram"):
+        add("telegram", f"https://t.me/{e['telegram']}")
+    return out
+
+
+def gather(t: dict, now: datetime | None = None) -> dict:
+    """Research one coin. t: token, symbol, name, enrich (GeckoTerminal profile). Never raises; every source may fail on its own."""
+    now = now or datetime.now(timezone.utc)
+    mint, e = t["token"], t.get("enrich") or {}
+    failed: dict[str, str] = {}
+    jup = dex = None
+    st, body = HTTP(f"https://lite-api.jup.ag/tokens/v2/search?query={urllib.parse.quote(mint)}")
+    arr = _json(body) if st == 200 else None
+    if isinstance(arr, list):
+        j = next((x for x in arr if isinstance(x, dict) and x.get("id") == mint), None)
+        if j:
+            s1 = j.get("stats1h") or {}
+            a = j.get("audit") or {}
+            jup = {"twitter": j.get("twitter"), "website": j.get("website"), "telegram": j.get("telegram"), "dev": j.get("dev"), "holders": j.get("holderCount"),
+                   "launchpad": j.get("launchpad"), "graduated_at": j.get("graduatedAt"), "created_at": j.get("createdAt"),
+                   "organic": j.get("organicScore"), "organic_label": j.get("organicScoreLabel"), "icon": j.get("icon"),
+                   "holder_change_1h": s1.get("holderChange"), "organic_buyers_1h": s1.get("numOrganicBuyers"), "traders_1h": s1.get("numTraders"),
+                   "audit": {"suspicious": bool(a.get("isSus")), "dev_pct": a.get("devBalancePercentage"), "top_holders_pct": a.get("topHoldersPercentage"),
+                             "dev_mints": a.get("devMints"), "dev_migrations": a.get("devMigrations")}}
+    elif st != 200:
+        failed["jupiter"] = f"HTTP {st}" if st else "unreachable"
+    st, body = HTTP(f"https://api.dexscreener.com/tokens/v1/solana/{urllib.parse.quote(mint)}")
+    arr = _json(body) if st == 200 else None
+    if isinstance(arr, list) and arr:
+        best = max((p for p in arr if isinstance(p, dict)), key=lambda p: ((p.get("liquidity") or {}).get("usd") or 0), default=None)
+        info = (best or {}).get("info") or {}
+        if info:
+            dex = {"websites": info.get("websites") or [], "socials": info.get("socials") or [], "boosts": ((best or {}).get("boosts") or {}).get("active"),
+                   "url": best.get("url")}
+    elif st != 200:
+        failed["dexscreener"] = f"HTTP {st}" if st else "unreachable"
+    links = _links(jup, dex, e)
+    tweets = []
+    for u in links["twitter"]:
+        m = _TW.match(u)
+        if not m or len(tweets) >= 2:
+            continue
+        norm = f"https://x.com/{m.group(1)}/status/{m.group(2)}"
+        st, body = HTTP(f"https://publish.x.com/oembed?omit_script=1&url={urllib.parse.quote(norm, safe='')}")
+        tw = parse_oembed(_json(body), norm) if st == 200 else None
+        if tw:
+            tweets.append(tw)
+        else:
+            failed.setdefault("x_post", f"HTTP {st}" if st else "unreachable")
+    sites = []
+    for u in links["website"]:
+        host = (urllib.parse.urlparse(u).hostname or "").lower()
+        if any(host == h or host.endswith("." + h) for h in SKIP_SITE_HOSTS) or len(sites) >= 1:
+            continue
+        st, body = PAGE(u)
+        pg = parse_page(body) if st == 200 and body else {}
+        sites.append({"url": u, "host": host.removeprefix("www."), "ok": st == 200, "title": pg.get("title"), "description": pg.get("description")})
+        if st != 200:
+            failed["website"] = f"HTTP {st}" if st else "unreachable"
+    return {"v": VERSION, "ts": now.isoformat(), "jup": jup, "dex": dex, "links": links, "tweets": tweets, "sites": sites, "failed": failed}
+
+
+def needs_refresh(rec: dict | None, now: datetime, ttl_h: float = 6.0) -> bool:
+    if not rec or rec.get("v") != VERSION:
+        return True
+    try:
+        age_h = (now - datetime.fromisoformat(rec["ts"])).total_seconds() / 3600
+    except Exception:
+        return True
+    return age_h >= ttl_h or (bool(rec.get("failed")) and age_h >= 0.5)
+
+
+def collect(store, rows: list[dict], now: datetime | None = None, max_n: int | None = None, workers: int = 6, log=print) -> dict:
+    """Research the first max_n rows (caller orders them by priority); cached per coin for LORE_TTL_H. Attaches r['lore'] on every row that has a record."""
+    env = os.environ
+    now = now or datetime.now(timezone.utc)
+    stats = {"researched": 0, "cached": 0, "skipped": 0, "http_calls": 0}
+    if env.get("LORE_ENABLED", "true").lower() in ("0", "false", "no", "off"):
+        return stats
+    max_n = int(env.get("LORE_MAX_PER_SCAN", max_n if max_n is not None else 40))
+    ttl = float(env.get("LORE_TTL_H", 6))
+    todo = []
+    for i, r in enumerate(rows):
+        rec = store.lore_get(r["token"])
+        if rec:
+            r["lore"] = rec
+        if i >= max_n:
+            stats["skipped"] += 1
+        elif needs_refresh(rec, now, ttl):
+            todo.append(r)
+        else:
+            stats["cached"] += 1
+    c0 = CALLS["n"]
+    if todo:
+        def work(r):
+            try:
+                return r, gather({"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "enrich": r.get("enrich") or {}}, now)
+            except Exception:
+                return r, None
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for r, rec in ex.map(work, todo):
+                if rec:
+                    store.lore_put(r["token"], rec)
+                    r["lore"] = rec
+                    stats["researched"] += 1
+    stats["http_calls"] = CALLS["n"] - c0
+    log(f"  lore: {stats['researched']} researched, {stats['cached']} from cache, {stats['skipped']} beyond the per-scan limit, {stats['http_calls']} free HTTP calls (no CoinGecko credits)")
+    return stats
+
+
+# ---------------------------------------------------------------------------------------------------------- assess
+def _dt(ts):
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except Exception:
+        return None
+
+
+def _ago(dt: datetime | None, now: datetime) -> str:
+    if not dt:
+        return ""
+    s = (now - dt).total_seconds()
+    return "just now" if s < 90 else f"{int(s // 60)} min ago" if s < 5400 else f"{s / 3600:.0f}h ago" if s < 172800 else f"{s / 86400:.0f}d ago" if s < 86400 * 60 else f"{s / 86400 / 30:.0f} months ago" if s < 86400 * 700 else f"{s / 86400 / 365:.0f} years ago"
+
+
+def _gap_txt(sec: float) -> str:
+    return f"{max(sec, 60) / 60:.0f} min" if sec < 5400 else f"{sec / 3600:.0f}h"
+
+
+def _age_txt(age_h) -> str:
+    return f"{age_h * 60:.0f} min" if age_h < 1.5 else f"{age_h:.0f}h" if age_h < 48 else f"{age_h / 24:.0f}d"
+
+
+def _q(text: str, n: int) -> str:
+    text = " ".join(str(text or "").split())
+    return "“" + (text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…") + "”"
+
+
+def _first_sentence(txt: str, limit: int) -> str:
+    txt = " ".join(str(txt or "").split())
+    m = re.match(r"(.+?[.!?])(\s|$)", txt)
+    s = m.group(1) if m and len(m.group(1)) >= 25 else txt
+    return s if len(s) <= limit else s[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def _handle_of(url: str) -> str | None:
+    m = _TW_PROFILE.match(url or "")
+    return m.group(1) if m else None
+
+
+def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = None, comps: list[dict] | None = None, copycats: int = 0,
+           theme_label: str | None = None) -> dict:
+    """The narrative, its strength and the meme-native thesis for one coin.
+    t: symbol, name, age_h, enrich, flags, cap_usd, liq, vol_h1, chg_h1, metrics, theme, hint. rec: gather() result (or None = not researched yet).
+    conf: confirm.py result (news sources / context). comps: other coins of this scan [{symbol, cap, theme}]. theme_label: RISING / STEADY / ... of the coin's theme."""
+    now = now or datetime.now(timezone.utc)
+    rec, conf, e, h = rec or {}, conf or {}, t.get("enrich") or {}, t.get("hint")
+    sym, name = t["symbol"], t.get("name") or t["symbol"]
+    jup, links = rec.get("jup") or {}, rec.get("links") or _links(None, None, e)
+    parts: list[str] = []
+    pts = 0.0
+    sources: list[dict] = []
+    indep: set[str] = set()
+
+    # ---- posts the coin cites (the lore / catalyst) ---------------------------------------------------------------------
+    tweets = []
+    for tw in rec.get("tweets") or []:
+        dt = _dt(tw.get("ts"))
+        age_h = (now - dt).total_seconds() / 3600 if dt else None
+        tweets.append({**tw, "dt": dt, "age_h": age_h, "ago": _ago(dt, now)})
+    tweets.sort(key=lambda x: x["age_h"] if x["age_h"] is not None else 1e9)
+    tw = tweets[0] if tweets else None
+    fresh_tw = bool(tw and tw["age_h"] is not None and tw["age_h"] <= FRESH_H)
+    if tw:
+        indep.add("post")
+        if fresh_tw:
+            pts += 30; parts.append(f"fresh catalyst: it cites an X post by {tw['author']} from {tw['ago']} (+30)")
+        elif tw["age_h"] is not None and tw["age_h"] <= 24 * 30:
+            pts += 14; parts.append(f"it cites an X post by {tw['author']} from {tw['ago']} (+14, not fresh)")
+        else:
+            pts += 9; parts.append(f"it points back to an old X post by {tw['author']} ({tw['ago']}): lore, not a catalyst (+9)")
+        sources.append({"kind": "post", "label": f"X post by {tw['author']}" + (f" (@{tw['handle']})" if tw.get("handle") else ""), "title": _q(tw["text"], 140),
+                        "url": tw["url"], "ago": tw["ago"]})
+
+    # ---- news about the coin (counted) and about its theme / concept (context only) --------------------------------------
+    news = []
+    for s in conf.get("sources") or []:
+        if s.get("kind") == "news" and s.get("url"):
+            dt = _dt(s.get("ts"))
+            news.append({**s, "age_h": (now - dt).total_seconds() / 3600 if dt else None})
+    news.sort(key=lambda x: x["age_h"] if x["age_h"] is not None else 1e9)
+    nw = news[0] if news else None
+    if nw:
+        indep.add("news")
+        if nw["age_h"] is not None and nw["age_h"] <= 48:
+            pts += 22; parts.append(f"fresh news names the coin ({nw['source']}, {nw.get('ago') or ''}) (+22)")
+        else:
+            pts += 10; parts.append(f"news names the coin ({nw['source']}, {nw.get('ago') or 'older'}) (+10)")
+        for n_ in news[:2]:
+            sources.append({"kind": "news", "label": n_.get("source") or "News", "title": _q(n_["title"], 130), "url": n_["url"], "ago": n_.get("ago")})
+    other_conf = [s for s in conf.get("sources") or [] if s.get("kind") != "news"]
+    for s in other_conf:
+        if s.get("provider") in ("coingecko_trending",) and s.get("url"):
+            indep.add("trending"); pts += 10; parts.append("CoinGecko lists it as trending (+10)")
+            sources.append({"kind": "trending", "label": "CoinGecko trending", "title": _q(s["title"], 120), "url": s["url"], "ago": s.get("ago")})
+        elif s.get("provider") == "reddit" and s.get("url"):
+            indep.add("reddit"); pts += 6
+            sources.append({"kind": "social", "label": "Reddit", "title": _q(s["title"], 120), "url": s["url"], "ago": s.get("ago")})
+    ctx_news = [s for s in conf.get("context") or [] if s.get("url") and s.get("kind") == "news"]
+    live_trend = bool(ctx_news) or theme_label == "RISING" or bool(h and (h.get("metas") or h.get("type") == "META"))
+    if ctx_news:
+        pts += 8; parts.append("the thing its name references is in the news right now (+8)")
+        for s in ctx_news[:1]:
+            sources.append({"kind": "context", "label": f"Related news (not about this coin): {s.get('source') or ''}".strip(), "title": _q(s["title"], 120), "url": s["url"], "ago": s.get("ago")})
+    elif theme_label == "RISING":
+        pts += 6; parts.append("its theme is heating up (+6)")
+
+    # ---- the narrative feed -----------------------------------------------------------------------------------------------
+    hint_risk = bool(h and h.get("risk") and not h.get("faded"))
+    if h and not h.get("faded"):
+        if hint_risk:
+            pts -= 20; parts.append("Narrative watch flagged it as a risk (-20)")
+        elif h.get("level") == "strong":
+            indep.add("watch"); w_ = 30 if h.get("confirms") else 18; pts += w_; parts.append(f"Narrative watch tracked this exact coin (+{w_})")
+        elif h.get("level") == "weak":
+            pts += 7; parts.append("it matches an active meta in Narrative watch by name (+7)")
+        if h.get("story"):
+            for u in (h.get("urls") or [])[:1]:
+                sources.append({"kind": "watch", "label": "Narrative watch" + (" (by name only)" if h.get("level") == "weak" else ""), "title": _q(h["story"], 130), "url": u, "ago": None})
+            if not (h.get("urls") or []):
+                sources.append({"kind": "watch", "label": "Narrative watch" + (" (by name only)" if h.get("level") == "weak" else ""), "title": _q(h["story"], 130), "url": None, "ago": None})
+
+    # ---- what the project says about itself ---------------------------------------------------------------------------------
+    desc = e.get("description") if e.get("description") else None
+    site = next((s for s in rec.get("sites") or [] if s.get("ok")), None)
+    site_desc = (site or {}).get("description")
+    site_title = (site or {}).get("title")
+    if desc and len(desc) >= 40:
+        pts += 10; parts.append("it has a written description (+10)")
+        sources.append({"kind": "profile", "label": "Token description (GeckoTerminal)", "title": _q(desc, 140), "url": None, "ago": None})
+    if site and (site_desc or (site_title and re.search(re.escape(sym) + "|" + re.escape(name.split()[0]) if name else sym, site_title, re.I))):
+        indep.add("site"); pts += 9; parts.append(f"its website says what it is ({site['host']}) (+9)")
+        sources.append({"kind": "site", "label": f"Website {site['host']}", "title": _q(site_desc or site_title, 140), "url": site["url"], "ago": None})
+    elif links["website"]:
+        pts += 4; parts.append("it lists a website (+4)")
+        u = links["website"][0]
+        sources.append({"kind": "link", "label": "Website", "title": urllib.parse.urlparse(u).hostname or u, "url": u, "ago": None})
+    prof_handles = [h_ for h_ in (_handle_of(u) for u in links["twitter"]) if h_]
+    if prof_handles and not tw:
+        pts += 6; parts.append(f"it has an X account (@{prof_handles[0]}) (+6)")
+        sources.append({"kind": "link", "label": "X account", "title": "@" + prof_handles[0], "url": f"https://x.com/{prof_handles[0]}", "ago": None})
+    if links["telegram"]:
+        pts += 4; parts.append("it has a Telegram group (+4)")
+        sources.append({"kind": "link", "label": "Telegram", "title": links["telegram"][0].replace("https://t.me/", "@"), "url": links["telegram"][0], "ago": None})
+    dex = rec.get("dex") or {}
+    if dex:
+        indep.add("dexscreener"); pts += 4
+        sources.append({"kind": "link", "label": "DexScreener profile" + (" (paid boost active, not proof)" if dex.get("boosts") else ""), "title": "token profile", "url": dex.get("url"), "ago": None})
+    if len(indep) >= 2:
+        bonus = min(12, 6 * (len(indep) - 1))
+        pts += bonus; parts.append(f"{len(indep)} independent kinds of evidence (+{bonus})")
+    pts = max(0.0, min(100.0, pts))
+    # the strength needs a real story: links alone are 'thin', and only a catalyst, news, a tracked coin or a description gets past that
+    has_core = bool(tw or nw or (h and h.get("level") == "strong" and not hint_risk) or (desc and len(desc) >= 40) or (site and (site_desc or site_title)))
+    # a story needs a catalyst: links and a description make a coin 'thin' (it exists), only a cited post, news, a tracked coin or a live trend make it 'emerging'
+    has_catalyst = bool(tw or nw or ctx_news or "trending" in indep or (h and h.get("level") == "strong" and not hint_risk and not h.get("faded")))
+    fresh_cat = bool(fresh_tw or (nw and nw["age_h"] is not None and nw["age_h"] <= 48) or "trending" in indep or (h and h.get("level") == "strong" and h.get("confirms")))
+    strength = ("STRONG" if pts >= 50 and has_core and has_catalyst and fresh_cat and len(indep) >= 2 else
+                "EMERGING" if pts >= 30 and has_core and has_catalyst else "THIN" if pts >= 10 else "NONE")
+    if hint_risk and strength in ("STRONG", "EMERGING"):
+        strength = "THIN"
+
+    # ---- the narrative sentences ------------------------------------------------------------------------------------------
+    cg = None
+    from .coinstory import concept_of
+    cw = concept_of(name, sym)
+    what = catalyst = drivers = None
+    if desc and len(desc) >= 40:
+        what = "Its token page says: " + _q(_first_sentence(desc, 180), 190)
+    elif site_desc:
+        what = f"Its website ({site['host']}) says: {_q(site_desc, 170)}"
+    elif h and h.get("story") and not hint_risk and h.get("level") == "strong":
+        what = f"Narrative watch: {_first_sentence(h['story'], 170)}"
+    if not what:
+        lp = (jup.get("launchpad") or "").replace(".fun", ".fun")
+        what = (f"A {lp} meme coin" if lp else "A Solana meme coin") + f" named {name}" + (f", {_age_txt(t.get('age_h'))} old" if t.get("age_h") is not None else "") + "."
+        if cw and not tw:
+            what += f" The name points to {cw['phrase']} (a guess from the name: the project has not said)."
+    if tw:
+        if fresh_tw:
+            catalyst = f"Why now: it cites a post by {tw['author']} from {tw['ago']}: {_q(tw['text'], 170)}"
+        else:
+            catalyst = f"Lore: it points back to a {tw['ago']} post by {tw['author']}: {_q(tw['text'], 140)} (not a fresh catalyst)."
+    elif nw:
+        catalyst = f"Why now: {_q(nw['title'], 150)} ({nw.get('source') or 'news'}, {nw.get('ago') or 'recent'})."
+    elif h and h.get("story") and not hint_risk and not h.get("faded") and h.get("level") == "strong":
+        catalyst = f"Why now: {_first_sentence(h['story'], 170)} (Narrative watch)."
+    elif h and h.get("story") and not hint_risk and not h.get("faded") and h.get("level") == "weak":
+        catalyst = f"Possible tie, by name only and unconfirmed: {_first_sentence(h['story'], 150)}"
+    elif ctx_news:
+        s = ctx_news[0]
+        catalyst = f"Possible trend tie (not about this coin): {_q(s['title'], 120)} ({s.get('source') or 'news'}, {s.get('ago') or 'recent'})."
+    d = []
+    if tw:
+        d.append(f"{tw['author']}" + (f" (@{tw['handle']})" if tw.get("handle") else "") + " wrote the post it cites")
+    if h and h.get("level") == "strong" and not hint_risk:
+        d.append("tracked by Narrative watch")
+    comm = []
+    if prof_handles:
+        comm.append(f"X @{prof_handles[0]}")
+    if links["telegram"]:
+        comm.append("Telegram")
+    if comm:
+        d.append("community links: " + " and ".join(comm))
+    hc = jup.get("holder_change_1h")
+    if hc is not None and 10 <= hc <= 500 and (t.get("age_h") or 0) >= 2:       # a brand-new coin's holder count starts from ~0, so +5000% means nothing
+        d.append(f"holders up {hc:.0f}% in the last hour")
+    drivers = ("Who's driving it: " + "; ".join(d) + ".") if d else None
+    lines: list[str] = []
+    if strength == "NONE":
+        lines = ["No clear story found: no description, no post, no news and no feed hint says what this coin is or why it is moving."]
+        if what:
+            lines.append(what)
+    else:
+        lines = [x for x in (what, catalyst, drivers) if x]
+        if not catalyst and not drivers:
+            lines.append("No catalyst found yet: no recent post, headline or feed hint mentions it, and no KOL or community is known.")
+        elif not catalyst:
+            lines.append("No catalyst found yet: no recent post, headline or feed hint mentions this coin.")
+        elif not drivers:
+            lines.append("No known KOL or community yet.")
+    lines = lines[:3] if strength != "NONE" else lines[:2]
+    seen, uniq = set(), []
+    for s in sources:
+        k = (s["kind"], s.get("url") or s["title"])
+        if k not in seen:
+            seen.add(k); uniq.append(s)
+
+    # ---- the thesis -------------------------------------------------------------------------------------------------------
+    cap, liq, v1 = t.get("cap_usd"), t.get("liq"), t.get("vol_h1")
+    th = _thesis(t, rec, jup, tw, fresh_tw, nw, h, hint_risk, strength, cw, comps or [], copycats, cap, liq, v1, now, tweets)
+    return {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
+            "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "thesis": th,
+            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend}
+
+
+def _comps(t: dict, comps: list[dict], cap) -> list[dict]:
+    """Real comparables from this scan: same theme, bigger market cap (2x to 100x), nearest first."""
+    th = t.get("theme")
+    if not cap or not th or re.match(r"other|unthemed", th, re.I):
+        return []
+    out = [c for c in comps if c.get("theme") == th and c.get("cap") and 2 * cap <= c["cap"] <= 100 * cap and c.get("symbol") != t["symbol"]]
+    out.sort(key=lambda c: c["cap"])
+    seen, res = set(), []
+    for c in out:
+        if c["symbol"].upper() not in seen:
+            seen.add(c["symbol"].upper()); res.append(c)
+    return res[:2]
+
+
+def _thesis(t, rec, jup, tw, fresh_tw, nw, h, hint_risk, strength, cw, comps, copycats, cap, liq, v1, now, tweets) -> dict:
+    sym = t["symbol"]
+    m = t.get("metrics") or {}
+    age_h = t.get("age_h")
+    # the play: one line
+    ref = None
+    if tw:
+        ref = f"{tw['author']}'s post"
+    elif nw:
+        ref = _q(nw["title"], 70)
+    elif h and h.get("level") == "strong" and h.get("story") and not hint_risk:
+        ref = _q(_first_sentence(h["story"], 80), 80)
+    elif cw:
+        ref = cw["phrase"]
+    if strength in ("STRONG", "EMERGING") and ref:
+        play = f"${sym} is riding {ref}"
+        j_created = _dt(jup.get("created_at")) if jup else None
+        if tw and tw.get("dt") and j_created and tw["dt"] < j_created and (j_created - tw["dt"]).total_seconds() < 86400 * 3:
+            play += f", launched {_gap_txt((j_created - tw['dt']).total_seconds())} after it"
+        play += (f", and it is the only coin with this name in today's scan." if copycats == 0 else f", with {copycats} copycat{'s' if copycats != 1 else ''} of the name in today's scan.")
+    elif strength == "THIN":
+        play = f"${sym} has a name and some links but no confirmed catalyst: a momentum play until a real story shows up."
+    else:
+        play = f"No clear play: ${sym} is only price action right now, with no story behind it."
+    # why it can run
+    why = []
+    chg, bh = t.get("chg_h1"), m.get("buy_ratio_1h")
+    if jup and jup.get("organic_label") in ("medium", "high"):
+        why.append(f"Real attention: Jupiter rates the trading as {jup['organic_label']} organic (score {jup['organic']:.0f})" + (f", with {jup['organic_buyers_1h']} organic buyers in the last hour." if jup.get("organic_buyers_1h") else "."))
+    if v1 and liq:
+        why.append(f"{mc.fmt(v1)} traded in the last hour against {mc.fmt(liq)} of liquidity" + (f", {bh * 100:.0f}% of trades are buys." if bh else "."))
+    if age_h is not None and age_h < 12:
+        why.append(f"Timing: only {('%.0f min' % (age_h * 60)) if age_h < 1 else ('%.1fh' % age_h)} old, so it is early." + (f" It graduated from pump.fun {_ago(_dt(jup.get('graduated_at')), now)}." if jup and jup.get("graduated_at") and (_dt(jup["graduated_at"]) and (now - _dt(jup["graduated_at"])).total_seconds() < 86400) else ""))
+    hold = jup.get("holders") or (t.get("enrich") or {}).get("holder_count")
+    hc = jup.get("holder_change_1h") if jup else None
+    if hc is not None and (hc > 500 or (age_h or 0) < 2):
+        hc = None
+    if hold:
+        why.append(f"{int(hold):,} holders" + (f", {hc:+.0f}% in the last hour." if hc is not None and abs(hc) >= 1 else "."))
+    cs = _comps(t, comps, cap)
+    if cs:
+        why.insert(min(1, len(why)), "Comparables in the same theme: " + ", ".join(f"{c['symbol']} {mc.fmt(c['cap'])}" for c in cs) + f". Reaching the nearer one is {cs[0]['cap'] / cap:.1f}x from here. A reference, not a promise.")
+    # what must happen next
+    nxt = []
+    if cap:
+        nxt.append(f"Market cap holds and clears {mc.fmt(cap * 1.5)} (+50%) without liquidity draining.")
+    if v1:
+        nxt.append(f"Volume stays at or above {mc.fmt(v1)} an hour.")
+    if hold:
+        nxt.append(f"Holders pass {int(hold * 1.25):,} (+25%).")
+    if strength == "NONE" or not tw and not nw:
+        nxt.append("A real catalyst appears: a post from a known account, or a news story.")
+    elif tw:
+        nxt.append("Follow-through within 24h: more posts, a KOL repost or news coverage.")
+    # what kills it
+    kills = []
+    if liq:
+        kills.append(f"Liquidity falls below {mc.fmt(liq * 0.6)} (60% of now) or is pulled.")
+    if cap:
+        kills.append(f"Price falls 40% from here (market cap under {mc.fmt(cap * 0.6)}).")
+    a = (jup or {}).get("audit") or {}
+    if a.get("dev_pct") and a["dev_pct"] >= 5:
+        kills.append(f"The dev wallet still holds {a['dev_pct']:.0f}% and sells.")
+    if a.get("dev_mints") and a["dev_mints"] >= 3:
+        kills.append(f"The dev has launched {a['dev_mints']} tokens: a serial launcher can dump again.")
+    if a.get("suspicious"):
+        kills.append("Jupiter flags this token as suspicious.")
+    if hint_risk and h:
+        kills.append(f"Narrative watch: {_first_sentence(h.get('risk_text') or h.get('story') or '', 110)}")
+    kills.append("The story fades: no new post or headline in 48h." if strength in ("STRONG", "EMERGING") else "No story ever shows up, so the move stays pure price action.")
+    if copycats:
+        kills.append(f"Copycats split the attention ({copycats} with the same name in today's scan).")
+    return {"play": play, "why": why[:5], "next": nxt[:4], "kills": kills[:5], "comps": cs}

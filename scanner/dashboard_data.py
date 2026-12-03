@@ -8,6 +8,7 @@ from .thesis import build_thesis, narrative_view
 from .coinstory import build_story, concept_of
 from . import confirm as confirm_mod
 from . import plain
+from . import lore as lore_mod
 from . import mcap as mc
 from . import hints as hn
 from .enrich import profile
@@ -87,6 +88,17 @@ def _copycats(db, sid, symbol, token):
         "SELECT token, symbol, liq FROM signals WHERE scan_id=? AND UPPER(symbol)=UPPER(?) AND token<>?", (sid, symbol, token))]
 
 
+def _lore_for(store, t: dict, conf, now, comps, copycats, theme_label, rec=None) -> dict:
+    """The narrative + meme-native thesis for one coin, from the cached evidence (store.lore) and the confirmation / hint already on t."""
+    return lore_mod.assess(t, rec if rec is not None else store.lore_get(t["token"]), conf, now, comps, copycats=copycats, theme_label=theme_label)
+
+
+def _lore_row(lv: dict) -> dict:
+    """What the coin table needs: strength, the 2-3 narrative lines, clickable sources and the one-line play (the rest is served by /api/token/<addr>)."""
+    return {"strength": lv["strength"], "label": lv["label"], "points": lv["points"], "story": lv["story"], "sources": lv["sources"][:5],
+            "play": lv["thesis"]["play"], "researched": lv["researched"]}
+
+
 def _story(store, tv, allnarr, sid, now, conf):
     tv = {**tv, "scan_id": sid, "confirmation": conf}
     prim = narrative_view(tv, allnarr)["primary"]
@@ -125,7 +137,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
 
     mx, ea = mc.caps()
     lo_max, mid_max = mc.tier_limits()
-    cand, counts = [], {"low": 0, "mid": 0, "high": 0, "unknown": 0, "early": 0, "micro": 0}
+    cand, counts, comps = [], {"low": 0, "mid": 0, "high": 0, "unknown": 0, "early": 0, "micro": 0}, []
     for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
                         "FROM signals WHERE scan_id=? ORDER BY score DESC", (sid,)):
         d = _j(r[14], {})
@@ -135,7 +147,10 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         counts[tr] += 1
         counts["early"] += cs == "early"
         cand.append((r, d, cv, ck, cs, tr))
-    shown = sorted([c for c in cand if c[5] in tiers], key=lambda c: -(c[0][4] + mc.boost(c[4])))[:top]
+        comps.append({"symbol": r[2], "cap": cv, "theme": classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))["theme"]})
+    # a wider pool than 'top' is assessed (story research is cached), then the list is re-ranked with the story and cut to 'top' stories + a few no-story coins
+    pool_n = max(top * 3, 60)
+    shown = sorted([c for c in cand if c[5] in tiers], key=lambda c: -(c[0][4] + mc.boost(c[4])))[:pool_n]
     picks, over = shown, []
     sigs = []
     for r, d, cv, ck, cs, tr in picks + over:
@@ -152,6 +167,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         pr = [x[0] for x in db.execute("SELECT price FROM signals WHERE token=? AND scan_id<=? AND price IS NOT NULL ORDER BY scan_id DESC LIMIT 24", (s_["token"], sid))][::-1]
         s_["spark"] = pr if len(pr) >= 3 else []
     H = hn.current()
+    tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in allnarr}
     # token velocity
     rows = [{"token": s["token"], "sig": {"score": s["score"]}} for s in sigs]
     store.token_velocity(now, rows, lookback_min=lookback)
@@ -161,13 +177,23 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["confirmation"] = store.conf_get(s["token"])
         hn.apply(s, H, now)                               # optional narrative feed: s['hint'], and a counted strong hint becomes a 'Narrative watch' source
         conf = s["confirmation"]
+        lv = _lore_for(store, s, conf, now, comps, len(_copycats(db, sid, s["symbol"], s["token"])), tlab.get(s.get("theme")))
+        s["narr_strength"], s["lore_view"] = lv["strength"], lv       # the story is the edge: it caps conviction, feeds the rank and hides coins with no story
         s["confirmation"] = {"status": (conf or {}).get("status") or "UNKNOWN", "count": (conf or {}).get("count", 0)}
         th = build_thesis({**s, "confirmation": conf}, allnarr)   # full thesis + narrative are served by /api/token/<addr>; the table gets the one-liners
         s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
+        lv["thesis"]["conviction"] = th["conviction"]
         st_ = _story(store, s, allnarr, sid, now, conf)
         s["narrative"] = {"hook": st_["hook"], "status": st_["confirmation"]["status"], "providers": st_["confirmation"]["providers"],
                           "theme": st_["theme"], "copycats": any(a["kind"] == "copycats" for a in st_["attention"])}
         s["card"] = plain.card_fields(s, st_, th["conviction"])        # plain-English fields for the card UI (the codes above are unchanged)
+        s["card"]["lore"] = _lore_row(lv)
+        s.pop("lore_view", None)
+    sigs.sort(key=lambda s: -s["card"]["rank"])
+    shown_n = len([s for s in sigs if s["narr_strength"] != "NONE"])
+    storyless = [s for s in sigs if s["narr_strength"] == "NONE"]
+    sigs = [s for s in sigs if s["narr_strength"] != "NONE"][:top] + storyless[:10]      # the best stories first; no-story coins stay behind the 'show all' toggle
+    dist = {k: len([s for s in sigs if s["narr_strength"] == k]) for k in ("STRONG", "EMERGING", "THIN", "NONE")}
     for i, n in enumerate(narr, 1):
         n["summary"] = explain_narrative(n)
         n["rank"], n["info"] = i, INFO.get(n["narrative"], "")
@@ -179,6 +205,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
     age_s = (datetime.now(timezone.utc) - now).total_seconds()
     return {"empty": False, "scan": {"id": sid, "ts": ts, "mode": mode, "tokens": ntok, "api_calls": calls, "age_s": round(age_s)},
             "velocity_meta": {**hist, "lookback_min": lookback}, "stats": st, "watcher": watcher_status(data_dir),
+            "story": {"counts": dist, "hidden_default": dist["NONE"], "total": len(sigs), "with_story": shown_n},
             "cap": {"tiers": list(tiers), "low_max": None if lo_max == float("inf") else lo_max, "mid_max": mid_max, "early": min(ea, lo_max), "low": counts["low"], "mid": counts["mid"],
                     "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV},
             "hints": hn.header(H, sigs),
@@ -237,11 +264,25 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
           "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "image": d.get("image"), "velocity": trow[0]["velocity"]}
     hn.apply(tv, None, now)                            # optional narrative feed (NARRATIVE_HINTS_PATH)
     conf = tv["confirmation"]
+    rec = store.lore_get(token)
+    if live and lore_mod.needs_refresh(rec, datetime.now(timezone.utc)) and os.environ.get("LORE_ENABLED", "true").lower() not in ("0", "false", "no", "off"):
+        try:                                           # not researched yet (or older than 6h): one on-demand, cached lookup, free sources only
+            rec = lore_mod.gather({"token": token, "symbol": r[2], "name": r[3], "enrich": enrich})
+            store.lore_put(token, rec)
+        except Exception:
+            pass
+    comps = [{"symbol": x[0], "cap": mc.of_detail(_j(x[2], {}))[0], "theme": classify(x[1], x[0], (_j(x[2], {}).get("enrich") or {}).get("category_ids"))["theme"]}
+             for x in db.execute("SELECT symbol,name,detail FROM signals WHERE scan_id=?", (sid,))]
+    tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in allnarr}
+    lv = _lore_for(store, tv, conf, now, comps, len(_copycats(db, sid, r[2], token)), tlab.get(c["theme"]), rec=rec or {})
+    tv["narr_strength"] = lv["strength"]
     nv_, th_ = _story(store, tv, allnarr, sid, now, conf), build_thesis(tv, allnarr)
+    lv["thesis"]["conviction"] = th_["conviction"]
+    lv["thesis"]["conviction_basis"] = th_["conviction_basis"]
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
-            "summary": explain_signal(tv), "narrative": nv_, "plain": plain.plain_view(nv_, th_, tv), "card": plain.card_fields(tv, nv_, th_["conviction"]), "thesis": th_,
+            "summary": explain_signal(tv), "narrative": nv_, "plain": plain.plain_view(nv_, th_, tv), "card": plain.card_fields({**tv, "lore_view": lv}, nv_, th_["conviction"]), "thesis": th_, "lore": lv,
             "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}
 
 

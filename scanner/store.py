@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS categories(scan_id INTEGER, cat_id TEXT, name TEXT, v
 CREATE TABLE IF NOT EXISTS token_cache(token TEXT PRIMARY KEY, fetched REAL, data TEXT);
 CREATE TABLE IF NOT EXISTS source_cache(key TEXT PRIMARY KEY, ts REAL, body TEXT);
 CREATE TABLE IF NOT EXISTS confirmations(id INTEGER PRIMARY KEY, token TEXT, ts TEXT, scan_id INTEGER, status TEXT, data TEXT);
+CREATE TABLE IF NOT EXISTS lore(token TEXT PRIMARY KEY, ts REAL, data TEXT);
 CREATE INDEX IF NOT EXISTS ix_conf ON confirmations(token, id);
 CREATE INDEX IF NOT EXISTS ix_sig ON signals(token, scan_id);
 CREATE INDEX IF NOT EXISTS ix_nar ON narratives(name, scan_id);
@@ -178,6 +179,17 @@ class Store:
 
     def src_put(self, key: str, value) -> None:
         self.db.execute("INSERT OR REPLACE INTO source_cache(key,ts,body) VALUES(?,?,?)", (key, time.time(), json.dumps(value)))
+        self.db.commit()
+
+    def lore_get(self, token: str):
+        r = self.db.execute("SELECT data FROM lore WHERE token=?", (token,)).fetchone()
+        try:
+            return json.loads(r[0]) if r else None
+        except Exception:
+            return None
+
+    def lore_put(self, token: str, data: dict) -> None:
+        self.db.execute("INSERT OR REPLACE INTO lore(token,ts,data) VALUES(?,?,?)", (token, time.time(), json.dumps(data)))
         self.db.commit()
 
     def conf_put(self, token: str, scan_id, data: dict) -> None:
