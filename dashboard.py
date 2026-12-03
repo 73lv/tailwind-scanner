@@ -115,7 +115,25 @@ class Handler(BaseHTTPRequestHandler):
                 c_ = getattr(self.server, "_probe", None)
                 if not c_ or _t.time() - c_[0] > 600:
                     c_ = self.server._probe = (_t.time(), _sg.probe())
-                return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "attribution": "Google Trends RSS, public Telegram previews, crypto press RSS, pump.fun"})
+                store_ = Store(self.server.db_path)
+                try:                                           # how the new providers changed the confirmation status of the coins in the latest scan
+                    from scanner import confirm as _cf
+                    sid_ = store_.db.execute("SELECT MAX(id) FROM scans").fetchone()[0]
+                    toks_ = [r[0] for r in store_.db.execute("SELECT token FROM signals WHERE scan_id=?", (sid_,))] if sid_ else []
+                    now_, was_, by_ = {}, {}, {}
+                    for tk in toks_:
+                        cf = store_.conf_get(tk)
+                        if not cf:
+                            continue
+                        now_[cf.get("status")] = now_.get(cf.get("status"), 0) + 1
+                        old_ = _cf.recount({**cf, "sources": [m for m in cf.get("sources") or [] if m.get("provider") not in _cf.CHEAP]})
+                        was_[old_["status"]] = was_.get(old_["status"], 0) + 1
+                        for pv in cf.get("providers") or []:
+                            by_[pv] = by_.get(pv, 0) + 1
+                    conf_ = {"coins_checked": sum(now_.values()), "now": now_, "without_the_new_providers": was_, "coins_per_provider": by_}
+                finally:
+                    store_.db.close()
+                return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "confirmation": conf_, "attribution": "Google Trends RSS, public Telegram previews, crypto press RSS, pump.fun"})
             if u.path == "/api/rotation":
                 store = Store(self.server.db_path)
                 try:
