@@ -204,6 +204,8 @@ async function paperEnter(tok){const b=$("#pb");b.disabled=true;$("#pmsg").textC
   $("#pmsg").innerHTML=d.error?`<span class="neg">${esc(d.error)}</span>`:`<span class="pos">Paper position #${d.trade.id} opened at ${fmtp(d.trade.entry_price)} (CoinGecko price now).</span>`;loadLedger();}
 function closeD(){$("#drawer").classList.remove("open");history.replaceState(null,"",location.pathname)}
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeD()});
+const ONLY=new URLSearchParams(location.search).get("only");   // ?only=ledger -> ledger + backtest view
+if(ONLY==="ledger"){document.getElementById("main").style.display="none";}
 load(); loadLedger(); loadBT(false); setInterval(()=>{load();loadLedger();},30000);
 if(location.hash.startsWith("#t=")) openD(location.hash.slice(3));   // deep link to a token
 </script>

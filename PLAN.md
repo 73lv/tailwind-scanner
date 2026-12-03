@@ -33,9 +33,9 @@ SQLite for snapshots + paper trades · optional LLM summary via any API. API key
 | 5 Dec | **DONE 3 Dec:** SQLite store + 5-min watcher running in background; velocity vs 30 min ago. |
 | 6-7 Dec | Pool OHLCV sparklines + stage refinement; calibrate weights against stored data. |
 | 8-9 Dec | **DONE 3 Dec:** web dashboard (narrative cards with velocity, category momentum, signal table, token drawer with OHLCV candles, attribution footer). |
-| 10 Dec | Paper-trade ledger + Jupiter quote link + wallet connect. |
-| 11 Dec | Backtester over stored snapshots/OHLCV; results page with fees/slippage assumptions shown. |
-| 12 Dec | Optional AI plain-language summary per signal (grounded in the numbers only). Deploy live demo. (Key form deadline 12 Dec 23:59 UTC.) |
+| 10 Dec | **DONE 3 Dec:** paper-trade ledger + read-only Jupiter quote and link. Wallet connect skipped on purpose (no signing). |
+| 11 Dec | **DONE 3 Dec:** backtester over stored signals + CoinGecko 1m OHLCV; dashboard + CLI; 1% cost assumption shown; small samples labelled. |
+| 12 Dec | **DONE 3 Dec:** plain-language summary per signal/narrative from deterministic templates (no LLM). Live demo deploy still open. (Key form deadline 12 Dec 23:59 UTC.) |
 | 13 Dec | Polish, README (setup, .env.example, API-use + Solana-use sections, 2-4 screenshots), build-in-public posts tagging @coingecko_api @superteam. |
-| 14 Dec | Record <=3 min demo video; secrets scan of repo; dry run from clean clone. |
+| 14 Dec | Record <=3 min demo video (script: docs/DEMO_SCRIPT.md); secrets scan of repo; dry run from clean clone. |
 | 15 Dec | Submit by early afternoon (buffer before 23:59 UTC). Needs: repo URL, video, live link, project name (Tailwind), CoinGecko-API role, Solana usage, X handles. |
