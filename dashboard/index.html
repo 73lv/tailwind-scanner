@@ -127,7 +127,7 @@ footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 24px 26px;d
 footer a{color:var(--txt);font-weight:600;cursor:pointer}
 .cgbadge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 12px;font-weight:600;color:var(--txt)}.cgbadge i{width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block}
 @media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 84px 66px 88px}.coin .line,.coin .c3,.coin .bd{grid-column:2/-1;justify-content:flex-start}.coin .bd{order:5}}
-@media(max-width:600px){.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.tiers3{grid-template-columns:1fr}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
+@media(max-width:600px){#chips{flex-wrap:wrap;overflow:visible}#chips select{max-width:100%}.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.tiers3{grid-template-columns:1fr}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
 </style>
 </head>
 <body>
@@ -234,9 +234,10 @@ function heatStrip(){if(!ROT)return `<div class="mut">Loading…</div>`;if(ROT.e
     <div class="strip" style="grid-template-columns:repeat(${N},1fr)">${t.deltas.map((d,i)=>`<i style="background:${col(d)}" title="${esc(t.name)} · ${lagos(ROT.ts[i])} Lagos · score ${t.scores[i]==null?"-":t.scores[i].toFixed(1)}"></i>`).join("")}</div>
     <div>${t.label?`<span class="badge ${t.label}">${THW[t.label]||t.label}</span>`:`<span class="mut" style="font-size:12px">collecting</span>`}</div></div>`});
   return h+`<div class="legend"><span>${lagos(ROT.ts[0])}</span><span class="sp"></span><i style="background:rgba(239,68,68,.9)"></i>cooling<i style="background:var(--flat)"></i>flat<i style="background:rgba(34,197,94,.9)"></i>heating up<span class="sp"></span><span>${lagos(ROT.ts[N-1])} Lagos</span></div></div>`}
-function drawChips(){const c=themeCounts(),th=Object.keys(c).sort((a,b)=>c[b]-c[a]);const nw=Object.keys(WL()).length,cp=(DATA&&DATA.cap)||{};
+const THEME_LIST=["Animal","Tech / AI","Finance / DeFi","Gaming","Politics / Celebrity"];   /* static: always selectable, even before the first scan */
+function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).filter(t=>!THEME_LIST.includes(t))];if(S.theme&&!th.includes(S.theme))th.push(S.theme);const nw=Object.keys(WL()).length,cp=(DATA&&DATA.cap)||{};
   $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
-   `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]})</option>`).join("")}</select>`;
+   `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]||0})</option>`).join("")}</select>`;
   const on=getTiers();
   $("#tierchips").innerHTML=`<span class="lb">Market cap</span>`+TIERS.map(([k,l,r])=>`<button class="ch ${on.includes(k)?"on":""}" onclick="toggleTier('${k}')" title="${esc(l+" · "+r+" · tap to add or remove")}">${l} <small>${r}${cp[k]!=null?` · ${cp[k]}`:""}</small></button>`).join("");
   $("#capnote").textContent=cp.coins?`${cp.shown} shown · ${cp.early_n} early (under ${money(cp.early)}) · ${cp.micro||0} under ${money(cp.min)} not listed · market cap is FDV when CoinGecko has no market cap yet`:""}
@@ -439,7 +440,7 @@ window.addEventListener("hashchange",()=>{const p=parseHash();S.chip=p.chip;S.th
 async function loadApp(){try{APP=await (await fetch("/api/app")).json()}catch(e){}
   if(!APP.paper_trading){$("#paperlink").style.display="none";$("#disc").textContent="Not financial advice. Do your own research.";if(S.v==="paper")closeSheet();if(DATA)drawView()}}
 $("#themebtn").textContent=document.documentElement.dataset.theme==="dark"?"☀️":"🌙";
-loadApp();loadTg();load();loadRot();
+drawChips();loadApp();loadTg();load();loadRot();
 setInterval(()=>{load();if(S.v==="alerts")loadAlerts();if(S.v==="paper")loadLedger()},30000);
 if(S.t)openD(S.t);if(S.v)openSheet(S.v);
 </script>
