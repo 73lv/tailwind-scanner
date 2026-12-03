@@ -15,6 +15,7 @@ from scanner.collect import collect
 from scanner.scoring import score_pool
 from scanner.narratives import detect, score_narratives
 from scanner.themes import category_theme, ALL_THEMES
+from scanner import alerts
 from scanner.categories import fetch_categories, discovery_ids
 from scanner.enrich import enrich_rows
 from scanner.store import Store
@@ -138,6 +139,12 @@ def run(args, store: Store, quiet=False):
             out["paper"] = Ledger(store).mark(client, min_interval_s=0)
         except Exception as e:
             out["paper"] = {"error": type(e).__name__}
+    if keyed:                                           # optional social alerts: OFF unless ALERTS_ENABLED=true; dry-run unless ALERTS_DRY_RUN=false
+        try:
+            out["alerts"] = alerts.process_scan(store.db, alerts.Config(), pool, narr, sid, now, log=lambda m: print(m, flush=True))
+        except Exception as e:
+            out["alerts"] = {"error": type(e).__name__}
+            print(f"[alerts] error {type(e).__name__}", flush=True)
     if args.json:
         json.dump(out, open(args.json, "w"), indent=2, default=str)
     if args.md:
@@ -251,6 +258,30 @@ def ledger_cli(args):
     print(f"\nPaper trades only - no real orders. Prices: {ATTRIBUTION}.")
 
 
+def test_alert(args):
+    """Render (and, only if ALERTS_DRY_RUN=false with credentials, send) ONE sample alert for the current top signal."""
+    from scanner.dashboard_data import token_detail
+    store = Store(args.db)
+    cfg = alerts.Config()
+    row = store.db.execute("SELECT token FROM signals WHERE scan_id=(SELECT MAX(id) FROM scans) ORDER BY score DESC LIMIT 1").fetchone()
+    if not row:
+        print("No scans stored yet: run `python3 scan.py` first."); return
+    td = token_detail(store, CoinGeckoOnchain(), row[0])
+    card = alerts.make_card(alerts.detail_view(td), cfg)
+    chans = alerts.CHANNELS if args.test_alert == "all" else [args.test_alert]
+    live = set(cfg.live_channels())
+    for ch in chans:
+        r = alerts.render_all(card, "new_cross", None, [ch], cfg)[ch]
+        mode = "LIVE SEND" if ch in live else ("DRY-RUN (not sent)" if cfg.dry_run else "NOT SENT (channel disabled or credentials missing)")
+        print(f"\n===== {ch} · {mode} =====")
+        print(r["text"] if "text" in r else json.dumps(r, indent=2, ensure_ascii=False))
+        if r.get("buttons"):
+            print("  buttons: " + " | ".join(f"[{b['text']}]({b['url']})" for b in r["buttons"][0]))
+        if ch in live:
+            print("  result:", alerts.send(ch, r, cfg)[0])
+    print(f"\n{alerts.DISCLAIMER} {alerts.ATTRIB}.")
+
+
 def history(args):
     store = Store(args.db)
     st = store.stats()
@@ -278,6 +309,7 @@ if __name__ == "__main__":
     ap.add_argument("--json"); ap.add_argument("--md")
     ap.add_argument("--watch", type=int, default=0, help="scan every N seconds (e.g. 300) and store history")
     ap.add_argument("--history", nargs="?", const="-", help="show stored history stats / theme history matching NAME (e.g. Animal)")
+    ap.add_argument("--test-alert", choices=alerts.CHANNELS + ["all"], help="render one sample alert for the top signal (dry-run unless ALERTS_DRY_RUN=false and credentials are set)")
     ap.add_argument("--explain-n", type=int, default=3, help="how many top signals get the full thesis with --explain (default 3)")
     ap.add_argument("--explain", action="store_true", help="print plain-language summaries of the top narratives and signals")
     ap.add_argument("--backtest", action="store_true", help="backtest stored signals with CoinGecko pool OHLCV")
@@ -288,6 +320,8 @@ if __name__ == "__main__":
         st = Store(a.db)
         c = CoinGeckoOnchain()
         print(backtest.format_table(backtest.run(st.db, c if c.mode != "coingecko-keyless" else None, log=print)))
+    elif a.test_alert:
+        test_alert(a)
     elif a.ledger:
         ledger_cli(a)
     elif a.history is not None:

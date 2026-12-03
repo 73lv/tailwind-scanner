@@ -65,6 +65,27 @@ It is deterministic: templates over real fields only, no LLM and no invented fac
 - **What would confirm it / invalidate it**: concrete thresholds anchored to today's numbers (for example liquidity holding above 80% of today's level, or dropping below 60%, 15-minute volume vs its 1-hour pace, buy share, the narrative turning COOLING, score under 40). These are Tailwind rules of thumb, not predictions.
 - **Conviction** (HIGH / MEDIUM / LOW / AVOID): from the score (60+ / 45-59 / under 45), minus one step for severe flags (mint or freeze authority, holder concentration, whale, low liquidity, sell pressure, dev holding) and one more for 3+ severe flags or an already-extended move. It is capped at MEDIUM when holder concentration is unknown, and forced to AVOID for a honeypot, a dumping price or a FADING stage. The basis is printed next to the label.
 
+## Social alerts (optional, off by default)
+`scanner/alerts.py` can push signals to linked socials so a channel tells a story over time. **Telegram is the primary, richest channel**; Discord, a generic JSON webhook and X are secondary opt-in channels.
+Everything is configured by environment variable *names* listed in `.env.example` (values live only in your own untracked `.env` / environment).
+
+- **Safe by default.** `ALERTS_ENABLED=false`; and when enabled, `ALERTS_DRY_RUN=true`: alerts are rendered, stored in SQLite, logged and shown in the dashboard **Alerts** tab, and **nothing is sent**. A real send needs `ALERTS_ENABLED=true`, `ALERTS_DRY_RUN=false`, the channel's enable flag and its credentials. Secrets are never logged, stored or rendered (errors log the channel and HTTP status only).
+- **Triggers** (all configurable): a coin crossing `ALERTS_MIN_SCORE` (default 60, never for AVOID / EXTENDED / FADING), a **conviction upgrade** to `ALERTS_MIN_CONVICTION`, a **theme turning RISING**, and **follow-ups** on a flagged coin: when its thesis is **invalidated** (liquidity under 60% of the level at alert, DUMPING, HONEYPOT, score under 40) or **confirmed** (30+ min later: liquidity held at 80%+, buys over 50%, score within 10 points, theme not cooling). Follow-ups are sent as a **threaded reply** to the original Telegram message.
+  Per-token cooldown (`ALERTS_COOLDOWN_MIN`), per-theme cooldown, dedupe and an hourly rate limit (`ALERTS_MAX_PER_HOUR`) are kept in SQLite.
+- **Telegram** (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`): HTML message with exact numbers (score, 1h/6h price change, liquidity, volume and pace, buy %, top-10 holders %, holder count, age), theme with rank and velocity, conviction and its reason, one bull line, one bear line, the invalidation level, and the **full contract address in a `<code>` tag (tap to copy)**; inline buttons **Chart / Jupiter quote / Dashboard** (Telegram rejects non-https buttons, so set `ALERTS_DASHBOARD_URL` to a public https URL for the Dashboard button to appear in live sends).
+- **X** (`ALERTS_X_ENABLED=false` by default; your own OAuth 1.0a keys `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET`, signed with the stdlib): at most 280 characters, lowercase, short lines, no hashtags or emoji, full CA on its own line.
+- **Discord** (`DISCORD_WEBHOOK_URL`) and **generic webhook** (`ALERTS_WEBHOOK_URL`, JSON POST with the full structured alert) use the same content.
+- `python3 scan.py --test-alert telegram|discord|webhook|x|all` renders one sample for the current top signal (and only sends if you turned dry-run off and set credentials). `scripts/watch_start.sh` runs the watcher with alerts in dry-run.
+
+Example (Telegram, dry-run, real data from the live scan):
+```
+🟢 NEW SIGNAL · CLAU            Theme Animal #1 of 7 · RISING (+5.9 pts, vol +1043%)
+Score 68.4 · BUILDING · Conviction MEDIUM          Liquidity $89.1K · Vol 1h $2.2M (0.8x pace)
+Buys 67% (15m) · Top-10 holders unknown · Age 39 minutes
+Bear: ...   Invalidates: Liquidity drops below $53.5K (60% of today's $89.1K)
+CA (tap to copy): <code>full mint address</code>        [Chart] [Jupiter quote] [Dashboard]
+```
+
 ## Setup
 Python 3.10+, **no dependencies** (stdlib only). Optional: Chrome/Chromium to regenerate screenshots.
 ```bash

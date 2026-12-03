@@ -14,7 +14,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
 from scanner.dashboard_data import overview, token_detail
 from scanner.paper import Ledger
-from scanner import jupiter, backtest
+from scanner import jupiter, backtest, alerts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -53,6 +53,14 @@ class Handler(BaseHTTPRequestHandler):
                 store = Store(self.server.db_path)
                 try:
                     return self._json(token_detail(store, self.server.client, m.group(1)))
+                finally:
+                    store.db.close()
+            if u.path == "/api/alerts":
+                store = Store(self.server.db_path)
+                try:
+                    cfg = alerts.Config()
+                    return self._json({"config": cfg.describe(), "alerts": alerts.feed(store.db, int(q.get("limit", ["40"])[0]), (q.get("trigger", [None])[0] or None)),
+                                       "attribution": "Data by Coingecko API"})
                 finally:
                     store.db.close()
             if u.path == "/api/paper":
