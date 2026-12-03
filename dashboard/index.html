@@ -311,7 +311,7 @@ function closeD(){$("#drawer").classList.remove("open");setHash({t:null})}
 function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""))} ↗</a>`),
     p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean)}
-function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.ago?" · "+esc(x.ago):""}${x.paid?" · paid, not proof":""}</span></li>`}
+function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.paid?" · paid, not proof":""}</span></li>`}
 function narrativeBlock(d){const L=d.lore,k=d.card||{},p=d.plain||{story:[],why:[]};
   if(!L)return `<div class="sec story"><h3>The story</h3>${ul(p.story)}</div><div class="sec why"><h3>Why it could run</h3>${ul(p.why)}</div><div class="sec exit"><h3>When to get out</h3>${ul(p.exit)}</div>`;
   const T=L.thesis||{};
