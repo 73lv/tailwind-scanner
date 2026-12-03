@@ -242,10 +242,10 @@ def test_telegram_alert_shows_the_narrative_the_play_and_clickable_sources():
          "vol": {"h1": 20000.0, "h6": 40000.0}, "metrics": {}, "enrich": {"holder_count": 900}, "thesis": th, "narrative": None, "lore": lv, "cap_usd": 60000.0, "cap_kind": "MCap", "cap_status": "early"}
     card = alerts.make_card(v)
     m = alerts.telegram_message(card, "new_cross")
-    assert "📖 <b>" in m["text"] and "Watcher Guru" in m["text"] and "🎯 <b>Play:</b>" in m["text"] and "☠️ <b>Kills it:</b>" in m["text"] and "📈 <b>Why it can run:</b>" in m["text"] and "✅ <b>Confirms:</b>" in m["text"]
+    assert m["text"].split("\n")[1].startswith("<b>thesis:</b> ") and "Watcher Guru" in m["text"] and "$PQC is riding" in m["text"] and "☠️ <b>Kills it:</b>" in m["text"] and "📈 <b>Why it can run:</b>" in m["text"] and "✅ <b>Confirms:</b>" in m["text"]
     t = m["text"]
-    assert t.index("📖") < t.index("🎯") < t.index("📈") < t.index("✅") < t.index("☠️") < t.index("<code>")          # story, play, why, confirms, kills, then the CA
-    assert "says" not in t.split("🎯")[0].replace("No clear story found: no description, no post, no news and no feed hint says", "") and "Token page" not in t
+    assert t.index("thesis:") < t.index("$PQC is riding") < t.index("📈") < t.index("✅") < t.index("☠️") < t.index("<code>")          # story, play, why, confirms, kills, then the CA
+    assert "Token page" not in t and "Website" not in t.split("📈")[0]
     first = m["buttons"][-1]                                                                           # the sources are the last button row
     assert m["buttons"][0][0]["text"] == "Chart" and first[0]["url"] == TURL and first[0]["text"].startswith("𝕏") and all(b["url"].startswith("http") for b in first)
     assert len(m["text"]) < 3500 and card["lore"]["sources"][0]["url"] == TURL

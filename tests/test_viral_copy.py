@@ -88,6 +88,13 @@ def test_telegram_puts_the_full_address_in_a_tap_to_copy_code_span():
         assert f"<code>{ca}</code>" in m["text"], trig
 
 
+def test_thesis_block_opens_with_the_literal_label_and_sources_come_last():
+    assert HTML.count("<b>thesis:</b>") == 2                                              # coin row and coin detail
+    i = HTML.index('<div class="thline"><b>thesis:</b>')
+    assert HTML.index("Why it can run", i) < HTML.index("What kills it", i) < HTML.index("loreSources(d)", i) < HTML.index("Warning signs")
+    assert "Token page" not in HTML[i:i + 600] and "Website:" not in HTML[i:i + 600]
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):

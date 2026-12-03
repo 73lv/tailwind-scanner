@@ -244,6 +244,8 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         head = f"{icon} <b>{sym} · {c['conv_label']}</b> · {badge}"
     if c.get("early") and trigger not in ("followup_invalidated", "followup_confirmed"):
         head += " · 🌱 Early"
+    if (c.get("lore") or {}).get("label") and trigger not in ("followup_invalidated", "followup_confirmed"):
+        head += f" · {_esc(c['lore']['label'])}"
     L = [head]
     story = _esc(c.get("line") or (c.get("hook") or ""))
     lv = c.get("lore")
@@ -251,11 +253,10 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L += [f"<b>Why:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
     elif trigger == "followup_confirmed":
         L += [f"<b>After {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
-    elif lv and lv.get("story"):                     # the coin-specific narrative: story first, then the play, why, what confirms it, what kills it; sources go last
-        L.append(f"📖 <b>{_esc(lv['label'])}</b>")
-        L += [f"<i>{_esc(_cut(x, 230))}</i>" for x in lv["story"][:3]]
-        if lv.get("play") and lv["strength"] != "NONE":
-            L.append(f"🎯 <b>Play:</b> {_esc(_cut(lv['play'], 200))}")
+    elif lv and lv.get("story"):                     # 'thesis: <narrative and play>' first, then why, what confirms it, what kills it; sources last as buttons
+        play = lv.get("play") if lv.get("strength") != "NONE" else None
+        L.append("<b>thesis:</b> " + _esc(_cut(" ".join(list(lv["story"][:3]) + ([play] if play else [])), 640)))
+        if play:
             if lv.get("why"):
                 L.append(f"📈 <b>Why it can run:</b> {_esc(_cut(lv['why'][0], 160))}")
             if lv.get("next"):

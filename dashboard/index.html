@@ -61,7 +61,7 @@ main{padding:6px 0 30px}
 .coin .nar{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt)}.coin .nar div{margin:1px 0}.coin .nar .l0{opacity:.78}.coin.ns .nar{opacity:.6}
 .coin .srcs{grid-column:3/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:-2px}
 a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:0 9px;color:var(--blue);background:var(--panel);text-decoration:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}a.sc:hover{border-color:var(--blue)}
-.sec.nr{border-color:var(--g);background:var(--gsoft)}.sec.nr h3{color:var(--ind2)}.sec.th{border-color:var(--blue)}.sec.th h3{color:var(--blue)}.sec.th .play{font-size:15.5px;font-weight:700;line-height:1.4;margin:0 0 8px}
+.sec.nr{border-color:var(--g);background:var(--gsoft)}.sec.nr h3{color:var(--ind2)}.sec.th{border-color:var(--blue)}.sec.th h3{color:var(--blue)}.thline{font-size:15px;line-height:1.55}.sec.th .play{font-size:15.5px;font-weight:700;line-height:1.4;margin:0 0 8px}
 .sec h4{margin:10px 0 2px;font-size:12px;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}.sec.nr .nl{font-size:14.5px;line-height:1.5;margin:6px 0}.nostory{white-space:nowrap;flex:none;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--mut);margin-left:8px}
 .coin .c3{grid-column:3/-1;display:flex;align-items:center;gap:8px;margin-top:-2px;flex-wrap:wrap}
 .tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;background:var(--panel)}
@@ -286,7 +286,7 @@ function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
    <div class="bd">${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is: a fresh catalyst, independent sources, social presence, a live trend">${esc(k.strength_label)}</span>`:""}<span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
-   ${k.lore?`<div class="nar">${(k.lore.story||[]).map((x,j)=>`<div class="l${j}">${esc(x)}</div>`).join("")}</div>${(k.lore.sources||[]).filter(x=>safeUrl(x.url)).length?`<div class="srcs">${k.lore.sources.filter(x=>safeUrl(x.url)).slice(0,4).map(srcChip).join("")}</div>`:""}`:`<div class="line">${esc(k.line)}</div>`}
+   ${k.lore?`<div class="nar"><div><b>thesis:</b> ${(k.lore.story||[]).map(x=>esc(x)).join(" ")}</div></div>${(k.lore.sources||[]).filter(x=>safeUrl(x.url)).length?`<div class="srcs">${k.lore.sources.filter(x=>safeUrl(x.url)).slice(0,4).map(srcChip).join("")}</div>`:""}`:`<div class="line">${esc(k.line)}</div>`}
    <div class="c3">${caShort(s.ca)}${k.early?`<span class="tag early" title="Market cap under the early sweet spot">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?`<span class="tag tier" title="Market-cap tier">${esc(k.tier_label)}</span>`:""}${k.hint?`<span class="tag hint ${k.hint.risk?"risk":""} ${k.hint.level==="weak"?"weak":""}" title="${esc((k.hint.level==="weak"?"Weak match (by name): ":"Narrative watch: ")+k.hint.text)}">📡 ${esc(k.hint.risk?k.hint.label:k.hint.level==="weak"?"Related meta":k.hint.label)}</span>`:""}${th?`<span class="tag">${esc(th)}</span>`:""}<span class="tag">${esc(k.stage)}</span></div></div>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
@@ -310,10 +310,9 @@ function narrativeBlock(d){const L=d.lore,k=d.card||{},p=d.plain||{story:[],why:
   const T=L.thesis||{};
   const li=a=>(a||[]).length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<div class="mut" style="font-size:13.5px">Nothing found.</div>`;
   /* order: narrative, the play, why it can run, what must happen next, what kills it, conviction. Sources come last (loreSources). */
-  return `<div class="sec nr"><h3>Narrative <span class="badge ST-${esc(L.strength)}" style="margin-left:6px;text-transform:none;letter-spacing:0">${esc(L.label)}</span></h3>
-   ${(L.story||[]).map(x=>`<div class="nl">${esc(x)}</div>`).join("")}</div>
-  <div class="sec th"><h3>Thesis</h3><div class="play">${esc(T.play||"")}</div>
-   <h4>Why it can run</h4>${li(T.why)}<h4>What must happen next</h4>${li(T.next)}<h4>What kills it</h4>${li(T.kills)}
+  return `<div class="sec th"><div class="thline"><b>thesis:</b> ${(L.story||[]).map(x=>esc(x)).join(" ")} ${L.strength!=="NONE"?`<b>${esc(T.play||"")}</b>`:""}</div>
+   <div style="margin:8px 0 0"><span class="badge ST-${esc(L.strength)}" style="text-transform:none;letter-spacing:0">${esc(L.label)}</span> ${(L.viral&&L.viral.is)?`<span class="tag" style="color:var(--blue);border-color:var(--blue)">Viral</span>`:""}</div>
+   ${L.strength!=="NONE"?`<h4>Why it can run</h4>${li(T.why)}<h4>What must happen next</h4>${li(T.next)}<h4>What kills it</h4>${li(T.kills)}`:`<h4>What kills it</h4>${li(T.kills)}`}
    <h4>Conviction</h4><div style="font-size:14px"><b>${esc(k.conviction||"")}</b> <span class="mut">· ${esc((((d.thesis||{}).conviction_basis)||[]).join("; "))}</span></div></div>`}
 function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
   return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>
