@@ -114,12 +114,54 @@ def backdrop_line() -> str | None:
     return ("Market backdrop: " + " and ".join(bits) + " over 24 hours.") if bits else None
 
 
+def trend_line(hit: dict | None) -> str | None:
+    """Google Trends sentence for a term (meta keyword / the coin's reference). Only what the feed says: the query, the approximate searches."""
+    if not hit:
+        return None
+    n = f" ({hit['traffic']} searches)" if hit.get("traffic") else ""
+    if hit.get("in_query"):
+        return f"Google searches for “{hit['term']}” are rising{n}."
+    return f"Google Trends has “{hit['term']}” in the news behind the rising search “{hit['query']}”{n}."
+
+
+def press_line(term: str | None, hits: list[dict]) -> str | None:
+    pubs = list(dict.fromkeys(h["source"] for h in hits))[:3]
+    if not term or not pubs:
+        return None
+    who = pubs[0] if len(pubs) == 1 else ", ".join(pubs[:-1]) + " and " + pubs[-1]
+    return f"{who} {'is' if len(pubs) == 1 else 'are'} covering “{term}”."
+
+
+def tg_line(n_ca: int, n_ticker: int) -> str | None:
+    n = n_ca + n_ticker
+    if not n:
+        return None
+    if n_ca:
+        return f"Mentioned in {n} public Telegram channel{'s' if n != 1 else ''}."
+    return f"Its ticker is mentioned in {n} public Telegram channels."
+
+
+THEME_DESC = {"Tech / AI": "a tech and AI token", "Animal": "an animal-themed token", "Politics / Celebrity": "a politics and celebrity token", "Gaming": "a gaming token",
+              "Finance / DeFi": "a DeFi token", "Viral": "a token born from a viral moment"}
+
+
+def punchy(c: str | None) -> bool:
+    """A coin's own slogan: 2 to 8 words and not a definition, a feature list or a launchpad pitch. Anything longer is never pasted."""
+    if not c:
+        return False
+    words = c.split()
+    return 2 <= len(words) <= 8 and not re.search(r"[()]|\b(is|are|was|were)\s+(a|an|the|first|one|our|your)\b|\blaunch(es|ed|ing)?\b|pump\.fun|launchpad|first-of-its|\bplatform\b|https?:", c, re.I)
+
+
 def narrative(name: str, tagline: str | None, meta: dict | None, symbol: str, post: dict | None, headline: str | None, news_src: str | None,
-              own_account: bool | None, followers: int | None, handle: str | None, strength: str) -> tuple[str, str]:
-    """-> (narrative text, first sentence for the table row)."""
+              own_account: bool | None, followers: int | None, handle: str | None, strength: str, descriptor: str | None = None,
+              meta_extra: list | None = None, coin_extra: list | None = None) -> tuple[str, str]:
+    """-> (narrative text, first sentence for the table row). meta_extra: Trends / press sentences about the meta; coin_extra: Telegram / pump.fun sentences."""
     head = name
-    if tagline:
+    if tagline and punchy(tagline):
         head += f", “{tagline}”"
+    elif descriptor and not meta:
+        head += f", {descriptor}"
     if meta:
         head += f", a spin-off of the {meta['kw']} meta"
     head += "."
@@ -128,10 +170,12 @@ def narrative(name: str, tagline: str | None, meta: dict | None, symbol: str, po
         out.append(f"Today's {meta['kw']} meta, {meta['n']} coins in the scan, runs on “{meta['cat']}”.")
     elif meta:
         out.append(f"Today's {meta['kw']} meta has {meta['n']} coins in the scan.")
+    out += [x for x in (meta_extra or []) if x]
     if post and (not meta or not meta.get("cat") or post["text"].lower()[:60] not in meta["cat"].lower()):
         out.append(f"Its X post says “{post['text']}”" + (" (unverified)." if _claim(post["text"]) else "."))
     if headline and not post:
         out.append(f"A headline says “{headline}”" + (f" ({news_src})" if news_src else "") + (" (unverified)." if _claim(headline) else "."))
+    out += [x for x in (coin_extra or []) if x]
     b = backdrop_line()
     if b and meta:                                   # the market backdrop matters for a coin riding a market-wide meta
         out.append(b)

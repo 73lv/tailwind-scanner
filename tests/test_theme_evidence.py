@@ -32,7 +32,7 @@ def test_the_inu_suffix_gives_animal_by_name_but_the_cited_post_decides():
     et = a["evidence_theme"]
     assert et and et["theme"] == "Tech / AI" and "cryptography" in et["hits"] and "post it cites" in et["where"]
     story = " ".join(a["story"])
-    assert story.startswith("Quantum Inu. Its X post says “Very important to upgrade your cryptography.") and "meme coin" not in story and "trading in the" not in story
+    assert story.startswith("Quantum Inu, a tech and AI token. Its X post says “Very important to upgrade your cryptography.") and "meme coin" not in story and "trading in the" not in story
     assert "Shiba" not in story and "dog" not in story.lower()                                      # no 'nod to a Shiba Inu / dog-meme' line
     r = {"theme": "Animal", "themes": ["Animal"]}
     assert lore.apply_evidence_theme(r, et) == 1

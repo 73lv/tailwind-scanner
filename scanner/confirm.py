@@ -25,9 +25,11 @@ from email.utils import parsedate_to_datetime
 from .themes import category_theme
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
-PROVIDERS = ["coingecko_trending", "coingecko_news", "google_news", "cryptopanic", "dexscreener", "reddit", "x", "narrative_watch"]
+PROVIDERS = ["coingecko_trending", "coingecko_news", "google_news", "crypto_rss", "telegram", "pumpfun", "cryptopanic", "dexscreener", "reddit", "x", "narrative_watch"]
+CHEAP = ("crypto_rss", "telegram", "pumpfun")          # read from the shared, cached pages (scanner/signals.py): free to run on every candidate
+SIG_V = 1                                              # bump when a provider is added: older stored checks are then redone
 PROVIDER_LABEL = {"coingecko_trending": "CoinGecko trending", "coingecko_news": "CoinGecko news", "google_news": "Google News",
-                  "cryptopanic": "CryptoPanic", "dexscreener": "DexScreener", "reddit": "Reddit", "x": "X", "narrative_watch": "Narrative watch"}
+                  "cryptopanic": "CryptoPanic", "crypto_rss": "Crypto press", "telegram": "Public Telegram channels", "pumpfun": "pump.fun live", "dexscreener": "DexScreener", "reddit": "Reddit", "x": "X", "narrative_watch": "Narrative watch"}
 GAP = {"news.google.com": 1.2, "api.dexscreener.com": 0.3, "www.reddit.com": 2.0, "cryptopanic.com": 1.0, "api.x.com": 1.0,
        "pro-api.coingecko.com": 0.2, "api.coingecko.com": 1.0}
 TTL = {"coin": 45 * 60, "lists": 10 * 60, "fail": 30 * 60}
@@ -258,6 +260,44 @@ class Sources:
                 out.append(self._m("google_news", "concept", a["title"], a["url"], a["ts"], a["source"], f"concept “{c.get('concept_word')}” (not about this coin)"))
         return out[:2]
 
+    # -- free narrative sources (scanner/signals.py): read from the cached shared pages, no per-coin request -------------------
+    def _sig(self, which: str):
+        from . import signals
+        st = (signals.STATE.get("status") or {}).get({"crypto_rss": "crypto_rss", "telegram": "telegram", "pumpfun": "pumpfun"}[which]) or {}
+        if not st.get("ok"):
+            self.failed[which] = st.get("why") or "not loaded"
+            return signals, False
+        return signals, True
+
+    def crypto_rss(self, c):
+        sg, ok = self._sig("crypto_rss")
+        if not ok:
+            return [], False
+        return [self._m("crypto_rss", "news", it["title"], it["url"], it["ts"], it["source"], it["why"]) for it in sg.feed_matches(c.get("name"), c.get("symbol"), c.get("token"))], True
+
+    def telegram(self, c):
+        sg, ok = self._sig("telegram")
+        if not ok:
+            return [], False
+        m = sg.tg_mentions(c.get("token"), c.get("symbol"))
+        if not (m["ca"] or len(m["ticker"]) >= 2):          # one $TICKER mention alone is noise (copycats share tickers); a contract address counts alone
+            return [], True
+        chans = m["ca"] + [x for x in m["ticker"] if x not in m["ca"]]
+        out = self._m("telegram", "social", f"Mentioned in {len(chans)} public Telegram channel{'s' if len(chans) != 1 else ''}", f"https://t.me/s/{chans[0]}", self.now.isoformat(),
+                      "Telegram", "contract address" if m["ca"] else "cashtag")
+        out.update({"channels": chans, "n_ca": len(m["ca"]), "n_ticker": len(m["ticker"])})
+        return [out], True
+
+    def pumpfun(self, c):
+        sg, ok = self._sig("pumpfun")
+        if not ok:
+            return [], False
+        x = sg.pump_live(c.get("token"))
+        if not x:
+            return [], True
+        return [self._m("pumpfun", "attention", "Live-streaming on pump.fun" + (f" with {x['participants']} watching" if x.get("participants") else ""), f"https://pump.fun/coin/{c['token']}",
+                        self.now.isoformat(), "pump.fun", "exact mint")], True
+
     def cryptopanic(self, c):
         tok = (self.env.get("CRYPTOPANIC_TOKEN") or "").strip()
         url = "https://cryptopanic.com/api/free/v1/posts/?public=true" + (f"&auth_token={urllib.parse.quote(tok)}" if tok else "")
@@ -333,13 +373,16 @@ class Sources:
         return out[:2], True
 
     # -- orchestration -----------------------------------------------------------------------------------------------------
-    def check(self, c: dict) -> dict:
+    def check(self, c: dict, cheap: bool = False) -> dict:
         """c: token, symbol, name, theme, coingecko_coin_id, sources (onchain list names), concept_query/concept_word (optional).
         -> confirmation dict (see module docstring)."""
         self.failed = {}
         matches, answered, skipped = [], [], {}
         for prov, fn in (("coingecko_trending", self.coingecko_trending), ("coingecko_news", self.coingecko_news), ("google_news", self.google_news),
+                         ("crypto_rss", self.crypto_rss), ("telegram", self.telegram), ("pumpfun", self.pumpfun),
                          ("cryptopanic", self.cryptopanic), ("dexscreener", self.dexscreener), ("reddit", self.reddit), ("x", self.x_search)):
+            if cheap and prov not in CHEAP:
+                continue
             try:
                 found, ok = fn(c)
             except Exception as e:                            # a source must never break a scan
@@ -354,16 +397,17 @@ class Sources:
         n = len(providers)
         status = "CONFIRMED" if n >= 2 else "PARTIAL" if n == 1 else "UNCONFIRMED" if answered else "UNKNOWN"
         ctx = []
-        try:
-            ctx += self.concept_news(c)
-        except Exception:
-            pass
-        ctx += self.theme_trending_categories(c)
+        if not cheap:
+            try:
+                ctx += self.concept_news(c)
+            except Exception:
+                pass
+            ctx += self.theme_trending_categories(c)
         src = c.get("sources") or []
         onchain = {"trending": sorted({s.split("_", 1)[1] for s in src if s.startswith("trending_")}, key=lambda w: ["5m", "1h", "6h", "24h"].index(w) if w in ("5m", "1h", "6h", "24h") else 9),
                    "new_pool": any(s.startswith("new_p") for s in src), "categories": [s[4:] for s in src if s.startswith("cat:")]}
         return {"status": status, "count": n, "providers": providers, "sources": matches, "context": ctx, "onchain": onchain,
-                "answered": answered, "failed": dict(self.failed), "skipped": skipped, "checked_at": self.now.isoformat()}
+                "answered": answered, "failed": dict(self.failed), "skipped": skipped, "checked_at": self.now.isoformat(), "sig_v": SIG_V}
 
     def theme_trending_categories(self, c):
         d = self._cget("cg:trending", TTL["lists"])
@@ -377,37 +421,73 @@ class Sources:
         return out[:2]
 
 
-def confirm_rows(store, client, rows: list[dict], scan_id=None, max_checks: int = 10, min_score: float = 35.0, ttl_min: float = 45, log=print) -> dict:
-    """Check the best rows of a scan (cached, so steady-state costs few calls). Sets r['confirmation'] on every row that has one
-    (fresh or from the last stored check). Returns counters. Disabled with SOURCES_ENABLED=false."""
+def recount(res: dict) -> dict:
+    """Recompute providers / count / status from res['sources'] and res['answered'] (after cheap providers were merged into an older check)."""
+    providers = sorted({m["provider"] for m in res.get("sources") or [] if m.get("provider")}, key=PROVIDERS.index)
+    n = len(providers)
+    res["providers"], res["count"] = providers, n
+    res["status"] = "CONFIRMED" if n >= 2 else "PARTIAL" if n == 1 else "UNCONFIRMED" if res.get("answered") else "UNKNOWN"
+    return res
+
+
+def merge_cheap(old: dict | None, cheap: dict) -> dict:
+    """Replace the cheap providers' matches of an older full check with this scan's (they come free from the shared pages)."""
+    if not old:
+        return cheap
+    res = dict(old)
+    res["sources"] = [m for m in old.get("sources") or [] if m.get("provider") not in CHEAP] + cheap["sources"]
+    res["answered"] = sorted((set(old.get("answered") or []) - set(CHEAP)) | set(cheap["answered"]))
+    res["failed"] = {**{k: v for k, v in (old.get("failed") or {}).items() if k not in CHEAP}, **{k: v for k, v in (cheap.get("failed") or {}).items() if k in CHEAP}}
+    res["sig_v"], res["checked_at"] = SIG_V, cheap["checked_at"]
+    return recount(res)
+
+
+def confirm_rows(store, client, rows: list[dict], scan_id=None, max_checks: int = 10, min_score: float = 35.0, ttl_min: float = 45, log=print, top_n: int = 40) -> dict:
+    """Check the best rows of a scan. The first max_checks get every provider (cached); up to top_n get the cheap shared-page providers (Telegram, crypto press,
+    pump.fun) too, at no extra request. Sets r['confirmation'] on every row that has one (fresh or from the last stored check). Returns counters.
+    Disabled with SOURCES_ENABLED=false; the free narrative sources alone with SIGNALS_ENABLED=false."""
     env = os.environ
-    stats = {"checked": 0, "reused": 0, "skipped": 0}
+    stats = {"checked": 0, "reused": 0, "skipped": 0, "cheap": 0}
     if env.get("SOURCES_ENABLED", "true").lower() == "false":
         return stats
     max_checks = int(env.get("SOURCES_MAX_PER_SCAN", max_checks))
+    top_n = int(env.get("SOURCES_TOP_N", top_n))
+    sig_on = env.get("SIGNALS_ENABLED", "true").lower() not in ("0", "false", "no", "off")
+    if sig_on:
+        from . import signals
+        try:
+            stats["signals"] = {k: (v.get("ok"), v.get("n")) for k, v in signals.refresh(store, fetch=True).items()}
+            sig_on = any(ok for ok, _ in stats["signals"].values())           # nothing reachable: no cheap top-ups (they would only say 'unknown')
+        except Exception as e:                              # the free sources must never break a scan
+            log(f"  free narrative sources unavailable: {type(e).__name__}")
     src = Sources(store, client, env)
     from .coinstory import concept_of
     done = 0
-    for r in sorted(rows, key=lambda x: -x["sig"]["score"]):
-        old = store.conf_get(r["token"], max_age_min=ttl_min)
-        if old:
-            r["confirmation"] = old
-            stats["reused"] += 1
-            continue
-        if r["sig"]["score"] < min_score or done >= max_checks:
-            old = store.conf_get(r["token"])
-            if old:
-                r["confirmation"] = old
-            stats["skipped"] += 1
-            continue
+    for i, r in enumerate(sorted(rows, key=lambda x: -x["sig"]["score"])):
+        old = store.conf_get(r["token"])
+        old_fresh = store.conf_get(r["token"], max_age_min=ttl_min)
         e = r.get("enrich") or {}
         cw = concept_of(r.get("name"), r.get("symbol"), r.get("theme_evidence"))
         c = {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "theme": r.get("theme"), "coingecko_coin_id": e.get("coingecko_coin_id"),
              "sources": r.get("sources"), "concept_query": cw["query"] if cw else None, "concept_word": cw["word"] if cw else None}
+        full_ok = old_fresh and old_fresh.get("sig_v") == SIG_V
+        if full_ok or r["sig"]["score"] < min_score or done >= max_checks:
+            if old is not None:
+                r["confirmation"] = old
+            if full_ok:
+                stats["reused"] += 1
+            else:
+                stats["skipped"] += 1
+            if sig_on and i < top_n and r["sig"]["score"] >= min_score:     # the cheap providers are free: refresh them on every one of the top candidates
+                res = merge_cheap(old, src.check(c, cheap=True))
+                store.conf_put(r["token"], scan_id, res)
+                r["confirmation"] = res
+                stats["cheap"] += 1
+            continue
         res = src.check(c)
         store.conf_put(r["token"], scan_id, res)
         r["confirmation"] = res
         stats["checked"] += 1
         done += 1
-    log(f"  confirmation: {stats['checked']} checked, {stats['reused']} reused from cache" + (f", failed sources: {src.failed}" if src.failed else ""))
+    log(f"  confirmation: {stats['checked']} checked, {stats['reused']} reused from cache, {stats['cheap']} topped up with Telegram / press / pump.fun" + (f", failed sources: {src.failed}" if src.failed else ""))
     return stats

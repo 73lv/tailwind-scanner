@@ -26,6 +26,7 @@ from . import mcap as mc
 from .themes import OTHER, VIRAL, evidence_theme
 from . import vamp as vamp_mod
 from . import writeup as wu_mod
+from . import signals as sig_mod
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
 VERSION = 5
@@ -580,6 +581,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         for n_ in news[:2]:
             sources.append({"kind": "news", "label": n_.get("source") or "News", "title": _q(n_["title"], 130), "url": n_["url"], "ago": n_.get("ago")})
     other_conf = [s for s in conf.get("sources") or [] if s.get("kind") != "news"]
+    tg_n, pump_live = (0, 0), False
     for s in other_conf:
         if s.get("provider") in ("coingecko_trending",) and s.get("url"):
             indep.add("trending"); pts += 10; parts.append("CoinGecko lists it as trending (+10)")
@@ -587,6 +589,17 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         elif s.get("provider") == "reddit" and s.get("url"):
             indep.add("reddit"); pts += 6
             sources.append({"kind": "social", "label": "Reddit", "title": _q(s["title"], 120), "url": s["url"], "ago": s.get("ago")})
+        elif s.get("provider") == "telegram":
+            n_ca, n_tk = s.get("n_ca") or 0, s.get("n_ticker") or 0
+            tg_n = (n_ca, n_tk)
+            w_ = 14 if (n_ca + n_tk) >= 3 else 10
+            indep.add("telegram"); pts += w_; parts.append(f"mentioned in {n_ca + n_tk} public Telegram channel{'s' if n_ca + n_tk != 1 else ''} (+{w_})")
+            sources.append({"kind": "social", "label": "Public Telegram", "title": f"{'contract address' if n_ca else 'ticker'} mentioned in {n_ca + n_tk} public channel{'s' if n_ca + n_tk != 1 else ''}",
+                            "url": s.get("url"), "ago": None})
+        elif s.get("provider") == "pumpfun":
+            pump_live = True
+            indep.add("pumpfun"); pts += 4; parts.append("live-streaming on pump.fun (+4)")
+            sources.append({"kind": "social", "label": "pump.fun", "title": s["title"], "url": s.get("url"), "ago": None})
     ctx_news = [s for s in conf.get("context") or [] if s.get("url") and s.get("kind") == "news"]
     live_trend = bool(ctx_news) or theme_label == "RISING" or bool(h and (h.get("metas") or h.get("type") == "META"))
     if ctx_news:
@@ -595,6 +608,26 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
             sources.append({"kind": "context", "label": f"Related news (not about this coin): {s.get('source') or ''}".strip(), "title": _q(s["title"], 120), "url": s["url"], "ago": s.get("ago")})
     elif theme_label == "RISING":
         pts += 6; parts.append("its theme is heating up (+6)")
+
+    # ---- the free narrative sources on the meta keyword / the coin's reference term: Google Trends and the crypto press ------------------
+    meta = wu_mod.meta_of(t["token"], comps or [])
+    from .coinstory import concept_of as _concept_of
+    _cw0 = _concept_of(name, sym)
+    terms = list(dict.fromkeys(x for x in ((meta or {}).get("kw"), (_cw0 or {}).get("word")) if x))
+    trend_hits = [h_ for h_ in (sig_mod.trend_hit(x) for x in terms) if h_]
+    press = [(x, sig_mod.press_hits(x, now=now)) for x in terms]
+    press = [(x, ph) for x, ph in press if ph]
+    if trend_hits:
+        indep.add("trends"); pts += 8; live_trend = True
+        parts.append(f"Google searches for “{trend_hits[0]['term']}” are rising (+8)")
+        sources.append({"kind": "trend", "label": "Google Trends", "title": f"“{trend_hits[0]['term']}” in the trending search “{trend_hits[0]['query']}”" + (f" ({trend_hits[0]['traffic']} searches)" if trend_hits[0].get("traffic") else ""),
+                        "url": "https://trends.google.com/trending", "ago": None})
+    if press:
+        indep.add("press"); pts += 6; live_trend = True
+        names_ = ", ".join(dict.fromkeys(p_["source"] for _, ph in press for p_ in ph))
+        parts.append(f"crypto press is covering “{press[0][0]}” ({names_}) (+6)")
+        p0 = press[0][1][0]
+        sources.append({"kind": "context", "label": f"Press on the {press[0][0]} meta (not about this coin): {p0['source']}", "title": _q(p0["title"], 120), "url": p0["url"], "ago": None})
 
     # ---- the narrative feed -----------------------------------------------------------------------------------------------
     hint_risk = bool(h and h.get("risk") and not h.get("faded"))
@@ -645,8 +678,8 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     # the strength needs a real story: links alone are 'thin', and only a catalyst, news, a tracked coin or a description gets past that
     has_core = bool(tw or nw or (h and h.get("level") == "strong" and not hint_risk) or (desc and len(desc) >= 40) or (site and (site_desc or site_title)))
     # a story needs a catalyst: links and a description make a coin 'thin' (it exists), only a cited post, news, a tracked coin or a live trend make it 'emerging'
-    has_catalyst = bool(tw or nw or ctx_news or "trending" in indep or (h and h.get("level") == "strong" and not hint_risk and not h.get("faded")))
-    fresh_cat = bool(fresh_tw or (nw and nw["age_h"] is not None and nw["age_h"] <= 48) or "trending" in indep or (h and h.get("level") == "strong" and h.get("confirms")))
+    has_catalyst = bool(tw or nw or ctx_news or trend_hits or press or "trending" in indep or (h and h.get("level") == "strong" and not hint_risk and not h.get("faded")))
+    fresh_cat = bool(fresh_tw or (nw and nw["age_h"] is not None and nw["age_h"] <= 48) or "trending" in indep or trend_hits or press or (h and h.get("level") == "strong" and h.get("confirms")))
     strength = ("STRONG" if pts >= 50 and has_core and has_catalyst and fresh_cat and len(indep) >= 2 else
                 "EMERGING" if pts >= 30 and has_core and has_catalyst else "THIN" if pts >= 10 else "NONE")
     if hint_risk and strength in ("STRONG", "EMERGING"):
@@ -672,6 +705,14 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         trend.append(f"{n_fresh} fresh headlines")
     if any((_age(c_) or 99) <= 24 for c_ in ctx_news):
         trend.append("news in the last 24h about what the name references")
+    if trend_hits:
+        trend.append(f"Google searches for “{trend_hits[0]['term']}” rising")
+    if press:
+        trend.append(f"crypto press covering “{press[0][0]}”")
+    if sum(tg_n) >= 3:
+        trend.append(f"mentioned in {sum(tg_n)} public Telegram channels")
+    if pump_live:
+        trend.append("live on pump.fun")
     if dex.get("boosts"):
         trend.append("DexScreener boost (paid, so only a weak signal)")
     hc_ = jup.get("holder_change_1h")
@@ -761,18 +802,28 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     drivers = None                                  # who is pushing the coin is not part of the thesis; the cited post sits in the sources
     # ---- the three blocks: Narrative / Lead / Thesis (see writeup.py) -----------------------------------------------------------
     def _tag(*cands):
-        for c_ in cands:
+        """The coin's own slogan, only when it is punchy (2 to 8 words, not a definition or a feature list). Descriptions are never pasted.
+        A page title counts only as 'Name — slogan' (a bare title is just a name)."""
+        for i_, c_ in enumerate(cands):
             c_ = _clean(c_, 200) if c_ else ""
+            raw_ = c_
+            for w_ in {name, sym}:                                   # 'PQC — The cat that survives' -> 'The cat that survives'
+                if w_:
+                    c_ = re.sub(rf"^\s*{re.escape(w_)}\s*[-–—|:·]\s*|\s*[-–—|:·]\s*{re.escape(w_)}\s*$", "", c_, flags=re.I)
+            if i_ == len(cands) - 1 and c_ == raw_:                  # the last candidate is the page title
+                continue
             m_ = re.match(r"(.+?[.!?])(\s|$)", c_)
             c_ = (m_.group(1) if m_ else c_).strip(" .!")
-            if len(c_) >= 8 and not re.search(r"https?://|\.com\b|meme ?(coin|token)", c_, re.I) and norm_ne(c_, name, sym):
-                return c_ if len(c_) <= 70 else c_[:70].rsplit(" ", 1)[0].rstrip(",;:-")
+            if wu_mod.punchy(c_) and norm_ne(c_, name, sym) and not re.search(r"meme ?(coin|token)", c_, re.I):
+                return c_
         return None
     def norm_ne(c_, n_, s_):
         k = re.sub(r"[^a-z0-9]", "", c_.lower())
         return k not in (re.sub(r"[^a-z0-9]", "", (n_ or "").lower()), re.sub(r"[^a-z0-9]", "", (s_ or "").lower()))
     tagline = _tag(site_desc, desc, site_title)
-    meta = wu_mod.meta_of(t["token"], comps or [])
+    descriptor = wu_mod.THEME_DESC.get((et_view or {}).get("theme")) if et_view else None
+    meta_extra = [wu_mod.trend_line(h_) for h_ in trend_hits[:1]] + [wu_mod.press_line(x, ph) for x, ph in press[:1]]
+    coin_extra = [wu_mod.tg_line(*tg_n)] + (["Live-streaming on pump.fun."] if pump_live else [])
     post = {"text": _tidy_post(tw["text"], 150)} if tw else None
     own = (tw["handle"].lower() in [x.lower() for x in prof_handles]) if (tw and tw.get("handle") and prof_handles) else None
     foll = ((rec or {}).get("followers") or {}).get((tw or {}).get("handle", "").lower()) if tw else None
@@ -781,8 +832,8 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         narr_txt = first + (" " + what if what else "")
     else:
         narr_txt, first = wu_mod.narrative(name, tagline, meta, sym, post, _q(nw["title"], 150).strip("“”") if (nw and not tw) else None, (nw or {}).get("source"),
-                                           own, foll, (tw or {}).get("handle"), strength)
-        if not tw and not nw and not tagline and not meta and what:      # nothing but a topic hint: say so, labelled
+                                           own, foll, (tw or {}).get("handle"), strength, descriptor, meta_extra, coin_extra)
+        if not tw and not nw and not tagline and not meta and what and not (desc or site_desc or site_title):      # nothing but a topic hint: say so, labelled
             narr_txt = first = what
     dex_ = rec.get("dex") if rec else None
     rug = rec.get("rug") if rec else None
@@ -813,7 +864,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     wu = {"narrative": narr_txt, "first": first, "lead": lead_txt, "thesis": None}
     out = {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
             "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
-            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "metrics")}, "vm": vm}}
+            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "free_signals": {"trends": trend_hits[:1], "press": [{"term": x, "sources": [p_["source"] for p_ in ph]} for x, ph in press[:1]], "telegram": {"ca": tg_n[0], "ticker": tg_n[1]}, "pumpfun": pump_live}, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "metrics")}, "vm": vm}}
     finish_writeup(out, None)
     return out
 
@@ -844,6 +895,23 @@ def comp_extra(name: str, symbol: str, rec: dict | None, conf: dict | None = Non
     return {"kw": wu_mod.keywords(name, symbol, texts), "cat": cat or None}
 
 
+_SIG_LOADED = {"t": 0.0}
+
+
+def load_signals(store, fetch: bool = False) -> dict:
+    """Free narrative sources (Trends, press RSS, Telegram, pump.fun) into signals.STATE. Cache-only unless fetch=True (the scanner); re-read at most once a minute."""
+    if os.environ.get("SIGNALS_ENABLED", "true").lower() in ("0", "false", "no", "off"):
+        return {}
+    if not fetch and time.time() - _SIG_LOADED["t"] < 60 and sig_mod.STATE.get("status"):
+        return sig_mod.STATE["status"]
+    try:
+        st = sig_mod.refresh(store, fetch=fetch)
+        _SIG_LOADED["t"] = time.time()
+        return st
+    except Exception:
+        return {}
+
+
 def backdrop(store, ttl_s: float = 1800.0) -> dict:
     """BTC / SOL 24h change from CoinGecko's public price endpoint, cached in the store (one call per half hour). Sets writeup.BACKDROP."""
     b = None
@@ -857,6 +925,7 @@ def backdrop(store, ttl_s: float = 1800.0) -> dict:
                 store.src_put("backdrop", b)
     except Exception:
         b = None
+    load_signals(store)
     wu_mod.BACKDROP.clear()
     wu_mod.BACKDROP.update(b or {})
     return b or {}

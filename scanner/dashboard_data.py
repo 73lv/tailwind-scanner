@@ -272,6 +272,14 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
             store.conf_put(token, sid, conf)
         except Exception:
             conf = None
+    if conf is not None and os.environ.get("SIGNALS_ENABLED", "true").lower() not in ("0", "false", "no", "off"):
+        try:                                           # Telegram / press / pump.fun come free from the cached shared pages: always show the current ones
+            lore_mod.backdrop(store)
+            cw_ = concept_of(r[3], r[2])
+            conf = confirm_mod.merge_cheap(conf, confirm_mod.Sources(store, lc).check({"token": token, "symbol": r[2], "name": r[3], "theme": c["theme"], "sources": d.get("sources"),
+                                                                                      "concept_query": cw_ and cw_["query"], "concept_word": cw_ and cw_["word"]}, cheap=True))
+        except Exception:
+            pass
     cap_v, cap_k = mc.of_detail(d)
     tv = {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
           "price": r[8], "fdv": d.get("fdv"), "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": mc.status(cap_v), "cap_tier": mc.tier(cap_v), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,

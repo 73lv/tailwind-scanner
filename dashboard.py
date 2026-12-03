@@ -109,6 +109,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(token_detail(store, self.server.client, m.group(1), live=not public()))
                 finally:
                     store.db.close()
+            if u.path == "/api/sources":                       # which free narrative sources this server can reach (one request each, cached 10 minutes)
+                import time as _t
+                from scanner import signals as _sg
+                c_ = getattr(self.server, "_probe", None)
+                if not c_ or _t.time() - c_[0] > 600:
+                    c_ = self.server._probe = (_t.time(), _sg.probe())
+                return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "attribution": "Google Trends RSS, public Telegram previews, crypto press RSS, pump.fun"})
             if u.path == "/api/rotation":
                 store = Store(self.server.db_path)
                 try:
