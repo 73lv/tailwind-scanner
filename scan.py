@@ -60,6 +60,7 @@ def run(args, store: Store, quiet=False):
     rows, now = collect(client, top_pages=args.top_pages, category_ids=disc, log=log)
     for r in rows:
         r["sig"] = score_pool(r)
+        r["ca"] = r["token"]                              # contract address = the TOKEN mint (not the pool address, which is r["pool"])
     pool = [r for r in rows if r["liq"] >= args.min_liq]
     dropped = len(rows) - len(pool)
     pool.sort(key=lambda r: r["sig"]["score"], reverse=True)
@@ -105,14 +106,14 @@ def run(args, store: Store, quiet=False):
 
     log("\nTOP SIGNALS")
     dlabel = f"Δ{args.lookback}m"
-    log(f"{'#':>2} {'Token':<13}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  {'Theme':<20} Flags")
+    log(f"{'#':>2} {'Token':<13}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  {'Theme':<20} {'Flags':<26} CA (token mint)")
     for i, r in enumerate(pool[:args.top], 1):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
         log(f"{i:>2} {r['symbol'][:12]:<13}{s['score']:>6.1f} {arrow(dv) if r.get('velocity') else '-':>5} {s['stage']:<9}{age_str(r['age_h']):>6} "
             f"{money(r['liq']):>8} {money(r['vol']['h1']):>8} {m['vol_accel_15m_vs_1h']:>6.2f} "
-            f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {r['theme'][:20]:<20} {','.join(s['flags'])}")
+            f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {r['theme'][:20]:<20} {','.join(s['flags'])[:26]:<26} {r['ca']}")
     if args.explain:
         log("\nIN PLAIN WORDS")
         for n in themes_ranked[:3]:
@@ -161,18 +162,18 @@ def write_md(path, out, pool, narr, cats, now, args):
     if cats:
         L += ["", "## CoinGecko category momentum", "| Category | Theme | Vol 1h chg | Vol 6h chg | 24h volume |", "|--|--|--|--|--|"]
         L += [f"| {c['name']} | {category_theme(c['id'], c['name']) or '-'} | {c['vol_chg_h1']:+.0f}% | {c['vol_chg_h6']:+.0f}% | {money(c['h24_volume'])} |" for c in cats[:5]]
-    L += ["", "## Signals", "| # | Token | Theme | Score | Δ | Stage | Age | Liquidity | Vol 1h | Vol accel | Buy% 15m | Top10 holders | Flags |",
-          "|--|--|--|--|--|--|--|--|--|--|--|--|--|"]
+    L += ["", "## Signals", "| # | Token | CA (token mint) | Theme | Score | Δ | Stage | Age | Liquidity | Vol 1h | Vol accel | Buy% 15m | Top10 holders | Flags |",
+          "|--|--|--|--|--|--|--|--|--|--|--|--|--|--|"]
     for i, r in enumerate(pool[:args.top], 1):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
-        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | {r['theme']} | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
+        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | `{r['ca']}` | {r['theme']} | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
                  f"{money(r['liq'])} | {money(r['vol']['h1'])} | {m['vol_accel_15m_vs_1h']} | {m['buy_ratio_15m']*100:.0f}% | {t10} | {', '.join(s['flags'])} |")
     L += ["", "## Thesis and narrative (top signals)"]
     for r in pool[:min(args.top, 5)]:
         th = r["thesis"]; p = th["profile"]
-        L += ["", f"### {r['symbol']} · {th['conviction']}", f"*{th['headline']}*", "",
+        L += ["", f"### {r['symbol']} · {th['conviction']}", f"*{th['headline']}*", "", f"**CA (token mint):** `{r['ca']}`", "",
               "**What it is:** " + (p.get("description") or "no description in CoinGecko token info")
               + (" · " + ", ".join(p["websites"]) if p.get("websites") else "") + (f" · X @{p['twitter']}" if p.get("twitter") else "")
               + (f" · Telegram @{p['telegram']}" if p.get("telegram") else "") + (f" · categories: {', '.join(p['categories'])}" if p.get("categories") else "")

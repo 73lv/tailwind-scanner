@@ -56,7 +56,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
                         "FROM signals WHERE scan_id=? ORDER BY score DESC LIMIT ?", (sid, top)):
         d = _j(r[14], {})
-        sigs.append({"token": r[0], "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
+        sigs.append({"token": r[0], "ca": r[0], "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
                      "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
                      "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"),
@@ -122,7 +122,7 @@ def token_detail(store, client, token: str) -> dict:
     tv = {"token": token, "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
           "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
           "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "velocity": trow[0]["velocity"]}
-    return {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
+    return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11],
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
             "summary": explain_signal(tv), "thesis": build_thesis(tv, allnarr),

@@ -48,6 +48,7 @@ def test_bull_bear_confirm_invalidate_use_real_numbers():
     assert th["conviction"] == "HIGH"
     assert th["headline"].startswith("HIGH · EARLY · Tech / AI #2/3 RISING · 2.0x vol pace, 64% buys")
     assert "Not financial advice" in th["disclaimer"]
+    assert th["ca"] == "TOK1" and "CA (token mint): TOK1" in thesis_text(th)
 
 
 def test_risks_flags_and_conviction_rules():

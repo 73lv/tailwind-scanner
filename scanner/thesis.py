@@ -229,7 +229,7 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
         bits.append(", ".join(mom))
     bits.append("risks: " + ", ".join(flags[:2]) if flags else "no flags")
 
-    return {"token": t.get("token"), "symbol": sym, "headline": " · ".join(bits), "conviction": conv, "conviction_basis": basis,
+    return {"token": t.get("token"), "ca": t.get("token"), "symbol": sym, "headline": " · ".join(bits), "conviction": conv, "conviction_basis": basis,
             "profile": prof, "narrative": nv, "bull": bull, "bear": bear, "confirm": confirm, "invalidate": inval,
             "inputs": {"score": t["score"], "stage": t["stage"], "age_h": age_h, "liq": liq, "vol_accel_15m_vs_1h": va, "buy_ratio_15m": b15,
                        "top10_pct_ex_lp": t10, "flags": flags},
@@ -239,7 +239,7 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
 def thesis_text(th: dict) -> str:
     """Plain-text block (CLI --explain and the markdown report)."""
     p = th["profile"]
-    L = [f"{th['symbol']}: {th['headline']}", f"  What it is: {p.get('name') or th['symbol']}"
+    L = [f"{th['symbol']}: {th['headline']}", f"  CA (token mint): {th.get('ca') or 'unknown'}", f"  What it is: {p.get('name') or th['symbol']}"
          + (f" - {p['description']}" if p.get("description") else " - no description in CoinGecko token info")
          + (f" | {', '.join(p['websites'])}" if p.get("websites") else "")
          + (f" | X @{p['twitter']}" if p.get("twitter") else "") + (f" | Telegram @{p['telegram']}" if p.get("telegram") else "")

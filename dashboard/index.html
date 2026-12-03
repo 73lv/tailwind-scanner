@@ -56,6 +56,10 @@ td.th{text-align:left;white-space:nowrap;max-width:440px;overflow:hidden;text-ov
 .thesis .sec>b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
 .thesis ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#c8d0df}.thesis li{margin:2px 0}
 .thesis .g b{color:var(--acc)}.thesis .r b{color:var(--bad)}
+.ca{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.ca button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:1px 7px;font-size:11px;cursor:pointer}.ca button:hover{border-color:var(--acc2)}
+.cafull{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:#c8d0df;background:#0b0e14;border:1px solid var(--line);border-radius:7px;padding:6px 8px;margin:6px 0;display:flex;gap:8px;align-items:center}
+.cafull button{flex:none;background:var(--acc);color:#05220f;border:0;border-radius:6px;padding:3px 10px;font-weight:700;font-size:11px;cursor:pointer}
 .say{font-size:12.5px;color:#b9c2d3;margin-top:9px;line-height:1.45}
 .note{margin-top:18px;padding:12px 14px;border:1px solid #3d3012;background:#1c1810;color:#e8d9a8;border-radius:10px;font-size:13px}
 footer{position:fixed;bottom:0;left:0;right:0;background:rgba(11,14,20,.95);border-top:1px solid var(--line);padding:9px 24px;display:flex;gap:18px;font-size:12px;color:var(--mut);z-index:4}
@@ -119,10 +123,10 @@ function render(){
   if(d.categories.length){h+=`<h2>CoinGecko category momentum <span class="mut" style="text-transform:none;letter-spacing:0">(all networks, 24h vol &gt; $1M)</span></h2><div class="cats">`+
     d.categories.map(c=>`<div class="cat"><div class="mut">${esc(c.name)}${c.theme?` <span class="chip" style="cursor:default;font-size:11px">→ ${esc(c.theme)}</span>`:""}</div><div class="v">${c.vol_chg_h1>=0?"+":""}${Math.round(c.vol_chg_h1)}%<span class="mut" style="font-size:12px;font-weight:400"> vol 1h</span></div><div class="mut" style="font-size:12px">6h ${c.vol_chg_h6>=0?"+":""}${Math.round(c.vol_chg_h6)}% · 24h ${money(c.h24_volume)}</div></div>`).join("")+`</div>`;}
   h+=`<h2>Top signals <span class="mut" style="text-transform:none;letter-spacing:0">(click a row for the chart and risk detail)</span></h2>
-  <div style="overflow:auto"><table><thead><tr><th>#</th><th>Token</th><th class="th">Theme</th><th>Score</th><th>Δ${d.velocity_meta.lookback_min}m</th><th>Stage</th><th>Age</th><th>Liquidity</th><th>Vol 1h</th><th>Vol accel</th><th>Buy% 15m</th><th>1h</th><th>Top-10 holders</th><th class="fl">Risk flags</th><th class="th">Thesis</th></tr></thead><tbody>`;
+  <div style="overflow:auto"><table><thead><tr><th>#</th><th>Token</th><th class="th">CA</th><th class="th">Theme</th><th>Score</th><th>Δ${d.velocity_meta.lookback_min}m</th><th>Stage</th><th>Age</th><th>Liquidity</th><th>Vol 1h</th><th>Vol accel</th><th>Buy% 15m</th><th>1h</th><th>Top-10 holders</th><th class="fl">Risk flags</th><th class="th">Thesis</th></tr></thead><tbody>`;
   d.signals.forEach((s,i)=>{const m=s.metrics||{},e=s.enrich||{};
     const t10=e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp.toFixed(0)+"%":"-";
-    h+=`<tr onclick="openD('${s.token}')" title="${esc(s.summary||"")}"><td class="mut">${i+1}</td><td><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,18))}</span></td><td class="th" style="max-width:150px" title="${esc((s.theme_evidence||[]).join(", "))}">${esc(s.theme||"")}</td>
+    h+=`<tr onclick="openD('${s.token}')" title="${esc(s.summary||"")}"><td class="mut">${i+1}</td><td><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,18))}</span></td><td class="th">${caShort(s.ca)}</td><td class="th" style="max-width:150px" title="${esc((s.theme_evidence||[]).join(", "))}">${esc(s.theme||"")}</td>
     <td><span class="sc"><b>${s.score.toFixed(1)}</b><i style="width:${s.score*0.6}px"></i></span></td><td>${tvel(s.velocity)}</td><td><span class="badge ${s.stage}">${s.stage}</span></td>
     <td>${age(s.age_h)}</td><td>${money(s.liq)}</td><td>${money(s.vol_h1)}</td><td>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</td><td>${Math.round((m.buy_ratio_15m??0)*100)}%</td>
     <td class="${s.chg_h1>=0?"pos":"neg"}">${s.chg_h1>=0?"+":""}${Math.round(s.chg_h1)}%</td><td>${t10}</td><td class="fl">${flags(s.flags)||'<span class="mut">none</span>'}</td>
@@ -131,6 +135,12 @@ function render(){
   <div class="note"><b>Not financial advice. Paper trade first.</b> Scores are transparent heuristics (volume acceleration, txn growth, buy pressure, liquidity, participation, age, trend, minus risk penalties), not predictions. Memecoins can go to zero. Top-10 holder share excludes LP wallets and shows “-” when the token supply is not yet known.</div>`;
   $("#main").innerHTML=h; $("#ref").textContent="auto-refresh 30s · updated "+new Date().toLocaleTimeString("en-GB",{timeZone:"Africa/Lagos"});
 }
+function shortCA(c){return c&&c.length>12?c.slice(0,4)+"…"+c.slice(-4):(c||"")}
+async function copyCA(ev,ca){ev.stopPropagation();const b=ev.currentTarget;let ok=true;
+  try{await navigator.clipboard.writeText(ca)}catch(e){const t=document.createElement("textarea");t.value=ca;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(x){ok=false}t.remove()}
+  const o=b.textContent;b.textContent=ok?"copied":"copy failed";setTimeout(()=>b.textContent=o,1200)}
+function caShort(ca){return ca?`<span class="ca" title="${esc(ca)}">${esc(shortCA(ca))}<button onclick="copyCA(event,'${esc(ca)}')">copy</button></span>`:""}
+function caFull(ca){return ca?`<div class="cafull"><span><span class="mut">CA (token mint)</span><br><span id="cafull">${esc(ca)}</span></span><button onclick="copyCA(event,'${esc(ca)}')">copy</button></div>`:""}
 function ul(a){return `<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`}
 function safeUrl(u){return typeof u==="string"&&/^https?:\/\//i.test(u)?u:null}
 function thesisBox(t){ if(!t) return "";
@@ -139,7 +149,7 @@ function thesisBox(t){ if(!t) return "";
     p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean);
   const sib=(n.siblings||[]).map(x=>x.token?`<span class="chip" onclick="openD('${esc(x.token)}')">${esc(x.symbol)}<em>${Math.round(x.score)} ${esc(x.stage.toLowerCase())}</em></span>`:"").join("");
-  return `<div class="thesis"><h4>Thesis</h4>
+  return `<div class="thesis"><h4>Thesis <span style="text-transform:none;letter-spacing:0;font-weight:400">· CA ${caShort(t.ca)}</span></h4>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${esc(t.conviction)}" title="Conviction label from the score and flags - not a prediction">${esc(t.conviction)} conviction</span><span class="mut" style="font-size:12px">${esc((t.conviction_basis||[]).join("; "))}</span></div>
   <div class="hl">${esc(t.headline)}</div>
   <div class="sec"><b>What it is</b><div style="font-size:12.5px;line-height:1.5">${p.description?esc(p.description):`<span class="mut">No description in CoinGecko token info.</span>`}</div>
@@ -172,6 +182,7 @@ async function openD(tok){ history.replaceState(null,"","#t="+tok); $("#drawer")
   const subs=Object.entries(sub).map(([k,v])=>`<div><span>${esc(k.replace("_"," "))}</span><span class="b"><i style="width:${v*100}%"></i></span><span>${Math.round(v*100)}</span></div>`).join("");
   $("#dbody").innerHTML=`<div style="display:flex;gap:10px;align-items:center"><div class="nm" style="font-size:22px">${esc(d.symbol)}</div><span class="badge ${d.stage}">${d.stage}</span><div class="sp"></div><div class="score" style="margin-right:30px">${d.score.toFixed(1)}</div></div>
   <div class="mut" style="margin-bottom:8px">${esc(d.name||"")} · ${age(d.age_h)} old</div>
+  ${caFull(d.ca)}
   ${thesisBox(d.thesis)}
   <div class="box" style="margin-top:4px"><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">In plain words</div><div style="font-size:13px;line-height:1.5">${esc(d.summary||"")}</div></div>
   <div class="mut" style="font-size:12px">Price, 5m candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""} · pool OHLCV</div>${candles(c)}
