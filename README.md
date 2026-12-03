@@ -1,23 +1,44 @@
 # Tailwind
 
-**Tailwind** is a Solana memecoin **early-narrative scanner** built for the CoinGecko API x Superteam *Long Tail* hackathon (Trading track).
-It watches CoinGecko's onchain data for Solana, scores every token with a transparent 0-100 signal, groups tokens into a small set of broad **narrative themes**
-(Animal, Tech / AI, Politics / Celebrity, Holiday / Seasonal, Gaming / Anime, Finance / DeFi, Culture / Memes), and shows which themes are *accelerating* compared with 30 minutes ago, so a
-trader can spot a narrative **before it peaks**. Risk is never hidden: each signal carries flags (thin liquidity, bot-like flow, holder
-concentration, mint/freeze authority, already overextended...). Built for paper trading first: a paper-trade ledger with live
-Jupiter quotes, a backtester that measures what the signal actually did after it fired, and a plain-language summary for every signal, and a **thesis + narrative** for every coin it picks up.
+**Tailwind** is a Solana memecoin **early-narrative scanner** for the CoinGecko API x Superteam *Long Tail* hackathon (Trading track): it shows which narrative is heating up *before* it peaks, and what could go wrong with every coin it picks.
+
+## Why Tailwind wins
+
+**The problem.** Solana launches thousands of memecoins a day. By the time a single coin trends on a chart, the money that made it trend is already in. Traders chase coins one at a time, with no way to tell a real narrative from a one-off pump, and the risk (thin liquidity, concentrated holders, mint authority) is buried in five different tabs.
+
+**The insight.** Memecoins move in *narratives*: animals, AI, politics, holidays. Narratives rotate in waves, and the **theme heats up before its biggest coins do**. Detecting the rotation early beats chasing individual coins, and a coin only deserves attention if its narrative is accelerating *and* its risk checks out.
+
+**What Tailwind does**
+- **Sees the rotation.** Every 5 minutes it groups Solana tokens into 7 broad themes (one primary theme per coin) and shows which theme is **heating or cooling** against 30 minutes ago, as a live heat strip plus a score sparkline per theme.
+- **Explains every coin.** Each pick gets a transparent 0-100 score, a conviction label (HIGH / MEDIUM / LOW / AVOID), a thesis with bull case, bear case and exactly what would **confirm or invalidate** it, the full token contract address, and every risk flag in plain words. No LLM, no invented facts.
+- **Alerts and proves itself.** Optional alerts (Telegram first; Discord, webhook, X) fire when a coin crosses the bar, upgrades, or its theme turns RISING, and follow up when the thesis is invalidated or confirmed. A paper-trade ledger with live Jupiter quotes and an honest backtester show what the signal actually did. Dry-run by default, no wallet, no signing.
+
+**How it uses the CoinGecko API.** CoinGecko is the product, not a decoration: onchain `trending_pools`, `new_pools` and `pools` find candidates; `categories` and `categories/{id}/pools` drive narrative discovery and the category momentum panel; `tokens/{addr}/info` and `top_holders` power the risk checks and the thesis; pool `ohlcv` draws the candles and feeds the backtest; `simple/token_price` marks paper trades; `/key` reports plan and credits. Every API call is served by CoinGecko and each scan says so ([endpoint table below](#how-coingecko-api-is-used)).
 
 > **Data by Coingecko API.** Not financial advice. Paper trade first.
 
-![Tailwind overview](docs/screenshots/01-overview.png)
+## The dashboard (no build step, Python stdlib only)
+Five tabs, deep-linkable through the URL hash (`#tab=tokens&chip=trending`, `#t=<token mint>` opens a coin):
 
-| Narratives, category momentum and ranked signals | Token detail: Thesis (narrative, bull/bear, confirm/invalidate), candles, score history, holder risk |
+| Tab | What you get | Filter chips |
+|---|---|---|
+| **Narratives** | hero strip (top rising theme + top 3 coins), the **narrative rotation heat strip** (green = heating, red = cooling, per scan), theme cards with sparklines, CoinGecko category momentum | Rising, Cooling, New, one per theme |
+| **Tokens** | sortable signals table: score, conviction, stage, liquidity, volume acceleration, holders, risk flags, CA with copy button; click a row for the thesis drawer | filter icon (theme, conviction, stage, min liquidity, max age), Trending, New, Most held, High conviction, Low risk, per theme |
+| **☆ Watchlist** | starred coins with price change since you starred them (stored in your browser only) | Up / Down since starred |
+| **Alerts** | the alert feed: Telegram-style preview with buttons, plus Discord / webhook / X renderings, DRY-RUN badges; a live preview of the next alert when the feed is empty | New signal, Upgrade, Theme rising, Confirmed, Invalidated |
+| **Paper trades** | ledger with live P&L and the signal backtest | Open, Closed, Winners, Losers |
+
+Responsive: tables scroll horizontally on phones with the star and token columns pinned; loading skeletons and empty states everywhere.
+
+![Narratives and the rotation heat strip](docs/screenshots/01-narratives-rotation.png)
+
+| Tokens: filterable signals table | Token thesis drawer |
 |---|---|
-| ![signals](docs/screenshots/02-signals-risk-flags.png) | ![token detail](docs/screenshots/03-token-detail.png) |
+| ![tokens](docs/screenshots/02-tokens-signals.png) | ![thesis](docs/screenshots/03-token-thesis.png) |
 
-| Paper-trade ledger and signal backtest |
-|---|
-| ![ledger and backtest](docs/screenshots/04-ledger-backtest.png) |
+| Alerts (dry-run, Telegram preview) | Paper trades and backtest | Mobile |
+|---|---|---|
+| ![alerts](docs/screenshots/04-alerts-telegram.png) | ![paper](docs/screenshots/05-paper-backtest.png) | ![mobile](docs/screenshots/06-mobile.png) |
 
 ## What it does
 1. **Collects** Solana pools: trending (5m/1h/6h/24h), new pools, top by volume, plus pools from the hottest CoinGecko onchain *categories*.
@@ -26,7 +47,7 @@ Jupiter quotes, a backtester that measures what the signal actually did after it
    holder concentration (excluding LP wallets) and CoinGecko categories.
 4. **Groups** every token into exactly **one broad theme** (see below) and scores each theme: rank, score, volume acceleration, share of early tokens, velocity.
 5. **Remembers** every scan in SQLite, so narratives and tokens get **velocity**: score / volume / member change vs ~30 min ago (`RISING`, `STEADY`, `COOLING`, `NEW`). Velocity only appears when real history exists.
-6. **Shows** it all in a local dashboard that auto-refreshes, with per-token 5-minute candles from CoinGecko pool OHLCV.
+6. **Shows** it all in a local five-tab dashboard (Narratives with a rotation heat strip, Tokens, Watchlist, Alerts, Paper trades) that auto-refreshes, with per-token 5-minute candles from CoinGecko pool OHLCV.
 7. **Explains** every signal and narrative in plain words ("In plain words"), built from deterministic templates over the same numbers. No LLM, no invented facts.
 8. **Paper trades**: open a paper position from any token (size in USD or SOL, take-profit / stop-loss / max hold). Tailwind shows a live, read-only
    Jupiter quote (SOL -> token: expected out, price impact, route) and a `jup.ag` link. Positions are marked to market with CoinGecko token prices
@@ -150,7 +171,7 @@ Unknown holder data (very new tokens, or supply not yet known) is shown as `-` a
 
 ## Layout
 `scan.py` CLI + watcher · `dashboard.py` + `dashboard/index.html` web UI · `scanner/` (`client.py` API, `collect.py`, `scoring.py`, `narratives.py`, `enrich.py`,
-`categories.py`, `store.py` SQLite history, `dashboard_data.py`, `paper.py` ledger, `jupiter.py`, `backtest.py`, `explain.py`, `thesis.py` thesis + narrative context) · `tests/` · `samples/` real output · `docs/screenshots/` · `PLAN.md` build plan.
+`categories.py`, `store.py` SQLite history, `dashboard_data.py`, `paper.py` ledger, `jupiter.py`, `backtest.py`, `explain.py`, `thesis.py` thesis + narrative context, `themes.py`, `alerts.py`, rotation in `dashboard_data.py`) · `tests/` · `samples/` real output · `docs/screenshots/` · `PLAN.md` build plan.
 
 ## Backtest snapshot (honest)
 First real run, 3 Dec 2026, from 18 stored scans over ~80 minutes (01:41-02:58 Lagos, UTC+1), 1-minute CoinGecko OHLCV, net of 1% costs:
