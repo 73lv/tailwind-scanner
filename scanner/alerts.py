@@ -16,6 +16,7 @@ import base64, hashlib, hmac, html, json, os, secrets, time, urllib.parse, urlli
 from datetime import datetime, timezone, timedelta
 from .explain import money, age
 from .jupiter import swap_link
+from . import plain
 
 DISCLAIMER = "Not financial advice. Paper trade first."
 ATTRIB = "Data by CoinGecko API"
@@ -123,6 +124,18 @@ def _conf_view(nv: dict | None) -> dict:
     return {"status": cf.get("status") or "UNKNOWN", "count": cf.get("count", 0), "names": names, "links": links[:2]}
 
 
+def _risk1(v: dict, th: dict) -> str:
+    """The single most relevant risk, in plain words (first real risk from the detail-panel list)."""
+    try:
+        t = {"metrics": v["metrics"], "enrich": v["enrich"], "flags": v["flags"], "liq": v["liq"], "age_h": v["age_h"], "stage": v["stage"],
+             "chg_h1": v["chg"].get("h1"), "vol_h1": v["vol"].get("h1")}
+        rk = plain.plain_view(v["narrative"], th, t)["risks"] if v.get("narrative") else []
+    except Exception:
+        rk = []
+    rk = [r for r in rk if not r.startswith("Coins like this")]
+    return rk[0] if rk else "Coins like this can go to zero."
+
+
 def make_card(v: dict, cfg: Config | None = None) -> dict:
     th, m, e, chg, vol = v["thesis"], v["metrics"], v["enrich"], v["chg"], v["vol"]
     cfg = cfg or Config({})
@@ -147,6 +160,10 @@ def make_card(v: dict, cfg: Config | None = None) -> dict:
             "headline": th["headline"],
             "story": list((v.get("narrative") or {}).get("short") or []), "hook": (v.get("narrative") or {}).get("hook"),
             "confirmation": _conf_view(v.get("narrative")),
+            "conv_label": plain.CONV.get(th["conviction"], th["conviction"]), "stage_label": plain.STAGE.get(v["stage"], v["stage"]),
+            "conf_label": plain.CONF_SHORT.get(((v.get("narrative") or {}).get("confirmation") or {}).get("status") or "UNKNOWN", "— Unconfirmed"),
+            "line": plain.story_line(v["narrative"], {"chg_h1": chg.get("h1"), "age_h": v["age_h"]}) if v.get("narrative") else None,
+            "risk1": _risk1(v, th), "exit1": f"Liquidity falls below {money(liq * 0.6)}" if liq else None,
             "links": {"chart": f"https://www.geckoterminal.com/solana/pools/{v['pool']}" if v.get("pool") else None,
                       "jupiter": swap_link(th["ca"]), "dashboard": f"{cfg.dashboard_url}/#t={th['ca']}"}}
 
@@ -160,48 +177,54 @@ def _esc(x):
     return html.escape(str(x), quote=False)
 
 
+def _norm(c: dict) -> dict:
+    """Fill the plain-English fields on cards stored before they existed (so old alerts can be re-rendered in the current format)."""
+    if c.get("conv_label") and "risk1" in c:
+        return c
+    c = dict(c)
+    st = ((c.get("confirmation") or {}).get("status")) or "UNKNOWN"
+    c.setdefault("conv_label", plain.CONV.get(c.get("conviction"), c.get("conviction") or ""))
+    c.setdefault("stage_label", plain.STAGE.get(c.get("stage"), c.get("stage") or ""))
+    c.setdefault("conf_label", plain.CONF_SHORT.get(st, "— Unconfirmed"))
+    c.setdefault("line", c.get("hook"))
+    c.setdefault("risk1", c.get("bear1") or "Coins like this can go to zero.")
+    c.setdefault("exit1", f"Liquidity falls below {money(c['invalid_liq'])}" if c.get("invalid_liq") else None)
+    return c
+
+
 def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
-    """Rich Telegram HTML + inline buttons. Only <b>, <i>, <code> are used (the dashboard previews them safely)."""
+    """Short Telegram HTML (about 9 lines) + inline buttons: ticker, plain conviction, confirmed badge, one-line story, 3 numbers,
+    one risk, the exit, the full CA. Only <b>, <i>, <code> are used. The full detail sits behind the Dashboard/Chart buttons."""
     x = extra or {}
-    icon = {"new_cross": "🟢", "conviction_up": "🔼", "followup_confirmed": "✅", "followup_invalidated": "🔴"}.get(trigger, "•")
-    title = TITLES.get(trigger, trigger.upper())
-    if trigger == "conviction_up":
-        title += f" {x.get('prev', '?')} → {c['conviction']}"
-    L = [f"{icon} <b>{title} · {_esc(c['symbol'])}</b>", f"<i>{_esc(c['name'] or '')}</i>"]
-    if trigger == "followup_invalidated":
-        L += ["", f"<b>Why:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
-    elif trigger == "followup_confirmed":
-        L += ["", f"<b>Confirmed after {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
-    th_line = f"Theme: <b>{_esc(c['theme'])}</b>"
-    if c["rank"]:
-        th_line += f" #{c['rank']} of {c['of']}"
-        if c["theme_label"]:
-            th_line += f" · {c['theme_label']}" + (f" ({c['theme_delta']:+.1f} pts, vol {c['theme_vol_pct']:+.0f}%)" if c["theme_delta"] is not None and c["theme_vol_pct"] is not None else "")
+    c = _norm(c)
+    icon = plain.CONV_ICON.get({"Strong": "HIGH", "Watch": "MEDIUM", "Weak": "LOW", "Avoid": "AVOID"}.get(c["conv_label"], ""), "•")
     cf = c.get("confirmation") or {"status": "UNKNOWN", "names": [], "links": []}
-    story = [f"<b>Story:</b> {_esc(c['story'][0])}"] if c.get("story") else []
-    if c.get("story") and len(c["story"]) > 1 and c["story"][1]:
-        story.append(f"<b>Why now:</b> {_esc(c['story'][1].removeprefix('Why now: '))}")
-    if cf["status"] == "CONFIRMED":
-        story.append(f"✅ <b>Confirmed by:</b> {_esc(', '.join(cf['names'][:3]))}")
-    elif cf["status"] == "PARTIAL":
-        story.append(f"🟡 <b>Partly confirmed (1 source):</b> {_esc(', '.join(cf['names'][:2]))}")
-    elif cf["status"] == "UNCONFIRMED":
-        story.append("⚪ <b>Unconfirmed:</b> on-chain only, no news or social mentions found")
-    if story:
-        L += [""] + story
-    L += ["", th_line,
-          f"Score <b>{c['score']:.1f}</b> · {c['stage']} · Conviction <b>{c['conviction']}</b>",
-          f"<i>{_esc(c['conviction_basis'])}</i>", "",
-          f"Price 1h {_p(c['chg_h1'], 0, True)} · 6h {_p(c['chg_h6'], 0, True)}",
-          f"Liquidity {money(c['liq'])} · Vol 1h {money(c['vol_h1'])}"
-          + (f" ({c['vol_accel']:.1f}x pace 15m vs 1h)" if c["vol_accel"] is not None else "")
-          + (f" · {c['vol_vs_prior5h']:.1f}x prior-5h avg" if c["vol_vs_prior5h"] is not None else ""),
-          f"Buys {(_p(c['buy15'] * 100) if c['buy15'] is not None else 'n/a')} (15m) · Top-10 holders {_p(c['top10'], 0) if c['top10'] is not None else 'unknown'}"
-          + (f" · {c['holders']} holders" if c["holders"] else "") + f" · Age {age(c['age_h'] or 0)}", ""]
-    if c["bull1"]:
-        L.append(f"<b>Bull:</b> {_esc(c['bull1'])}")
-    L += [f"<b>Bear:</b> {_esc(c['bear1'])}", f"<b>Invalidates:</b> {_esc(c['invalid1'])}", "",
-          "CA (tap to copy):", f"<code>{_esc(c['ca'])}</code>", "", f"<i>{DISCLAIMER} {ATTRIB}.</i>"]
+    badge = c.get("conf_label") or "— Unconfirmed"
+    sym = _esc(c["symbol"])
+    if trigger == "conviction_up":
+        head = f"🔼 <b>{sym} · {plain.CONV.get(x.get('prev'), x.get('prev', '?'))} → {c['conv_label']}</b> · {badge}"
+    elif trigger == "followup_invalidated":
+        head = f"🔴 <b>{sym} · Plan broken</b>"
+    elif trigger == "followup_confirmed":
+        head = f"✅ <b>{sym} · Holding up</b> · {c['conv_label']}"
+    else:
+        head = f"{icon} <b>{sym} · {c['conv_label']}</b> · {badge}"
+    L = [head]
+    story = _esc(c.get("line") or (c.get("hook") or ""))
+    if trigger == "followup_invalidated":
+        L += [f"<b>Why:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
+    elif trigger == "followup_confirmed":
+        L += [f"<b>After {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
+    elif story:
+        L.append(f"<i>{story}</i>")
+    if cf["status"] == "CONFIRMED" and cf.get("names") and trigger not in ("followup_invalidated",):
+        L[-1] += f"\n✅ Confirmed by {_esc(', '.join(cf['names'][:2]))}"
+    L += ["", f"{_p(c['chg_h1'], 0, True)} 1h · {money(c['liq'])} liquidity · " + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]
+    if trigger not in ("followup_invalidated", "followup_confirmed"):
+        L.append(f"⚠️ <b>Risk:</b> {_esc(c.get('risk1') or c['bear1'])}")
+        if c.get("exit1"):
+            L.append(f"🚪 <b>Exit:</b> {_esc(c['exit1'])}")
+    L += ["", f"<code>{_esc(c['ca'])}</code>", f"<i>{DISCLAIMER} {ATTRIB}.</i>"]
     btn = [{"text": "Chart", "url": c["links"]["chart"]}, {"text": "Jupiter quote", "url": c["links"]["jupiter"]},
            {"text": "Dashboard", "url": c["links"]["dashboard"]}]
     rows = [[b for b in btn if b["url"]]]
@@ -213,14 +236,13 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
 def theme_message(t: dict, cfg: Config) -> dict:
     """t: theme dict {name, rank, of, score, velocity, vol_h1, vol_accel, members, top: [{symbol, ca, score, stage}]}"""
     v = t["velocity"]
-    L = [f"🟢 <b>THEME RISING · {_esc(t['name'])}</b>", "",
-         f"Rank #{t['rank']} of {t['of']} · Score <b>{t['score']:.1f}</b> ({v['score_delta']:+.1f} pts vs 30m, volume {v['vol_pct']:+.0f}%)",
-         f"{t['members']} tokens · Vol 1h {money(t['vol_h1'])} · Volume pace {t['vol_accel']:.1f}x · {t['early_share'] * 100:.0f}% early/building", "", "<b>Leaders</b>"]
-    for x in t["top"]:
-        L += [f"{_esc(x['symbol'])} · {x['score']:.0f} · {x['stage']}", f"<code>{_esc(x['ca'])}</code>"]
+    L = [f"🔥 <b>{_esc(t['name'])} is heating up</b>",
+         f"{t['members']} coins · {money(t['vol_h1'])} traded in 1h · score {v['score_delta']:+.1f} vs 30m", "", "<b>Coins to watch</b>"]
+    for x in t["top"][:2]:
+        L += [f"{_esc(x['symbol'])} · {plain.STAGE.get(x['stage'], x['stage'])}", f"<code>{_esc(x['ca'])}</code>"]
     L += ["", f"<i>{DISCLAIMER} {ATTRIB}.</i>"]
     return {"text": "\n".join(L), "parse_mode": "HTML",
-            "buttons": [[{"text": "Dashboard", "url": f"{cfg.dashboard_url}/#narratives"}]]}
+            "buttons": [[{"text": "Dashboard", "url": f"{cfg.dashboard_url}/"}]]}
 
 
 def _tweet_len(s: str) -> int:
@@ -237,7 +259,8 @@ def _ascii(t: str) -> str:
 def x_text(c: dict, trigger: str, extra: dict | None = None) -> str:
     """<= 280 chars, lowercase, short lines, no hashtags or emoji, full CA on its own line. Optional lines are dropped, never the CA."""
     x = extra or {}
-    lead = {"new_cross": "new signal", "conviction_up": f"conviction up {str(x.get('prev', '')).lower()} to {c['conviction'].lower()}",
+    c = _norm(c)
+    lead = {"new_cross": "new signal", "conviction_up": f"upgraded {plain.CONV.get(x.get('prev'), '').lower()} to {c['conv_label'].lower()}",
             "followup_invalidated": "invalidated", "followup_confirmed": "confirmed"}.get(trigger, trigger.replace("_", " "))
     th = (c["theme"] or "unthemed").lower() + (f" {c['rank']}/{c['of']}" if c["rank"] else "") + (f" {c['theme_label'].lower()}" if c["theme_label"] else "")
     mk = f"liq {money(c['liq']).lower()} | vol1h {money(c['vol_h1']).lower()}"
@@ -252,7 +275,7 @@ def x_text(c: dict, trigger: str, extra: dict | None = None) -> str:
              (5, hook),
              (3, f"{cf['status'].lower()} by {cf['count']} source{'s' if cf['count'] != 1 else ''}" if cf.get("status") in ("CONFIRMED", "PARTIAL") else ""),
              (1, x["reason"].lower()[:90] if trigger.startswith("followup") and x.get("reason") else ""),
-             (3, f"score {c['score']:.0f} | {c['stage'].lower()} | {c['conviction'].lower()} conviction"),
+             (3, f"{c['conv_label'].lower()} | {c['stage_label'].lower()}"),
              (None, mk),
              (2, f"1h {_p(c['chg_h1'], 0, True)} | 6h {_p(c['chg_h6'], 0, True)} | age {age(c['age_h'] or 0)}"),
              (4, f"invalid if liq < {money(c['invalid_liq']).lower()}" if c["invalid_liq"] else ""),
@@ -532,7 +555,34 @@ def feed(db, limit: int = 40, trigger: str | None = None) -> list[dict]:
     q += " ORDER BY id DESC LIMIT ?"; args.append(limit)
     out = []
     for i, ts, trig, tok, sym, theme, sc, conv, st, ch, rend, rep in db.execute(q, args):
+        rend = json.loads(rend)
+        if st == "dry_run":                                              # previews only: always show the current short format
+            rend = _rerender(db, i, trig, rend)
         out.append({"id": i, "ts": ts, "trigger": trig, "title": TITLES.get(trig, trig), "token": tok, "ca": tok, "symbol": sym, "theme": theme,
                     "score": sc, "conviction": conv, "status": st, "channels": {k: v for k, v in json.loads(ch).items() if not k.startswith("_")},
-                    "rendered": json.loads(rend), "reply_to": rep})
+                    "rendered": rend, "reply_to": rep})
     return out
+
+
+def _rerender(db, aid: int, trig: str, rend: dict) -> dict:
+    """Re-render an old DRY-RUN alert from its stored card with the current templates (nothing was ever sent for these)."""
+    try:
+        if "telegram" not in rend:
+            return rend
+        card = json.loads(db.execute("SELECT card FROM alerts WHERE id=?", (aid,)).fetchone()[0])
+        old = rend["telegram"].get("text", "")
+        if "<b>Risk:</b>" in old or "is heating up" in old or ("followup" in trig and "Plan broken" in old or "Holding up" in old):
+            return rend                                                   # already the short format
+        import re
+        extra = {}
+        m = re.search(r"CONVICTION UP (\w+) →", old)
+        if m:
+            extra["prev"] = m.group(1)
+        for k, pat in (("reason", r"(?:<b>Why:</b>|<b>Confirmed after [^<]*</b>) ([^\n]*)"), ("since", r"<b>Since alert:</b> ([^\n]*)"), ("mins", r"Confirmed after (\d+) min")):
+            m = re.search(pat, old)
+            if m:
+                extra[k] = html.unescape(m.group(1))
+        cfg = Config({})
+        return render_all(card, trig, extra, list(rend.keys()), cfg)
+    except Exception:
+        return rend

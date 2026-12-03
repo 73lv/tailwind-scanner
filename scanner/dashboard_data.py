@@ -7,6 +7,7 @@ from .explain import explain_signal, explain_narrative
 from .thesis import build_thesis, narrative_view
 from .coinstory import build_story, concept_of
 from . import confirm as confirm_mod
+from . import plain
 from .enrich import profile
 from .themes import classify, category_theme, OTHER, INFO
 from datetime import datetime, timezone, timedelta
@@ -123,6 +124,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
         st_ = _story(store, s, allnarr, sid, now, conf)
         s["narrative"] = {"hook": st_["hook"], "status": st_["confirmation"]["status"], "providers": st_["confirmation"]["providers"],
                           "theme": st_["theme"], "copycats": any(a["kind"] == "copycats" for a in st_["attention"])}
+        s["card"] = plain.card_fields(s, st_, th["conviction"])        # plain-English fields for the card UI (the codes above are unchanged)
     for i, n in enumerate(narr, 1):
         n["summary"] = explain_narrative(n)
         n["rank"], n["info"] = i, INFO.get(n["narrative"], "")
@@ -134,7 +136,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     age_s = (datetime.now(timezone.utc) - now).total_seconds()
     return {"empty": False, "scan": {"id": sid, "ts": ts, "mode": mode, "tokens": ntok, "api_calls": calls, "age_s": round(age_s)},
             "velocity_meta": {**hist, "lookback_min": lookback}, "stats": st, "watcher": watcher_status(data_dir),
-            "narratives": narr, "unthemed": unthemed, "signals": sigs, "categories": cats,
+            "headline": plain.headline(sigs, narr), "narratives": narr, "unthemed": unthemed, "signals": sigs, "categories": cats,
             "attribution": "Data by Coingecko API"}
 
 
@@ -185,10 +187,11 @@ def token_detail(store, client, token: str) -> dict:
           "price": r[8], "fdv": d.get("fdv"), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,
           "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
           "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "velocity": trow[0]["velocity"]}
+    nv_, th_ = _story(store, tv, allnarr, sid, now, conf), build_thesis(tv, allnarr)
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11],
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
-            "summary": explain_signal(tv), "narrative": _story(store, tv, allnarr, sid, now, conf), "thesis": build_thesis(tv, allnarr),
+            "summary": explain_signal(tv), "narrative": nv_, "plain": plain.plain_view(nv_, th_, tv), "card": plain.card_fields(tv, nv_, th_["conviction"]), "thesis": th_,
             "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}
 
 

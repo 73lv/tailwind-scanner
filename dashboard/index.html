@@ -3,395 +3,307 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tailwind · Solana early-narrative scanner</title>
+<title>Tailwind · what to look at on Solana right now</title>
 <style>
-:root{--bg:#09090b;--panel:#101013;--panel2:#16161b;--line:#202027;--txt:#f4f4f5;--mut:#8b8b95;--ind:#6366f1;--ind2:#818cf8;--acc:#22c55e;--acc2:#38bdf8;
---warn:#f59e0b;--bad:#ef4444;--r:14px}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+:root{--bg:#09090b;--panel:#101013;--panel2:#16161b;--line:#202027;--txt:#f4f4f5;--mut:#8b8b95;--ind:#6366f1;--ind2:#818cf8;--acc:#22c55e;--acc2:#38bdf8;--warn:#f59e0b;--bad:#ef4444;--r:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
 a{color:var(--ind2);text-decoration:none}a:hover{text-decoration:underline}
 button{font:inherit;color:inherit}
-header{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.logo{font-weight:800;font-size:20px;letter-spacing:.2px}.logo b{color:var(--ind2)}.sub{color:var(--mut);font-size:12px}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:99px;font-size:12px;color:var(--mut);background:var(--panel)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--bad)}.dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
-.sp{flex:1}
-.wrap{max-width:1500px;margin:0 auto;padding:0 24px}
-/* hero */
-.hero{display:grid;grid-template-columns:minmax(260px,1.1fr) repeat(3,minmax(190px,1fr));gap:12px;padding:18px 0 4px}
-.hcard{background:linear-gradient(180deg,#14141a,#101013);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;min-width:0;cursor:pointer;position:relative}
-.hcard:hover{border-color:#34344a}.hcard small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.09em;margin-bottom:6px}
-.hcard .big{font-size:21px;font-weight:750;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.hcard.theme{border-color:#2d2f6b;background:linear-gradient(180deg,#15162e,#101013)}
-/* tabs + chips (reference style) */
-.tabs{display:flex;gap:30px;padding:22px 0 0;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}.tabs::-webkit-scrollbar{display:none}
-.tab{background:none;border:0;padding:0 0 12px;font-size:25px;font-weight:800;color:#6b6b75;cursor:pointer;white-space:nowrap;position:relative;letter-spacing:-.3px}
-.tab:hover{color:#b4b4bd}.tab.on{color:#fff}.tab.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--ind)}
-.tab sup{font-size:11px;font-weight:700;color:var(--ind2);margin-left:4px;vertical-align:top}
-.chips{display:flex;gap:8px;padding:16px 0 4px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.chips::-webkit-scrollbar{display:none}
-.ch{flex:none;border:1px solid var(--line);background:transparent;color:#9a9aa5;border-radius:99px;padding:7px 15px;font-size:14px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.sp{flex:1}.mut{color:var(--mut)}.pos{color:var(--acc)}.neg{color:var(--bad)}
+/* header: logo, live dot, one sentence */
+header{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:800;font-size:20px;letter-spacing:.2px}.logo b{color:var(--ind2)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);flex:none}.dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+#headline{font-size:15px;font-weight:650;color:#e4e4ea;min-width:0}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+/* themes strip (collapsible) */
+.themes{margin:16px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px}
+.thead{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.thead .lbl{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.06em;text-transform:uppercase;flex:none}
+.tpills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}.tpills::-webkit-scrollbar{display:none}
+.tp{flex:none;border:1px solid var(--line);background:var(--panel2);border-radius:99px;padding:2px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tp:hover{border-color:#34344a}.tp.on{border-color:var(--ind);color:#fff}
+.tp .up{color:var(--acc);font-weight:800}.tp .dn{color:var(--bad);font-weight:800}.tp .fl{color:var(--mut);font-weight:800}
+.caret{color:var(--mut);flex:none;transition:transform .15s}.themes.open .caret{transform:rotate(180deg)}
+.tbody{display:none;margin-top:10px}.themes.open .tbody{display:block}
+/* chips */
+.chips{display:flex;gap:8px;padding:16px 0 6px;overflow-x:auto;scrollbar-width:none;align-items:center}.chips::-webkit-scrollbar{display:none}
+.ch{flex:none;border:1px solid var(--line);background:transparent;color:#9a9aa5;border-radius:99px;padding:7px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
 .ch:hover{color:#d4d4dc;border-color:#34343f}.ch.on{background:#1d1d24;color:#fff;font-weight:700;border-color:#2c2c36}
-.ch svg{width:15px;height:15px}.ch .n{font-size:11px;color:var(--mut);font-weight:600}
-.fpanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:10px 0}
-.fpanel label{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
-input,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 9px;font:inherit;width:100%}
-main{padding:6px 0 80px}
-h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:26px 0 12px;font-weight:700}
-.btn{background:var(--ind);color:#fff;border:0;border-radius:9px;padding:8px 14px;font-weight:700;cursor:pointer}.btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
-.btn:disabled{opacity:.5;cursor:wait}.pt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.pt label{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
-.sum{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:10px;color:var(--mut);align-items:center}.sum b{color:var(--txt);font-size:16px}
-/* theme cards */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0}
-.card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.nm{font-weight:700;font-size:15px}
-.score{font-weight:800;font-size:24px;color:var(--acc);letter-spacing:-.5px}
-.bar{height:5px;background:var(--panel2);border-radius:9px;margin:9px 0;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ind),var(--acc))}
-.spk{height:42px;margin:6px 0 2px}
-.badge{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.04em}
-.RISING{background:#10321f;color:var(--acc)}.COOLING{background:#3a1717;color:var(--bad)}.STEADY{background:#23232b;color:var(--mut)}.NEW{background:#16264d;color:var(--ind2)}
-.EARLY{background:#10321f;color:var(--acc)}.BUILDING{background:#16264d;color:var(--ind2)}.EXTENDED{background:#3d2e0e;color:var(--warn)}
-.FADING{background:#3a1717;color:var(--bad)}.REVIVAL{background:#2b1f45;color:#c4a5ff}.MATURE{background:#23232b;color:var(--mut)}
+select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:99px;padding:7px 12px;font:inherit;font-size:14px;flex:none;max-width:200px}
+input{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 9px;font:inherit;width:100%}
+main{padding:6px 0 90px}
+/* coin cards */
+.list{display:grid;gap:12px;margin-top:8px}
+.coin{background:linear-gradient(180deg,#14141a,#101013);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer;min-width:0}
+.coin:hover{border-color:#3a3a52}
+.c1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sym{font-weight:800;font-size:20px;letter-spacing:-.3px}.nmx{color:var(--mut);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
+.line{margin:6px 0 0;font-size:14.5px;line-height:1.45;color:#d8dae3}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.nums div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.nums small{display:block;color:var(--mut);font-size:11px;letter-spacing:.04em}.nums b{font-size:16px}
+.c3{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
 .HIGH{background:#10321f;color:var(--acc)}.MEDIUM{background:#16264d;color:var(--ind2)}.LOW{background:#3d2e0e;color:var(--warn)}.AVOID{background:#3a1717;color:var(--bad)}
-.dry{background:#2b1f45;color:#c4a5ff}.sent{background:#10321f;color:var(--acc)}.failed{background:#3a1717;color:var(--bad)}
-.meta{display:flex;gap:14px;color:var(--mut);font-size:12px;flex-wrap:wrap}.meta b{color:var(--txt);font-weight:600}
-.chipx{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
-.chip{padding:2px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);font-size:12px;cursor:pointer}
-.chip:hover{border-color:var(--ind2)}.chip em{font-style:normal;color:var(--mut);margin-left:4px}
-.chips2{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
-.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
-.cat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.cat .v{font-size:18px;font-weight:700;color:var(--acc)}
-/* heat strip */
-.heat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;overflow-x:auto}
-.hrow{display:grid;grid-template-columns:150px 70px minmax(260px,1fr) 86px;gap:10px;align-items:center;padding:5px 0;min-width:560px}
-.hrow .nmx{font-weight:650;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.strip{display:grid;gap:2px;height:20px}.strip i{border-radius:3px;display:block}
-.legend{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:11px;margin-top:8px}.legend i{width:16px;height:10px;border-radius:3px;display:inline-block}
-/* tables */
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);-webkit-overflow-scrolling:touch}
-table{width:100%;border-collapse:collapse;min-width:1180px}
-th,td{padding:10px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);background:var(--panel2);font-weight:700;position:sticky;top:0}
-tbody tr:last-child td{border-bottom:0}
-td.l,th.l{text-align:left}td.fl,th.fl{text-align:left;white-space:normal;min-width:170px}
-tbody tr{cursor:pointer}tbody tr:hover td{background:#15151b}
-td.st,th.st{position:sticky;left:0;background:var(--panel);z-index:1;width:38px;text-align:center}th.st{background:var(--panel2)}
-td.tk,th.tk{position:sticky;left:38px;background:var(--panel);z-index:1;box-shadow:1px 0 0 var(--line)}th.tk{background:var(--panel2)}tbody tr:hover td.st,tbody tr:hover td.tk{background:#15151b}
-.sym{font-weight:750}.star{background:none;border:0;color:#52525b;font-size:18px;cursor:pointer;padding:0 4px;line-height:1}.star.on{color:#fbbf24}.star:hover{color:#fbbf24}
-.sc{display:inline-flex;align-items:center;gap:8px;min-width:90px;justify-content:flex-end}.sc i{display:block;height:5px;border-radius:4px;background:linear-gradient(90deg,var(--ind),var(--acc))}
-.pos{color:var(--acc)}.neg{color:var(--bad)}.mut{color:var(--mut)}
-.fg{display:inline-block;margin:1px 3px 1px 0;padding:0 6px;border-radius:5px;font-size:10.5px;font-weight:700;background:#3d2e0e;color:var(--warn)}.fg.hi{background:#3a1717;color:var(--bad)}
-.say{font-size:12.5px;color:#b4b9c6;margin-top:9px;line-height:1.45}
-.note{margin-top:18px;padding:12px 14px;border:1px solid #3d2e0e;background:#17130a;color:#e8d9a8;border-radius:10px;font-size:13px}
-.empty{padding:50px 20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:var(--r);background:var(--panel)}
-.skel{background:linear-gradient(90deg,#121216 25%,#1a1a20 37%,#121216 63%);background-size:400% 100%;animation:sh 1.3s infinite;border-radius:var(--r);height:120px}@keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
-/* alerts */
-.alert{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
-.alert .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-.atabs{display:flex;gap:6px;margin:8px 0}.atabs button{background:var(--panel2);border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}.atabs button.on{color:#fff;border-color:var(--ind)}
-.tg{background:#0e1621;border:1px solid #1b2a3a;border-radius:14px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.5;max-width:560px;color:#e8eef5}
-.tg code{background:#16283a;border-radius:5px;padding:1px 5px;font:12px ui-monospace,Menlo,monospace;color:#9fd3ff;word-break:break-all}
-.tgb{display:flex;gap:6px;max-width:560px;margin-top:6px}.tgb a{flex:1;text-align:center;background:#16283a;border:1px solid #1b2a3a;color:#9fd3ff;border-radius:9px;padding:6px;font-size:12px}
-pre.raw{background:#0b0b0e;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-width:640px;margin:0;color:#c7c7d0}
-/* drawer */
-#drawer{position:fixed;top:0;right:0;bottom:0;width:min(580px,100vw);background:var(--panel);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .2s;z-index:20;overflow:auto;padding:20px}
-#drawer.open{transform:none}#drawer .x{position:absolute;right:16px;top:12px;cursor:pointer;font-size:24px;color:var(--mut)}
+.CONFIRMED{background:#10321f;color:var(--acc)}.PARTIAL{background:#16264d;color:var(--ind2)}.UNCONFIRMED,.UNKNOWN{background:#1c1c22;color:var(--mut)}
+.RISING{background:#10321f;color:var(--acc)}.COOLING{background:#3a1717;color:var(--bad)}.STEADY{background:#23232b;color:var(--mut)}.NEW{background:#16264d;color:var(--ind2)}
+.dry{background:#2b1f45;color:#c4a5ff}.sent{background:#10321f;color:var(--acc)}.failed{background:#3a1717;color:var(--bad)}.BUILDING{background:#16264d;color:var(--ind2)}.MATURE{background:#23232b;color:var(--mut)}
+.star{background:none;border:0;color:#52525b;font-size:22px;cursor:pointer;padding:0 2px;line-height:1}.star.on{color:#fbbf24}.star:hover{color:#fbbf24}
 .ca{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
-.ca button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:1px 7px;font-size:11px;cursor:pointer}.ca button:hover{border-color:var(--ind2)}
-.cafull{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:#c8d0df;background:#0a0a0d;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:6px 0;display:flex;gap:8px;align-items:center}
+.ca button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:1px 8px;font-size:11px;cursor:pointer}.ca button:hover{border-color:var(--ind2)}
+.cafull{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:#c8d0df;background:#0a0a0d;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:10px 0;display:flex;gap:8px;align-items:center}
 .cafull button{flex:none;background:var(--ind);color:#fff;border:0;border-radius:6px;padding:3px 10px;font-weight:700;font-size:11px;cursor:pointer}
-.story{border:1px solid #234a3a;background:#0c1713;border-radius:12px;padding:12px 14px;margin:6px 0 12px}
-.story h4{margin:0 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#4ade80;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.story .para{font-size:13.5px;line-height:1.55;margin:6px 0 4px;color:#e8efe9}
-.story .sec{margin-top:10px}.story .sec>b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
-.story ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#c8d0df}.story li{margin:2px 0}.story li.risk{color:#fca5a5}
-.story .inf{font-style:italic;color:#9aa8a0}
-.src{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12.5px;align-items:baseline;margin-top:4px}
-.CONFIRMED{background:#10321f;color:var(--acc)}.PARTIAL{background:#16264d;color:var(--ind2)}.UNCONFIRMED{background:#23232b;color:var(--mut)}.UNKNOWN{background:#23232b;color:#6b6b75}
-.tag{font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 8px}
-.thesis{border:1px solid #2d2f6b;background:#0f1022;border-radius:12px;padding:12px 14px;margin:6px 0 12px}
-.thesis h4{margin:0 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ind2)}
-.thesis .hl{font-size:13px;line-height:1.5;margin:6px 0}.thesis .sec{margin-top:10px}
-.thesis .sec>b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
-.thesis ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#c8d0df}.thesis li{margin:2px 0}
-.thesis .g b{color:var(--acc)}.thesis .r b{color:var(--bad)}
+.btn{background:var(--ind);color:#fff;border:0;border-radius:9px;padding:8px 14px;font-weight:700;cursor:pointer}.btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}.btn:disabled{opacity:.5;cursor:wait}
+.more{display:block;width:100%;margin:14px 0 0;padding:10px;border:1px dashed var(--line);border-radius:var(--r);background:none;color:var(--mut);cursor:pointer}.more:hover{color:#fff;border-color:#34344a}
+.empty{padding:44px 20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:var(--r);background:var(--panel)}
+.skel{background:linear-gradient(90deg,#121216 25%,#1a1a20 37%,#121216 63%);background-size:400% 100%;animation:sh 1.3s infinite;border-radius:var(--r);height:130px;margin-top:12px}@keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.note{margin-top:18px;padding:10px 14px;border:1px solid #3d2e0e;background:#17130a;color:#e8d9a8;border-radius:10px;font-size:13px}
+h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:22px 0 10px;font-weight:700}
+/* detail panel + sheets */
+#drawer,#sheet{position:fixed;top:0;right:0;bottom:0;background:var(--panel);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .2s;overflow:auto;padding:20px 20px 40px}
+#drawer{width:min(600px,100vw);z-index:20}#sheet{width:min(1000px,100vw);z-index:19}
+#drawer.open,#sheet.open{transform:none}.x{position:absolute;right:16px;top:10px;cursor:pointer;font-size:28px;color:var(--mut);line-height:1;background:none;border:0}
+.dh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:36px}.dh .sym{font-size:26px}
+.sec{border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:12px 14px;margin:12px 0}
+.sec h3{margin:0 0 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.sec ul{margin:0;padding-left:18px}.sec li{margin:4px 0;font-size:14px;line-height:1.45;color:#dfe2ea}
+.sec.story{border-color:#234a3a;background:#0c1713}.sec.story h3{color:#4ade80}
+.sec.why{border-color:#234a3a}.sec.why h3{color:var(--acc)}
+.sec.risk{border-color:#4a2323}.sec.risk h3{color:var(--bad)}
+.sec.exit{border-color:#4a3a14}.sec.exit h3{color:var(--warn)}
+.src a{font-weight:600}.src .k{display:inline-block;font-size:11px;font-weight:700;color:var(--ind2);margin-right:6px}
+details.md{margin:14px 0;border:1px solid var(--line);border-radius:14px;padding:4px 14px;background:var(--panel)}details.md>summary{cursor:pointer;padding:10px 0;font-weight:700;color:#cfd0d8}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.kv div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
-.kv small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.kv b{font-size:15px}
+.kv small{display:block;color:var(--mut);font-size:11px;letter-spacing:.04em}.kv b{font-size:15px}
+.fg{display:inline-block;margin:1px 3px 1px 0;padding:0 7px;border-radius:5px;font-size:11px;font-weight:700;background:#3d2e0e;color:var(--warn)}.fg.hi{background:#3a1717;color:var(--bad)}
 .subs{display:grid;gap:5px;margin:8px 0}.subs div{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
 .subs .b{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden}.subs .b i{display:block;height:100%;background:var(--ind)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.pt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.pt label{font-size:11px;color:var(--mut);letter-spacing:.05em}
 svg{display:block;width:100%}
-footer{position:fixed;bottom:0;left:0;right:0;background:rgba(9,9,11,.95);border-top:1px solid var(--line);padding:8px 24px;display:flex;gap:18px;font-size:12px;color:var(--mut);z-index:4;flex-wrap:wrap}footer b{color:var(--txt)}
-@media(max-width:900px){.hero{grid-template-columns:1fr 1fr}.tab{font-size:21px}.tabs{gap:22px}}
-@media(max-width:560px){.wrap{padding:0 14px}header{padding:10px 14px}.hero{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.hcard{flex:none;width:78%;scroll-snap-align:start}.tab{font-size:19px}.tabs{gap:18px}.pt{grid-template-columns:1fr 1fr}.hide-s{display:none}footer{padding:6px 14px}.grid{grid-template-columns:1fr}}
+.sum{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:10px;color:var(--mut);align-items:center}.sum b{color:var(--txt);font-size:16px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+table{width:100%;border-collapse:collapse;min-width:900px}th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);background:var(--panel2);font-weight:700}
+td.fl,th.fl{text-align:left;white-space:normal;min-width:170px}tbody tr:last-child td{border-bottom:0}
+.alert{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.alert .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.atabs{display:flex;gap:6px;margin:8px 0}.atabs button{background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}.atabs button.on{color:#fff;border-color:var(--ind)}
+.tg{background:#0e1621;border:1px solid #1b2a3a;border-radius:14px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;max-width:460px;color:#e8eef5}
+.tg code{background:#16283a;border-radius:5px;padding:1px 5px;font:12px ui-monospace,Menlo,monospace;color:#9fd3ff;word-break:break-all}
+.tgb{display:flex;gap:6px;max-width:460px;margin-top:6px}.tgb a{flex:1;text-align:center;background:#16283a;border:1px solid #1b2a3a;color:#9fd3ff;border-radius:9px;padding:6px;font-size:12px}
+pre.raw{background:#0b0b0e;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-width:640px;margin:0;color:#c7c7d0}
+/* heat strip (inside the expanded themes strip) */
+.hrow{display:grid;grid-template-columns:150px 60px minmax(200px,1fr) 90px;gap:10px;align-items:center;padding:4px 0;min-width:520px}
+.hrow .t{font-weight:650;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.strip{display:grid;gap:2px;height:18px}.strip i{border-radius:3px;display:block}
+.legend{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:11px;margin-top:8px}.legend i{width:16px;height:10px;border-radius:3px;display:inline-block}
+.scroll{overflow-x:auto}
+footer{position:fixed;bottom:0;left:0;right:0;background:rgba(9,9,11,.96);border-top:1px solid var(--line);padding:9px 24px;display:flex;gap:16px;font-size:13px;color:var(--mut);z-index:4;flex-wrap:wrap;align-items:center}
+footer a{color:#cfd0d8;font-weight:600;cursor:pointer}footer a:hover{color:#fff;text-decoration:none}
+@media(max-width:600px){.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:3;font-size:14px}.sym{font-size:18px}.nmx{display:none}.pt{grid-template-columns:1fr 1fr}footer{padding:8px 14px;gap:12px}.hide-s{display:none}.nums b{font-size:15px}.nums div{padding:5px 8px}}
 </style>
 </head>
 <body>
 <header>
-  <div><div class="logo">Tail<b>wind</b></div><div class="sub">Solana early-narrative scanner</div></div>
-  <span class="pill"><span class="dot" id="wdot"></span><span id="wtxt">watcher</span></span>
-  <span class="pill" id="scaninfo">loading…</span>
+  <div class="logo">Tail<b>wind</b></div>
+  <span class="dot" id="wdot" title="watcher"></span>
+  <div id="headline" class="mut">Loading…</div>
   <span class="sp"></span>
-  <span class="pill hide-s" id="vinfo"></span>
-  <span class="pill">Data by Coingecko API</span>
 </header>
 <div class="wrap">
-  <section id="hero"></section>
-  <nav class="tabs" id="tabs"></nav>
+  <div class="themes" id="themes" style="display:none"></div>
   <div class="chips" id="chips"></div>
-  <div id="fpanel"></div>
-  <main id="view"><div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></main>
+  <main id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
 </div>
-<div id="drawer"><span class="x" onclick="closeD()">×</span><div id="dbody"></div></div>
-<footer><span><b>Data by Coingecko API</b></span><span>Not financial advice. Paper trade first.</span><span class="sp"></span><span id="ref">auto-refresh 30s</span></footer>
+<div id="drawer"><button class="x" onclick="closeD()" aria-label="Close">×</button><div id="dbody"></div></div>
+<div id="sheet"><button class="x" onclick="closeSheet()" aria-label="Close">×</button><div id="sbody"></div></div>
+<footer>
+  <a onclick="openSheet('alerts')">Alerts preview</a><a onclick="openSheet('paper')">Paper trades</a>
+  <span class="sp"></span><span class="hide-s" id="ref"></span><span>Data by Coingecko API · Not financial advice. Paper trade first.</span>
+</footer>
 <script>
-const FLAGDESC={LOW_LIQ:"Liquidity under $10k",THIN_LIQ:"Liquidity under $25k",SELL_PRESSURE:"Sellers dominate the last 15m",BOT_LIKE:"Very high txns per unique trader",DUMPING:"Price down 30%+ in 1h",OVEREXTENDED:"Already up a huge amount (24h>1000% or 6h>500%)",BRAND_NEW:"Pool under 15 minutes old","FDV>>LIQ":"FDV more than 150x liquidity",FEW_TRADERS:"Under 15 unique traders in 1h",LOW_ACTIVITY:"Under $5k volume in 1h",OLD_POOL:"Pool older than 7 days",HONEYPOT:"Flagged honeypot",MINT_AUTH:"Mint authority still active (supply can be inflated)",FREEZE_AUTH:"Freeze authority active (wallets can be frozen)",HOLDER_CONC:"Top-10 non-LP holders own >40%","HOLDERS_TOP10>25%":"Top-10 non-LP holders own >25%","WHALE>10%":"A single non-LP wallet holds >10%","DEV_HOLD>10%":"Developer wallet holds >10%",LOW_GT_SCORE:"Low GeckoTerminal trust score (<35)"};
-
 const $=s=>document.querySelector(s);
 const money=x=>x==null?"-":x>=1e9?"$"+(x/1e9).toFixed(1)+"B":x>=1e6?"$"+(x/1e6).toFixed(1)+"M":x>=1e3?"$"+(x/1e3).toFixed(1)+"K":"$"+Math.round(x);
 const age=h=>h==null?"-":h<1?Math.round(h*60)+"m":h<48?h.toFixed(1)+"h":(h/24).toFixed(1)+"d";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const lagos=t=>new Date(t).toLocaleString("en-GB",{timeZone:"Africa/Lagos",hour12:false,month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit"});
 const pct=(x,d=0)=>x==null?"-":(x>=0?"+":"")+x.toFixed(d)+"%";
-const flags=a=>(a||[]).map(f=>`<span class="fg ${HI.has(f)?"hi":""}" title="${esc(FLAGDESC[f]||f)}">${esc(f)}</span>`).join("");
-function vel(v){ if(!v) return `<span class="badge STEADY" title="needs ~30 min of history">collecting…</span>`;
-  if(v.new) return `<span class="badge NEW">NEW</span>`;
-  return `<span class="badge ${v.label}">${v.label}</span> <span class="${v.score_delta>=0?"pos":"neg"}">${v.score_delta>=0?"+":""}${v.score_delta}pt</span>`;}
-function tvel(v){ if(!v) return `<span class="mut">-</span>`; if(v.new) return `<span class="badge NEW">new</span>`;
-  const d=v.score_delta; return `<span class="${d>0?"pos":d<0?"neg":"mut"}">${d>0?"+":""}${d}</span>`;}
+const safeUrl=u=>typeof u==="string"&&/^https?:\/\//i.test(u)?u:null;
+/* plain words for the internal codes (the JSON/API keeps the codes) */
+const CONVW={HIGH:"Strong",MEDIUM:"Watch",LOW:"Weak",AVOID:"Avoid"};
+const STAGEW={EARLY:"Just starting",BUILDING:"Gaining momentum",EXTENDED:"Already pumped",FADING:"Losing steam",MATURE:"Settled",REVIVAL:"Waking up again"};
+const CONFW={CONFIRMED:"✅ Confirmed",PARTIAL:"◐ Partial",UNCONFIRMED:"— Unconfirmed",UNKNOWN:"— Unconfirmed"};
+const THW={RISING:"Heating up",COOLING:"Cooling",STEADY:"Steady",NEW:"New"};
+const ARROW={RISING:["up","↑"],COOLING:["dn","↓"],STEADY:["fl","→"],NEW:["up","↑"]};
+const FLAGDESC={LOW_LIQ:"Under $10K backing it",THIN_LIQ:"Under $25K backing it",SELL_PRESSURE:"Sellers dominate",BOT_LIKE:"Looks like bots",DUMPING:"Down 30%+ in 1h",OVEREXTENDED:"Already up a huge amount",BRAND_NEW:"Under 15 min old","FDV>>LIQ":"Value far above liquidity",FEW_TRADERS:"Very few traders",LOW_ACTIVITY:"Little trading",OLD_POOL:"Over a week old",HONEYPOT:"Possible honeypot",MINT_AUTH:"Creator can print more",FREEZE_AUTH:"Creator can freeze wallets",HOLDER_CONC:"Top wallets own 40%+","HOLDERS_TOP10>25%":"Top 10 wallets own 25%+","WHALE>10%":"One wallet owns 10%+","DEV_HOLD>10%":"Dev owns 10%+",LOW_GT_SCORE:"Low GeckoTerminal trust"};
 const HI=new Set(["HONEYPOT","MINT_AUTH","FREEZE_AUTH","HOLDER_CONC","WHALE>10%","DUMPING","LOW_LIQ","SELL_PRESSURE"]);
+const flagChips=a=>(a||[]).map(f=>`<span class="fg ${HI.has(f)?"hi":""}">${esc(FLAGDESC[f]||f)}</span>`).join("");
+const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 
-
-/* ---------- state in the URL hash: #tab=tokens&chip=trending&t=<token> ---------- */
-const TABS=[["narratives","Narratives"],["tokens","Tokens"],["watchlist","☆ Watchlist"],["alerts","Alerts"],["paper","Paper trades"]];
-const FILTER_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>`;
-const THEMES=["Animal","Tech / AI","Politics / Celebrity","Holiday / Seasonal","Gaming / Anime","Finance / DeFi","Culture / Memes"];
-const CHIPS={
-  narratives:[["all","All"],["rising","Rising"],["cooling","Cooling"],["new","New"],...THEMES.map(t=>["theme:"+t,t])],
-  tokens:[["filters",FILTER_ICON],["all","All"],["trending","Trending"],["new","New"],["held","Most held"],["high","High conviction"],["confirmed","Confirmed"],["lowrisk","Low risk"],...THEMES.map(t=>["theme:"+t,t])],
-  watchlist:[["all","All"],["up","Up since starred"],["down","Down since starred"]],
-  alerts:[["all","All"],["new_cross","New signal"],["conviction_up","Upgrade"],["theme_rising","Theme rising"],["followup_confirmed","Confirmed"],["followup_invalidated","Invalidated"]],
-  paper:[["all","All"],["open","Open"],["closed","Closed"],["win","Winners"],["loss","Losers"]],
-};
-function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let tab=h.get("tab")||"narratives";if(!TABS.some(t=>t[0]===tab))tab="narratives";
-  return {tab,chip:h.get("chip")||"all",t:h.get("t")}}
-function setHash(p){const c=parseHash();const n={...c,...p};const h=new URLSearchParams();h.set("tab",n.tab);if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.t)h.set("t",n.t);
-  history.replaceState(null,"","#"+h.toString())}
-let S=parseHash(), DATA=null, ROT=null, ALR=null, PAPER=null, FILT={theme:"",conv:"",stage:"",minliq:"",maxage:"",conf:""}, SHOWF=false;
-function go(tab,chip){S.tab=tab;S.chip=chip||"all";setHash({tab:S.tab,chip:S.chip});SHOWF=false;draw();if(tab==="alerts")loadAlerts();if(tab==="paper"){loadLedger();loadBT(false)}if(tab==="narratives")loadRot()}
-function pick(chip){if(chip==="filters"){SHOWF=!SHOWF;drawChips();drawFilters();return}S.chip=chip;setHash({chip});drawChips();drawView();if(S.tab==="paper"){loadLedger()}if(S.tab==="alerts")loadAlerts()}
+/* ---------- state in the URL hash: #chip=hot&theme=Tech%20%2F%20AI&t=<token>&v=alerts ---------- */
+const CHIPS=[["all","All"],["hot","Hot now"],["confirmed","Confirmed"],["new","New"],["watch","☆ Watchlist"]];
+function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v")}}
+function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);history.replaceState(null,"","#"+h.toString())}
+let S=parseHash(), DATA=null, ROT=null, ALR=null, SHOWN=25, TOPEN=false;
+function pick(chip){S.chip=chip;SHOWN=25;setHash({chip});drawChips();drawView()}
+function pickTheme(t){S.theme=t||"";SHOWN=25;setHash({theme:S.theme});drawThemes();drawChips();drawView()}
 
 /* ---------- watchlist (localStorage) ---------- */
 function WL(){try{return JSON.parse(localStorage.getItem("tw_watch")||"{}")}catch(e){return{}}}
 function saveWL(w){localStorage.setItem("tw_watch",JSON.stringify(w))}
-function starred(ca){return !!WL()[ca]}
+const starred=ca=>!!WL()[ca];
 function starBtn(ca,sym,name,price){return `<button class="star ${starred(ca)?"on":""}" title="Add to / remove from watchlist" data-ca="${esc(ca)}" data-sym="${esc(sym)}" data-name="${esc(name||"")}" data-price="${price==null?"":price}" onclick="toggleStar(event)">${starred(ca)?"★":"☆"}</button>`}
-function toggleStar(ev){ev.stopPropagation();const b=ev.currentTarget,ca=b.dataset.ca,w=WL();if(w[ca])delete w[ca];else w[ca]={symbol:b.dataset.sym,name:b.dataset.name,price:b.dataset.price===""?null:+b.dataset.price,ts:Date.now()};saveWL(w);drawTabs();if(S.tab==="watchlist"||S.tab==="tokens")drawView();else b.textContent=w[ca]?"★":"☆"}
+function toggleStar(ev){ev.stopPropagation();const b=ev.currentTarget,ca=b.dataset.ca,w=WL();if(w[ca])delete w[ca];else w[ca]={symbol:b.dataset.sym,name:b.dataset.name,price:b.dataset.price===""?null:+b.dataset.price,ts:Date.now()};saveWL(w);
+  document.querySelectorAll(`.star[data-ca="${ca}"]`).forEach(x=>{x.textContent=w[ca]?"★":"☆";x.classList.toggle("on",!!w[ca])});if(S.chip==="watch")drawView()}
+
+/* ---------- copy CA ---------- */
+function shortCA(c){return c&&c.length>12?c.slice(0,4)+"…"+c.slice(-4):(c||"")}
+async function copyCA(ev,ca){ev.stopPropagation();const b=ev.currentTarget;let ok=true;
+  try{await navigator.clipboard.writeText(ca)}catch(e){const t=document.createElement("textarea");t.value=ca;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(x){ok=false}t.remove()}
+  const o=b.textContent;b.textContent=ok?"copied":"copy failed";setTimeout(()=>b.textContent=o,1200)}
+const caShort=ca=>ca?`<span class="ca" title="${esc(ca)}">${esc(shortCA(ca))}<button onclick="copyCA(event,'${esc(ca)}')">copy</button></span>`:"";
+const caFull=ca=>ca?`<div class="cafull"><span><span class="mut">Contract address (CA)</span><br><span>${esc(ca)}</span></span><button onclick="copyCA(event,'${esc(ca)}')">copy</button></div>`:"";
 
 /* ---------- loading ---------- */
 async function load(){
   try{DATA=await (await fetch("/api/overview?top=60")).json();}catch(e){DATA={error:true}}
   draw();
 }
-async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}catch(e){ROT=null}if(S.tab==="narratives"||true){drawHero();if(S.tab==="narratives")drawView()}}
-async function loadAlerts(){try{ALR=await (await fetch("/api/alerts?limit=60")).json();}catch(e){ALR={error:true,alerts:[]}}drawChips();if(S.tab==="alerts")drawView()}
+async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}catch(e){ROT=null}if(TOPEN)drawThemes()}
+async function loadAlerts(){try{ALR=await (await fetch("/api/alerts?limit=40")).json();}catch(e){ALR={error:true,alerts:[]}}if(S.v==="alerts")drawSheet()}
 
-/* ---------- header, hero, tabs, chips ---------- */
-function draw(){drawHeader();drawHero();drawTabs();drawChips();drawFilters();drawView()}
-function drawHeader(){const d=DATA; if(!d||d.empty||d.error)return;
-  $("#wdot").className="dot"+(d.watcher.running?" on":""); $("#wtxt").textContent=d.watcher.running?`watcher live · pid ${d.watcher.pid}`:"watcher stopped";
-  $("#scaninfo").textContent=`scan #${d.scan.id} · ${lagos(d.scan.ts)} Lagos · ${Math.round(d.scan.age_s/60)} min ago`;
-  $("#vinfo").textContent=`${d.stats.scans} scans · velocity vs ${d.velocity_meta.lookback_min}m: ${d.velocity_meta.ref_scan?"live":"collecting"}`;
-  $("#ref").textContent="auto-refresh 30s · updated "+new Date().toLocaleTimeString("en-GB",{timeZone:"Africa/Lagos"})+" Lagos"}
-function sparkline(vals,h,col){const v=vals.filter(x=>x!=null);if(v.length<2)return `<div class="mut" style="font-size:11px;height:${h}px">collecting history…</div>`;
-  const w=240,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;let pts=[];vals.forEach((x,i)=>{if(x!=null)pts.push([i*(w/Math.max(vals.length-1,1)),h-3-((x-mn)/rg)*(h-8)])});
-  const line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join("");
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="height:${h}px"><path d="${line}L${pts[pts.length-1][0]} ${h}L${pts[0][0]} ${h}Z" fill="${col}22"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
-function rotOf(name){return ROT&&!ROT.empty?ROT.themes.find(t=>t.name===name):null}
-function drawHero(){const d=DATA,el=$("#hero"); if(!d||d.empty||d.error){el.innerHTML="";return}
-  const nar=d.narratives||[]; const rising=nar.filter(n=>n.velocity&&!n.velocity.new&&n.velocity.label==="RISING").sort((a,b)=>b.velocity.score_delta-a.velocity.score_delta)[0];
-  const t=rising||nar[0]; const sigs=(d.signals||[]).filter(s=>(s.thesis||{}).conviction!=="AVOID"&&!["EXTENDED","FADING"].includes(s.stage)).slice(0,3);
-  let h=`<div class="hero">`;
-  if(t){const r=rotOf(t.narrative);h+=`<div class="hcard theme" onclick="go('narratives','theme:'+${JSON.stringify(t.narrative).replace(/"/g,"&quot;")})"><small>${rising?"Top rising theme":"Top theme (none rising yet)"}</small>
-    <div class="big">${esc(t.narrative)} <span style="color:var(--acc)">${t.score.toFixed(0)}</span> ${vel(t.velocity)}</div>
-    <div class="meta" style="margin-top:6px"><span><b>${t.members}</b> token${t.members==1?"":"s"}</span><span>vol 1h <b>${money(t.vol_h1)}</b></span><span>accel <b>${t.vol_accel.toFixed(2)}×</b></span></div>
-    <div class="spk">${r?sparkline(r.scores,42,"#818cf8"):""}</div></div>`}
-  sigs.forEach(s=>{const th=s.thesis||{};h+=`<div class="hcard" onclick="openD('${esc(s.token)}')"><small>${esc(s.theme||"")}</small>
-    <div class="big">${esc(s.symbol)} <span class="badge ${esc(th.conviction||"")}">${esc(th.conviction||"")}</span> ${confBadge((s.narrative||{}).status)}</div>
-    <div class="say" style="margin-top:6px">${esc(((s.narrative||{}).hook||"").slice(0,110))}</div>
-    <div class="meta" style="margin-top:6px"><span>score <b>${s.score.toFixed(1)}</b></span><span>1h <b class="${s.chg_h1>=0?"pos":"neg"}">${pct(s.chg_h1)}</b></span><span>liq <b>${money(s.liq)}</b></span></div>
-    <div style="margin-top:8px">${caShort(s.ca)}</div></div>`});
-  el.innerHTML=h+`</div>`}
-function drawTabs(){const wl=Object.keys(WL()).length;const na=ALR&&ALR.alerts?ALR.alerts.length:0;
-  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab ${S.tab===k?"on":""}" onclick="go('${k}')">${l}${k==="watchlist"&&wl?`<sup>${wl}</sup>`:""}${k==="alerts"&&na?`<sup>${na}</sup>`:""}</button>`).join("")}
-function drawChips(){const c=CHIPS[S.tab]||[];$("#chips").innerHTML=c.map(([k,l])=>`<button class="ch ${(k==="filters"?SHOWF:S.chip===k)?"on":""}" onclick="pick(${JSON.stringify(k).replace(/"/g,"&quot;")})" ${k==="filters"?'title="Advanced filters"':""}>${l}</button>`).join("")}
-function drawFilters(){const el=$("#fpanel");if(S.tab!=="tokens"||!SHOWF){el.innerHTML="";return}
-  el.innerHTML=`<div class="fpanel"><div><label>Theme</label><select onchange="FILT.theme=this.value;drawView()"><option value="">Any</option>${THEMES.concat(["Other / Unthemed"]).map(t=>`<option ${FILT.theme===t?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
-  <div><label>Conviction</label><select onchange="FILT.conv=this.value;drawView()"><option value="">Any</option>${["HIGH","MEDIUM","LOW","AVOID"].map(t=>`<option ${FILT.conv===t?"selected":""}>${t}</option>`).join("")}</select></div>
-  <div><label>Confirmation</label><select onchange="FILT.conf=this.value;drawView()"><option value="">Any</option>${["CONFIRMED","PARTIAL","UNCONFIRMED","UNKNOWN"].map(t=>`<option ${FILT.conf===t?"selected":""}>${t}</option>`).join("")}</select></div>
-  <div><label>Stage</label><select onchange="FILT.stage=this.value;drawView()"><option value="">Any</option>${["EARLY","BUILDING","EXTENDED","FADING","REVIVAL","MATURE"].map(t=>`<option ${FILT.stage===t?"selected":""}>${t}</option>`).join("")}</select></div>
-  <div><label>Min liquidity ($)</label><input type="number" min="0" step="1000" value="${esc(FILT.minliq)}" oninput="FILT.minliq=this.value;drawView()"></div>
-  <div><label>Max age (hours)</label><input type="number" min="0" step="1" value="${esc(FILT.maxage)}" oninput="FILT.maxage=this.value;drawView()"></div>
-  <div style="display:flex;align-items:flex-end"><button class="btn sec" onclick="FILT={theme:'',conv:'',stage:'',minliq:'',maxage:'',conf:''};drawFilters();drawView()">Reset</button></div></div>`}
-
-/* ---------- views ---------- */
-function drawView(){const v=$("#view");const d=DATA;
-  if(!d){v.innerHTML=`<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`;return}
-  if(d.error){v.innerHTML=`<div class="empty">Dashboard cannot reach the API. Is <code>dashboard.py</code> running?</div>`;return}
-  if(d.empty){v.innerHTML=`<div class="empty">No scans yet. Start <code>python3 scan.py --watch 300</code> and this page fills in within a minute.</div>`;return}
-  ({narratives:viewNarr,tokens:viewTokens,watchlist:viewWatch,alerts:viewAlerts,paper:viewPaper}[S.tab]||viewNarr)(v)}
-function viewNarr(v){const d=DATA;let n=d.narratives||[];const c=S.chip;
-  if(c==="rising")n=n.filter(x=>x.velocity&&!x.velocity.new&&x.velocity.label==="RISING");else if(c==="cooling")n=n.filter(x=>x.velocity&&!x.velocity.new&&x.velocity.label==="COOLING");
-  else if(c==="new")n=n.filter(x=>x.velocity&&x.velocity.new);else if(c.startsWith("theme:"))n=n.filter(x=>x.narrative===c.slice(6));
-  let h=`<h2>Narrative rotation <span class="mut" style="text-transform:none;letter-spacing:0">(which theme is heating or cooling · score change vs ${ROT&&ROT.lookback_min||30} min earlier, per scan)</span></h2>${heatStrip()}`;
-  h+=`<h2>Narrative themes <span class="mut" style="text-transform:none;letter-spacing:0">(broad themes · every coin has one primary theme · ranked by score)</span></h2>`;
-  if(!n.length)h+=`<div class="empty">No theme matches “${esc(c)}” right now. Velocity needs about 30 minutes of history; try <b>All</b>.</div>`;
-  else{h+=`<div class="grid">`+n.map(x=>{const r=rotOf(x.narrative);return `<div class="card"><div class="top"><div><div class="nm" title="${esc(x.info||"")}"><span class="mut" style="font-weight:600">#${x.rank}</span> ${esc(x.narrative)}</div><div style="margin-top:4px">${vel(x.velocity)}</div></div><div class="score">${x.score.toFixed(0)}</div></div>
-    <div class="spk">${r?sparkline(r.scores,42,"#818cf8"):""}</div>
-    <div class="meta"><span><b>${x.members}</b> token${x.members==1?"":"s"}</span><span>vol 1h <b>${money(x.vol_h1)}</b></span><span>accel <b>${x.vol_accel.toFixed(2)}×</b></span><span><b>${Math.round(x.early_share*100)}%</b> early</span></div>
-    <div class="say">${esc(x.summary||"")}</div>
-    <div class="chips2">${(x.tokens||[]).slice(0,c.startsWith("theme:")?12:6).map(t=>`<span class="chip" onclick="openD('${esc(t.token)}')">${esc(t.symbol)}<em>${Math.round(t.score)}</em></span>`).join("")}</div></div>`}).join("")+`</div>`}
-  if(d.unthemed)h+=`<div class="mut" style="font-size:12px;margin-top:8px">Other / Unthemed: ${d.unthemed.members} tokens · ${money(d.unthemed.vol_h1)} vol 1h · no theme matched their name or CoinGecko categories, so they are not ranked as a narrative.</div>`;
-  if(d.categories.length)h+=`<h2>CoinGecko category momentum <span class="mut" style="text-transform:none;letter-spacing:0">(all networks, 24h vol &gt; $1M · mapped to our themes)</span></h2><div class="cats">`+
-    d.categories.map(x=>`<div class="cat"><div class="mut">${esc(x.name)}${x.theme?` <span class="chip" style="cursor:default;font-size:11px">→ ${esc(x.theme)}</span>`:""}</div><div class="v">${x.vol_chg_h1>=0?"+":""}${Math.round(x.vol_chg_h1)}%<span class="mut" style="font-size:12px;font-weight:400"> vol 1h</span></div><div class="mut" style="font-size:12px">6h ${x.vol_chg_h6>=0?"+":""}${Math.round(x.vol_chg_h6)}% · 24h ${money(x.h24_volume)}</div></div>`).join("")+`</div>`;
-  v.innerHTML=h+disclaimer()}
-function heatStrip(){if(!ROT)return `<div class="skel" style="height:140px"></div>`;if(ROT.empty||!ROT.themes.length)return `<div class="empty">Rotation appears once a few scans are stored.</div>`;
+/* ---------- header, themes strip, chips ---------- */
+function draw(){drawHeader();drawThemes();drawChips();drawView()}
+function drawHeader(){const d=DATA;if(!d||d.empty||d.error){$("#headline").textContent=d&&d.empty?"No scan yet. Run scan.py or start the watcher.":"Could not load data.";return}
+  $("#wdot").className="dot"+(d.watcher.running?" on":"");$("#wdot").title=d.watcher.running?"Live: scanning every few minutes":"Watcher stopped";
+  $("#headline").textContent=(d.headline||{}).text||"";$("#headline").className="";
+  $("#ref").textContent=`Scan ${Math.round(d.scan.age_s/60)} min ago · ${lagos(d.scan.ts)} Lagos`}
+function themeCounts(){const m={};((DATA||{}).signals||[]).forEach(s=>{if(realTheme(s.theme))m[s.theme]=(m[s.theme]||0)+1});return m}
+function drawThemes(){const el=$("#themes"),d=DATA;if(!d||d.empty||d.error||!(d.narratives||[]).length){el.style.display="none";return}
+  el.style.display="";el.className="themes"+(TOPEN?" open":"");
+  const n=d.narratives.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).slice(0,8);
+  const pills=n.map(t=>{const lab=(t.velocity||{}).new?"NEW":(t.velocity||{}).label||"STEADY",a=ARROW[lab]||ARROW.STEADY;
+    return `<button class="tp ${S.theme===t.narrative?"on":""}" onclick="event.stopPropagation();pickTheme(S.theme==='${esc(t.narrative)}'?'':'${esc(t.narrative)}')" title="${esc(THW[lab]||"")}">${esc(t.narrative)} <span class="${a[0]}">${a[1]}</span></button>`}).join("");
+  el.innerHTML=`<div class="thead" onclick="TOPEN=!TOPEN;if(TOPEN&&!ROT)loadRot();drawThemes()"><span class="lbl">Themes</span><div class="tpills">${pills}</div><span class="caret">▾</span></div><div class="tbody">${TOPEN?heatStrip():""}</div>`}
+function heatStrip(){if(!ROT)return `<div class="mut">Loading…</div>`;if(ROT.empty||!ROT.themes.length)return `<div class="mut">The heat map appears once a few scans are stored.</div>`;
   const N=ROT.ts.length;const col=d=>d==null?"#17171c":d>=0?`rgba(34,197,94,${(0.15+Math.min(d,15)/15*0.85).toFixed(2)})`:`rgba(239,68,68,${(0.15+Math.min(-d,15)/15*0.85).toFixed(2)})`;
-  let h=`<div class="heat">`;
-  ROT.themes.forEach(t=>{h+=`<div class="hrow"><div class="nmx" title="${esc(t.name)}"><span class="mut">#${t.rank}</span> ${esc(t.name)}</div><div><b>${t.score.toFixed(0)}</b> <span class="${t.delta>0?"pos":t.delta<0?"neg":"mut"}" style="font-size:12px">${t.delta==null?"":(t.delta>0?"+":"")+t.delta}</span></div>
-    <div class="strip" style="grid-template-columns:repeat(${N},1fr)">${t.deltas.map((d,i)=>`<i style="background:${col(d)}" title="${esc(t.name)} · ${lagos(ROT.ts[i])} Lagos · score ${t.scores[i]==null?"-":t.scores[i].toFixed(1)}${d==null?"":" · "+(d>0?"+":"")+d+" vs "+ROT.lookback_min+"m earlier"}"></i>`).join("")}</div>
-    <div>${t.label?`<span class="badge ${t.label}">${t.label==="STEADY"?"STEADY":t.label}</span>`:`<span class="mut" style="font-size:12px">collecting</span>`}</div></div>`});
-  return h+`<div class="legend"><span>${lagos(ROT.ts[0])}</span><span class="sp" style="flex:1"></span><i style="background:rgba(239,68,68,.9)"></i>cooling<i style="background:#17171c"></i>flat / no data<i style="background:rgba(34,197,94,.9)"></i>heating<span class="sp" style="flex:1"></span><span>${lagos(ROT.ts[N-1])} Lagos</span></div></div>`}
-function disclaimer(){return `<div class="note"><b>Not financial advice. Paper trade first.</b> Scores are transparent heuristics (volume acceleration, txn growth, buy pressure, liquidity, participation, age, trend, minus risk penalties), not predictions. Memecoins can go to zero. Top-10 holder share excludes LP wallets and shows “-” when the token supply is not yet known.</div>`}
+  let h=`<div class="scroll">`;
+  ROT.themes.forEach(t=>{h+=`<div class="hrow"><div class="t" onclick="pickTheme('${esc(t.name)}')" title="${esc(t.name)}">${esc(t.name)}</div><div><b>${t.score.toFixed(0)}</b></div>
+    <div class="strip" style="grid-template-columns:repeat(${N},1fr)">${t.deltas.map((d,i)=>`<i style="background:${col(d)}" title="${esc(t.name)} · ${lagos(ROT.ts[i])} Lagos · score ${t.scores[i]==null?"-":t.scores[i].toFixed(1)}"></i>`).join("")}</div>
+    <div>${t.label?`<span class="badge ${t.label}">${THW[t.label]||t.label}</span>`:`<span class="mut" style="font-size:12px">collecting</span>`}</div></div>`});
+  return h+`<div class="legend"><span>${lagos(ROT.ts[0])}</span><span class="sp"></span><i style="background:rgba(239,68,68,.9)"></i>cooling<i style="background:#17171c"></i>flat<i style="background:rgba(34,197,94,.9)"></i>heating up<span class="sp"></span><span>${lagos(ROT.ts[N-1])} Lagos</span></div></div>`}
+function drawChips(){const c=themeCounts(),th=Object.keys(c).sort((a,b)=>c[b]-c[a]);const nw=Object.keys(WL()).length;
+  $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
+   `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]})</option>`).join("")}</select>`}
 
-/* tokens */
-function filtered(list,chip){let l=list.slice();
-  if(chip==="trending")l=l.filter(s=>s.score>=40).sort((a,b)=>((b.metrics||{}).vol_accel_15m_vs_1h||0)-((a.metrics||{}).vol_accel_15m_vs_1h||0));
-  else if(chip==="new")l=l.filter(s=>(s.age_h??99)<6).sort((a,b)=>a.age_h-b.age_h);
-  else if(chip==="held")l=l.filter(s=>(s.enrich||{}).holder_count!=null).sort((a,b)=>b.enrich.holder_count-a.enrich.holder_count);
-  else if(chip==="high")l=l.filter(s=>(s.thesis||{}).conviction==="HIGH");
-  else if(chip==="confirmed")l=l.filter(s=>((s.narrative||{}).status||(s.confirmation||{}).status)==="CONFIRMED");
-  else if(chip==="lowrisk")l=l.filter(s=>!(s.flags||[]).length);
-  else if(chip.startsWith("theme:"))l=l.filter(s=>s.theme===chip.slice(6));
-  const f=FILT; if(S.tab==="tokens"){if(f.theme)l=l.filter(s=>s.theme===f.theme);if(f.conv)l=l.filter(s=>(s.thesis||{}).conviction===f.conv);if(f.stage)l=l.filter(s=>s.stage===f.stage);if(f.conf)l=l.filter(s=>((s.narrative||{}).status||(s.confirmation||{}).status)===f.conf);
-    if(f.minliq)l=l.filter(s=>s.liq>=+f.minliq);if(f.maxage)l=l.filter(s=>(s.age_h??0)<=+f.maxage);}
-  return l}
-const CHIPHELP={trending:"Trending = coins scoring 40+, sorted by volume acceleration (last 15 min vs 1-hour pace).",new:"New = pools under 6 hours old, newest first.",held:"Most held = sorted by holder count (CoinGecko token info); coins with unknown holder data are hidden.",
-  high:"High conviction = conviction label HIGH (score 60+, no severe flags, holder data known).",confirmed:"Confirmed = backed by 2+ independent off-chain sources (news, CoinGecko trending, DexScreener, social) found in the last checks. Only the best-scoring coins are checked each scan; an unchecked or on-chain-only coin cannot be HIGH conviction.",lowrisk:"Low risk = no risk flags at all (liquidity, holders, authorities, momentum)."};
-function sigTable(l,extra){const w=extra&&extra.watch?WL():null;
-  let h=`<div class="tw"><table><thead><tr><th class="st"></th><th class="l tk">Token</th><th class="l">CA</th><th class="l">Theme</th><th>Score</th><th class="l">Conviction</th><th class="l">Confirmed</th><th>Δ${DATA.velocity_meta.lookback_min}m</th><th class="l">Stage</th><th>1h</th><th>Liquidity</th><th>Vol 1h</th><th>Accel</th><th>Buy% 15m</th><th>Holders</th><th>Top-10</th><th>Age</th>${w?"<th>Since starred</th>":""}<th class="fl">Risk flags</th><th class="l">Narrative (this coin)</th></tr></thead><tbody>`;
-  l.forEach(s=>{const m=s.metrics||{},e=s.enrich||{},th=s.thesis||{};const t10=e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp.toFixed(0)+"%":"-";
-    const since=w&&w[s.ca]&&w[s.ca].price&&s.price?pct((s.price/w[s.ca].price-1)*100,0):"-";
-    h+=`<tr onclick="openD('${esc(s.token)}')" title="${esc(s.summary||"")}"><td class="st">${starBtn(s.ca,s.symbol,s.name,s.price)}</td><td class="l tk"><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,16))}</span></td>
-    <td class="l">${caShort(s.ca)}</td><td class="l" style="max-width:150px;overflow:hidden;text-overflow:ellipsis" title="${esc((s.theme_evidence||[]).join(", "))}">${esc(s.theme||"")}</td>
-    <td><span class="sc"><b>${s.score.toFixed(1)}</b><i style="width:${s.score*0.55}px"></i></span></td><td class="l"><span class="badge ${esc(th.conviction||"")}">${esc(th.conviction||"-")}</span></td><td class="l">${confBadge((s.narrative||{}).status||(s.confirmation||{}).status)}</td><td>${tvel(s.velocity)}</td>
-    <td class="l"><span class="badge ${s.stage}">${s.stage}</span></td><td class="${s.chg_h1>=0?"pos":"neg"}">${pct(s.chg_h1)}</td><td>${money(s.liq)}</td><td>${money(s.vol_h1)}</td><td>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</td><td>${Math.round((m.buy_ratio_15m??0)*100)}%</td>
-    <td>${e.holder_count??"-"}</td><td>${t10}</td><td>${age(s.age_h)}</td>${w?`<td class="${since.startsWith("+")?"pos":since.startsWith("-")&&since!=="-"?"neg":"mut"}">${since}</td>`:""}<td class="fl">${flags(s.flags)||'<span class="mut">none</span>'}</td>
-    <td class="l" title="${esc((s.narrative||{}).hook||"")}" style="max-width:460px;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:#b4b9c6">${esc((s.narrative||{}).hook||"")}</td></tr>`});
-  return h+`</tbody></table></div>`}
-function viewTokens(v){const l=filtered(DATA.signals||[],S.chip);
-  let h=`<h2>${l.length} signal${l.length==1?"":"s"} <span class="mut" style="text-transform:none;letter-spacing:0">(click a row for the thesis, chart and paper entry · ☆ to watch)</span></h2>`;
-  if(CHIPHELP[S.chip])h+=`<div class="mut" style="font-size:12px;margin:-4px 0 10px">${esc(CHIPHELP[S.chip])}</div>`;
-  h+=l.length?sigTable(l):`<div class="empty">No coins match this filter right now.<br><span style="font-size:12px">${S.chip==="high"?"HIGH conviction needs score 60+, no severe flags and known holder data. Try “Trending” or “All”.":"Loosen the filters or pick “All”."}</span></div>`;
-  v.innerHTML=h+disclaimer()}
-function viewWatch(v){const w=WL();const keys=Object.keys(w);
-  if(!keys.length){v.innerHTML=`<div class="empty"><div style="font-size:30px">☆</div>Your watchlist is empty.<br>Star a coin in the <a href="#tab=tokens" onclick="go('tokens');return false">Tokens</a> tab (stored in this browser only).</div>`;return}
-  const by={};(DATA.signals||[]).forEach(s=>by[s.ca]=s);let l=keys.map(k=>by[k]).filter(Boolean);
-  if(S.chip==="up")l=l.filter(s=>w[s.ca].price&&s.price&&s.price>=w[s.ca].price);if(S.chip==="down")l=l.filter(s=>w[s.ca].price&&s.price&&s.price<w[s.ca].price);
-  const off=keys.filter(k=>!by[k]);
-  let h=`<h2>${keys.length} starred <span class="mut" style="text-transform:none;letter-spacing:0">(saved in this browser · price change is since you starred it)</span></h2>`;
-  h+=l.length?sigTable(l,{watch:true}):`<div class="empty">None of your starred coins match this filter on the latest scan.</div>`;
-  if(off.length)h+=`<h2>Not on the latest scan</h2><div class="chips2">`+off.map(k=>`<span class="chip" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <em>${k.slice(0,4)}…${k.slice(-4)}</em></span>`).join("")+`</div>`;
-  v.innerHTML=h+disclaimer()}
+/* ---------- the list of coin cards ---------- */
+const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
+  confirmed:"No coin has been backed by an outside source (news, trending, DexScreener, social) yet. Only the best coins are checked each scan.",new:"No coin is under 6 hours old right now."};
+function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
+  if(c==="hot")l=l.filter(s=>s.card.hot);else if(c==="confirmed")l=l.filter(s=>["CONFIRMED","PARTIAL"].includes(s.card.confirm_code));
+  else if(c==="new")l=l.filter(s=>(s.age_h??99)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
+  if(S.theme)l=l.filter(s=>s.theme===S.theme);
+  const seen=new Set();l=l.filter(s=>!seen.has(s.ca)&&seen.add(s.ca));
+  return l.sort((a,b)=>c==="new"?a.age_h-b.age_h:b.card.rank-a.card.rank)}
+const realTheme=t=>t&&!/^other|unthemed/i.test(t)?t:"";
+function coinCard(s){const k=s.card,e=s.enrich||{},th=realTheme(s.theme);
+  return `<div class="coin" onclick="openD('${esc(s.ca)}')">
+   <div class="c1"><span class="sym">${esc(s.symbol)}</span><span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span><span class="sp"></span>
+    <span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span>${starBtn(s.ca,s.symbol,s.name,s.price)}</div>
+   <div class="line">${esc(k.line)}</div>
+   <div class="nums"><div><small>Price, 1h</small><b class="${s.chg_h1>=0?"pos":"neg"}">${pct(s.chg_h1)}</b></div><div><small>Liquidity</small><b>${money(s.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?e.holder_count.toLocaleString():"?"}</b></div></div>
+   <div class="c3">${caShort(s.ca)}<span class="sp"></span>${th?`<span class="tag">${esc(th)}</span>`:""}<span class="tag">${esc(k.stage)}</span></div></div>`}
+function drawView(){const v=$("#view"),d=DATA;
+  if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
+  if(d.error){v.innerHTML=`<div class="empty">Could not load data. Retrying…</div>`;return}
+  if(d.empty){v.innerHTML=`<div class="empty">No scan yet.<br>Run <code>python3 scan.py</code> or start the watcher.</div>`;return}
+  const l=filtered();let h="";
+  if(!l.length){h=`<div class="empty">${S.chip==="watch"?`<div style="font-size:30px">☆</div>${Object.keys(WL()).length?"None of your starred coins are on the latest scan.":"Your watchlist is empty. Tap the ☆ on a coin to follow it (saved in this browser only)."}`:esc(CHIPEMPTY[S.chip]||"Nothing matches.")}${S.theme?`<br><br><button class="btn sec" onclick="pickTheme('')">Show all themes</button>`:""}</div>`}
+  else h=`<div class="list">${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
+  if(S.chip==="watch"){const w=WL(),have=new Set((d.signals||[]).map(s=>s.ca)),off=Object.keys(w).filter(k=>!have.has(k));
+    if(off.length)h+=`<h2>Not on the latest scan</h2><div style="display:flex;gap:6px;flex-wrap:wrap">${off.map(k=>`<button class="ch" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <span class="mut" style="font-size:11px">${esc(shortCA(k))}</span></button>`).join("")}</div>`}
+  v.innerHTML=h}
 
-/* alerts */
+/* ---------- detail panel ---------- */
+function closeD(){$("#drawer").classList.remove("open");setHash({t:null})}
+function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""))} ↗</a>`),
+    p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
+    p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean)}
+function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.ago?" · "+esc(x.ago):""}${x.paid?" · paid, not proof":""}</span></li>`}
+async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open"); $("#dbody").innerHTML=`<div class="empty">Loading…</div>`;
+  let d;try{d=await (await fetch("/api/token/"+tok)).json()}catch(e){d={error:"Could not load this coin."}}
+  if(d.error){$("#dbody").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return}
+  const e=d.enrich||{},m=(d.detail||{}).metrics||{},sub=(d.detail||{}).sub||{},c=d.ohlcv||[],k=d.card||{},p=d.plain||{story:[],why:[],risks:[],exit:[],sources:[],context:[]};
+  const chg=c.length?((c[c.length-1].c/c[0].o-1)*100):null,nv=d.narrative||{},th=((nv.theme||{}).theme)||"";
+  const subs=Object.entries(sub).map(([k,v])=>`<div><span>${esc(k.replace("_"," "))}</span><span class="b"><i style="width:${v*100}%"></i></span><span>${Math.round(v*100)}</span></div>`).join("");
+  const links=profLinks((d.thesis||{}).profile);
+  const outside=(p.sources||[]).length?`<ul>${p.sources.map(srcRow).join("")}</ul>`:"";
+  const ctx=(p.context||[]).length?`<div class="mut" style="font-size:12px;margin-top:8px">Related, but not about this coin (not counted):</div><ul>${p.context.map(srcRow).join("")}</ul>`:"";
+  const unav=Object.entries(p.unavailable||{}).map(([k,v])=>`${k.replace("_"," ")} (${v})`).join(", ");
+  $("#dbody").innerHTML=`<div class="dh"><span class="sym">${esc(d.symbol)}</span><span class="badge ${esc(k.conviction_code)}">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}">${esc(k.confirm)}</span><span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
+  <div class="mut" style="margin-top:2px">${esc(d.name||"")} · ${age(d.age_h)} old${realTheme(th)?` · <span class="tag">${esc(th)}</span>`:""} <span class="tag">${esc(k.stage||"")}</span></div>
+  ${caFull(d.ca)}
+  <div class="sec story"><h3>The story</h3>${ul(p.story)}${links.length?`<div style="margin-top:6px;font-size:13.5px">${links.join(" · ")}</div>`:`<div class="mut" style="margin-top:6px;font-size:13px">No website or socials listed.</div>`}</div>
+  <div class="sec why"><h3>Why it could run</h3>${ul(p.why)}</div>
+  <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
+  <div class="sec exit"><h3>When to get out</h3>${ul(p.exit)}</div>
+  <div class="sec"><h3>Sources</h3>${outside||`<div class="mut" style="font-size:14px">${esc(p.sources_note||"")}</div>`}${outside?`<div class="mut" style="font-size:12px">${esc(p.sources_note||"")}</div>`:""}${ctx}${unav?`<div class="mut" style="font-size:11.5px;margin-top:6px">Could not reach: ${esc(unav)}.</div>`:""}
+   <div style="margin-top:8px;font-size:13.5px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">Chart ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></div></div>
+  <details class="md"><summary>More data</summary>
+   <div class="mut" style="font-size:13px;margin:4px 0 8px">${esc(d.summary||"")}</div>
+   <div class="mut" style="font-size:12px">Price, 5-minute candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""}</div>${candles(c)}
+   <div class="mut" style="font-size:12px;margin-top:10px">Score history (per scan)</div>${spark((d.history||[]).map(x=>x.score),70,"#38bdf8","rgba(56,189,248,.12)")}
+   <div class="kv"><div><small>Score</small><b>${d.score.toFixed(1)} / 100</b></div><div><small>Price</small><b>${fmtp(d.price)}</b></div>
+    <div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Volume, 1h</small><b>${money(d.vol_h1)}</b></div>
+    <div><small>Trading speed-up (15m vs 1h)</small><b>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</b></div><div><small>Buyers, last 15m / 1h</small><b>${Math.round((m.buy_ratio_15m??0)*100)}% / ${Math.round((m.buy_ratio_1h??0)*100)}%</b></div>
+    <div><small>Holders</small><b>${e.holder_count??"-"}</b></div><div><small>Top 10 wallets own</small><b>${e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp+"%":"-"}</b></div>
+    <div><small>GeckoTerminal trust score</small><b>${e.gt_score!=null?e.gt_score.toFixed(0):"-"}</b></div><div><small>Creator can mint / freeze</small><b>${esc(e.mint_authority||"?")} / ${esc(e.freeze_authority||"?")}</b></div></div>
+   <div class="mut" style="font-size:12px">Warning signs</div><div style="margin:6px 0 12px">${flagChips(d.flags)||'<span class="mut">none raised</span>'}</div>
+   <div class="mut" style="font-size:12px">Score breakdown (0-100 each)</div><div class="subs">${subs}</div>
+   ${enterBox(d)}
+  </details>
+  <div class="mut" style="font-size:12px;margin-top:12px">Data by Coingecko API · Not financial advice. Paper trade first. Nothing here is invented: every line comes from scan data or a linked source.</div>`;}
+function enterBox(d){return `  <div class="box"><div style="display:flex;align-items:center;gap:8px"><b>Paper trade</b><span class="mut" style="font-size:12px">simulated only · entry = CoinGecko price at click</span></div>
+   <div class="pt"><div><label>Size</label><input id="ps" type="number" value="50" min="1"></div><div><label>Unit</label><select id="pu"><option value="usd">USD</option><option value="sol">SOL</option></select></div>
+   <div><label>Take profit %</label><input id="ptp" type="number" value="50"></div><div><label>Stop loss %</label><input id="psl" type="number" value="25"></div>
+   <div><label>Max hold h</label><input id="ph" type="number" value="24"></div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pb" onclick="paperEnter('${d.token}')">Paper enter</button><button class="btn sec" onclick="quoteJ('${d.token}')">Check Jupiter price impact</button>
+   <a class="btn sec" href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Open in Jupiter ↗</a></div>
+   <div id="jq" class="mut" style="font-size:12px;margin-top:8px"></div><div id="pmsg" style="font-size:13px;margin-top:6px"></div></div>
+`}
+
+/* ---------- secondary sheets: Alerts preview, Paper trades (footer links, not tabs) ---------- */
+function openSheet(v){S.v=v;setHash({v});$("#sheet").classList.add("open");drawSheet();if(v==="alerts")loadAlerts();if(v==="paper"){loadLedger();loadBT(false)}}
+function closeSheet(){S.v=null;$("#sheet").classList.remove("open");setHash({v:null})}
+function drawSheet(){const b=$("#sbody");
+  if(S.v==="alerts")viewAlerts(b);else if(S.v==="paper")b.innerHTML=`<h2 style="margin-top:4px">Paper trades</h2><div id="ledger"><div class="skel" style="height:90px"></div></div><div id="bt"></div>`+disclaimer()}
+const disclaimer=()=>`<div class="note"><b>Not financial advice. Paper trade first.</b> Scores are transparent rules over public data; they are not predictions. Data by Coingecko API.</div>`;
 function tgPreview(t){return String(t||"").split(/(<\/?(?:b|i|code)>)/).map(p=>/^<\/?(b|i|code)>$/.test(p)?p:esc(p.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"))).join("")}
 function alertBody(a,i){const r=a.rendered||{},chs=Object.keys(r);const tab=(window._at||{})[i]||"telegram";
   const t=r[tab];let body="";
   if(tab==="telegram"&&t)body=`<div class="tg">${tgPreview(t.text)}</div>${(t.buttons||[]).map(row=>`<div class="tgb">${row.filter(b=>safeUrl(b.url)).map(b=>`<a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">${esc(b.text)}</a>`).join("")}</div>`).join("")}`;
   else if(t&&t.text)body=`<pre class="raw">${esc(t.text)}</pre><div class="mut" style="font-size:11px;margin-top:4px">${t.text.length} characters</div>`;
   else if(t)body=`<pre class="raw">${esc(JSON.stringify(t,null,2))}</pre>`;
-  return `<div class="atabs">${chs.map(c=>`<button class="${c===tab?"on":""}" onclick="(window._at=window._at||{})[${i}]='${c}';drawView()">${c==="x"?"X":c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div>${body}`}
-function viewAlerts(v){const A=ALR;if(!A){v.innerHTML=`<div class="grid"><div class="skel"></div><div class="skel"></div></div>`;loadAlerts();return}
+  return `<div class="atabs">${chs.map(c=>`<button class="${c===tab?"on":""}" onclick="(window._at=window._at||{})['${i}']='${c}';drawSheet()">${c==="x"?"X":c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div>${body}`}
+function viewAlerts(v){const A=ALR;if(!A){v.innerHTML=`<h2 style="margin-top:4px">Alerts preview</h2><div class="skel"></div>`;return}
   if(A.error){v.innerHTML=`<div class="empty">Could not load alerts.</div>`;return}
-  const c=A.config||{};let l=(A.alerts||[]);if(S.chip!=="all")l=l.filter(a=>a.trigger===S.chip);
-  let h=`<div class="sum"><span>Mode <b>${c.dry_run?"DRY-RUN (nothing is sent)":"LIVE"}</b></span><span>Alerts <b>${c.enabled?"enabled":"off"}</b></span><span>Min score <b>${c.min_score}</b></span><span>Cooldown <b>${c.cooldown_min}m</b></span><span>Max <b>${c.max_per_hour}/h</b></span>
-   <span>${Object.entries(c.channels||{}).map(([k,v])=>`${k} ${v.enabled&&v.credentials_set?"✓":v.enabled?"· no creds":"· off"}`).join(" · ")}</span></div>`;
-  if(!l.length){h+=`<div class="empty">No alerts ${S.chip==="all"?"yet":"of this type yet"}.<br><span style="font-size:12px">Alerts fire when a new coin crosses score ${c.min_score}, a conviction upgrades, a theme turns RISING, or a flagged coin is confirmed / invalidated. Nothing is sent in dry-run.</span></div>`;
-    if(A.sample&&S.chip==="all")h+=`<h2>${esc(A.sample.title)} · ${esc(A.sample.symbol)}</h2>`+alertBody({rendered:A.sample.rendered},"s")}
-  else{const hasStory=l.some(a=>((a.rendered||{}).telegram||{}).text&&a.rendered.telegram.text.includes("Story:"));
-    if(A.sample&&S.chip==="all"&&!hasStory)h+=`<h2>${esc(A.sample.title)} · ${esc(A.sample.symbol)} <span class="mut" style="text-transform:none;letter-spacing:0">(older alerts below were rendered before coin stories existed)</span></h2>`+alertBody({rendered:A.sample.rendered},"s")+`<h2>Alert feed</h2>`;
-   h+=l.map((a,i)=>`<div class="alert"><div class="hd"><b>${esc(a.title)}</b> <span class="sym">${esc(a.symbol||"")}</span> ${a.theme?`<span class="chip" style="cursor:default">${esc(a.theme)}</span>`:""}
-     ${a.conviction?`<span class="badge ${esc(a.conviction)}">${esc(a.conviction)}</span>`:""} <span class="badge ${a.status==="dry_run"?"dry":a.status}">${a.status==="dry_run"?"DRY-RUN":esc(a.status.toUpperCase())}</span>${a.reply_to?`<span class="mut" style="font-size:12px">reply to #${a.reply_to}</span>`:""}
-     <span class="sp" style="flex:1"></span><span class="mut" style="font-size:12px">#${a.id} · ${lagos(a.ts)} Lagos</span> ${a.ca?`<button class="btn sec" style="padding:3px 10px" onclick="openD('${esc(a.ca)}')">Open</button>`:""}</div>${alertBody(a,i)}</div>`).join("");}
+  const c=A.config||{},l=A.alerts||[];
+  let h=`<h2 style="margin-top:4px">Alerts preview</h2><div class="sum"><span>Mode <b>${c.dry_run?"Preview only (nothing is sent)":"LIVE"}</b></span><span>Min score <b>${c.min_score}</b></span><span>Pause per coin <b>${c.cooldown_min}m</b></span><span>Max <b>${c.max_per_hour}/h</b></span></div>`;
+  if(A.sample)h+=`<h2>${esc(A.sample.title)} · ${esc(A.sample.symbol)}</h2>`+alertBody({rendered:A.sample.rendered},"s");
+  h+=`<h2>Recent alerts</h2>`;
+  if(!l.length)h+=`<div class="empty">No alerts yet. One fires when a new coin scores ${c.min_score}+, a coin gets stronger, a theme heats up, or a flagged coin is confirmed or breaks its plan.</div>`;
+  else h+=l.map((a,i)=>`<div class="alert"><div class="hd"><b>${esc(a.title)}</b> <span class="sym" style="font-size:16px">${esc(a.symbol||"")}</span> ${a.theme?`<span class="tag">${esc(a.theme)}</span>`:""}
+     ${a.conviction?`<span class="badge ${esc(a.conviction)}">${esc(CONVW[a.conviction]||a.conviction)}</span>`:""} <span class="badge ${a.status==="dry_run"?"dry":a.status}">${a.status==="dry_run"?"PREVIEW":esc(a.status.toUpperCase())}</span>
+     <span class="sp"></span><span class="mut" style="font-size:12px">${lagos(a.ts)} Lagos</span> ${a.ca?`<button class="btn sec" style="padding:3px 10px" onclick="closeSheet();openD('${esc(a.ca)}')">Open</button>`:""}</div>${alertBody(a,i)}</div>`).join("");
   v.innerHTML=h+disclaimer()}
 
 /* paper trades */
 let PAPER_T=null;
-function viewPaper(v){v.innerHTML=`<div id="ledger"><div class="skel" style="height:90px"></div></div><div id="bt"></div>`+disclaimer();loadLedger();loadBT(false)}
-function paperFilter(t){const c=S.chip;return c==="all"||(c==="open"&&t.status==="open")||(c==="closed"&&t.status==="closed")||(c==="win"&&t.pnl_pct_net>0)||(c==="loss"&&t.pnl_pct_net<0)}
-function closeD(){$("#drawer").classList.remove("open");setHash({t:null})}
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeD()});
-window.addEventListener("hashchange",()=>{const p=parseHash();if(p.tab!==S.tab||p.chip!==S.chip){S.tab=p.tab;S.chip=p.chip;draw();if(S.tab==="alerts")loadAlerts();if(S.tab==="narratives")loadRot()}if(p.t)openD(p.t,true);else $("#drawer").classList.remove("open")});
-if(parseHash().tab==="paper"){}
-load(); loadRot(); loadAlerts();
-if(S.tab==="alerts")loadAlerts();
-setInterval(()=>{load();loadRot();if(S.tab==="alerts")loadAlerts();if(S.tab==="paper"){loadLedger()}},30000);
-if(S.t)openD(S.t,true);
-
-function shortCA(c){return c&&c.length>12?c.slice(0,4)+"…"+c.slice(-4):(c||"")}
-async function copyCA(ev,ca){ev.stopPropagation();const b=ev.currentTarget;let ok=true;
-  try{await navigator.clipboard.writeText(ca)}catch(e){const t=document.createElement("textarea");t.value=ca;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(x){ok=false}t.remove()}
-  const o=b.textContent;b.textContent=ok?"copied":"copy failed";setTimeout(()=>b.textContent=o,1200)}
-function caShort(ca){return ca?`<span class="ca" title="${esc(ca)}">${esc(shortCA(ca))}<button onclick="copyCA(event,'${esc(ca)}')">copy</button></span>`:""}
-function caFull(ca){return ca?`<div class="cafull"><span><span class="mut">CA (token mint)</span><br><span id="cafull">${esc(ca)}</span></span><button onclick="copyCA(event,'${esc(ca)}')">copy</button></div>`:""}
-function ul(a){return `<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`}
-function safeUrl(u){return typeof u==="string"&&/^https?:\/\//i.test(u)?u:null}
-const CONFW={CONFIRMED:"✅ Confirmed",PARTIAL:"◐ Partial",UNCONFIRMED:"○ Unconfirmed",UNKNOWN:"? Not checked"};
-function confBadge(st){return `<span class="badge ${esc(st||"UNKNOWN")}" title="Off-chain confirmation: CONFIRMED = 2+ independent sources (news, trending, social); PARTIAL = 1; UNCONFIRMED = on-chain only">${CONFW[st]||st}</span>`}
-function narrativeBox(n,p){ if(!n) return "";
-  p=p||{}; const cf=n.confirmation||{}, w=n.what||{};
-  const links=[...(p.websites||[]).map(safeUrl).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""))} ↗</a>`),
-    p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
-    p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean);
-  const li=(arr,risk)=>arr.length?`<ul>${arr.map(x=>`<li class="${x.risk?"risk":""}">${esc(x.text)}${x.url&&safeUrl(x.url)?` <a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">↗</a>`:""}</li>`).join("")}</ul>`:`<div class="mut" style="font-size:12.5px">none found in the data</div>`;
-  const srow=x=>`<span class="badge ${x.kind==="news"?"BUILDING":x.kind==="boost"?"LOW":"STEADY"}">${esc(x.label)}${x.paid?" · paid":""}</span><span>${safeUrl(x.url)?`<a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||"")}${x.ago?" · "+esc(x.ago):""}</span></span>`;
-  const ctx=(cf.context||[]);
-  const unav=Object.entries(cf.failed||{}).map(([k,v])=>`${k.replace("_"," ")} (${v})`).concat(Object.keys(cf.skipped||{}).map(k=>`${k} (${cf.skipped[k]})`));
-  const arc=n.arc||{};
-  return `<div class="story"><h4>Narrative ${confBadge(cf.status)}<span class="tag" title="Theme is context only; the story is about this coin">${esc((n.theme||{}).theme||"No theme")}${(n.theme||{}).rank?` #${n.theme.rank}`:""}${(n.theme||{}).label?` · ${esc(n.theme.label)}`:""}</span></h4>
-  <div class="para">${esc(n.paragraph||"")}</div>
-  <div class="sec"><b>What it is</b><div style="font-size:12.5px;line-height:1.5">${esc(w.text||"")}${w.source==="inferred"?` <span class="inf">(inference)</span>`:""}</div>
-   ${w.concept&&w.source!=="inferred"?`<div class="inf" style="font-size:12px;margin-top:3px">${esc(w.concept.note)}</div>`:""}
-   ${w.ticker_note?`<div class="inf" style="font-size:12px;margin-top:3px">${esc(w.ticker_note)}</div>`:""}
-   <div style="font-size:12.5px;margin-top:4px">${links.length?links.join(" · "):`<span class="mut">No website or socials listed.</span>`}</div>
-   ${(p.categories||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:4px">CoinGecko categories (raw): ${esc(p.categories.join(", "))}</div>`:""}</div>
-  <div class="sec"><b>Why now / catalyst</b>${li(n.why_now||[])}</div>
-  <div class="sec"><b>Community and attention</b>${li(n.attention||[])}</div>
-  <div class="sec"><b>Story arc so far</b><div style="font-size:12.5px;line-height:1.5">${esc(arc.text||"")}</div>${(arc.stages||[]).length>1?`<div style="margin-top:5px">${arc.stages.map(x=>`<span class="badge ${esc(x)}">${esc(x)}</span>`).join(" → ")}</div>`:""}</div>
-  <div class="sec"><b>Confirmation · ${cf.count||0} source${cf.count==1?"":"s"}</b>
-   ${(cf.sources||[]).length?`<div class="src">${cf.sources.map(srow).join("")}</div>`:`<div style="font-size:12.5px" class="mut">${esc(n.confirmation_text||"")}</div>`}
-   ${ctx.length?`<div class="mut" style="font-size:11.5px;margin-top:8px">Related context (not about this coin, not counted):</div><div class="src">${ctx.map(srow).join("")}</div>`:""}
-   <div class="mut" style="font-size:11px;margin-top:6px">Checked ${cf.checked_at?esc(lagos(cf.checked_at))+" Lagos":"never"}${(cf.answered||[]).length?` · answered: ${esc(cf.answered.map(x=>x.replace("_"," ")).join(", "))}`:""}${unav.length?` · unavailable: ${esc(unav.join(", "))}`:""}. Sources are quoted as returned, never invented.</div></div>
-  ${(n.missing||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:8px">Not available: ${esc(n.missing.join(", "))}</div>`:""}
-  <div class="mut" style="font-size:11px;margin-top:6px">${esc(n.disclaimer||"")}</div></div>`}
-
-function thesisBox(t){ if(!t) return "";
-  const p=t.profile||{},n=t.theme_context||{},pr=n.primary;
-  const links=[...(p.websites||[]).map(safeUrl).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""))} ↗</a>`),
-    p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
-    p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean);
-  const sib=(n.siblings||[]).map(x=>x.token?`<span class="chip" onclick="openD('${esc(x.token)}')">${esc(x.symbol)}<em>${Math.round(x.score)} ${esc(x.stage.toLowerCase())}</em></span>`:"").join("");
-  return `<div class="thesis"><h4>Thesis <span style="text-transform:none;letter-spacing:0;font-weight:400">· CA ${caShort(t.ca)}</span></h4>
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${esc(t.conviction)}" title="Conviction label from the score and flags - not a prediction">${esc(t.conviction)} conviction</span><span class="mut" style="font-size:12px">${esc((t.conviction_basis||[]).join("; "))}</span></div>
-  <div class="hl">${esc(t.headline)}</div>
-  <div class="sec"><b>Theme context${pr?` · ${esc(pr.name)}`:` · ${esc(n.theme||"")}`}</b><div style="font-size:12.5px;line-height:1.5">${esc(n.text||"")}</div>
-   ${pr?`<div style="margin-top:5px">${vel(pr.velocity)} <span class="mut" style="font-size:12px">rank #${pr.rank} of ${pr.of} · score ${pr.score.toFixed(0)}</span></div>`:""}
-   ${sib?`<div class="chips" style="margin-top:6px">${sib}</div>`:""}</div>
-  <div class="sec g"><b>Bull case</b>${ul(t.bull||[])}</div>
-  <div class="sec r"><b>Bear case / risks</b>${ul(t.bear||[])}</div>
-  <div class="sec"><b>What would confirm it</b>${ul(t.confirm||[])}</div>
-  <div class="sec"><b>What would invalidate it</b>${ul(t.invalidate||[])}</div>
-  <div class="mut" style="font-size:11.5px;margin-top:10px"><b>Not financial advice. Paper trade first.</b> Built only from real scan fields and CoinGecko token info; thresholds are rules of thumb, not predictions.</div></div>`}
-
+const paperFilter=t=>true;
+const STG=x=>STAGEW[x]||x||"";
 function spark(vals,h,col,fill){ if(!vals.length) return ""; const w=520,mn=Math.min(...vals),mx=Math.max(...vals),rg=(mx-mn)||1;
   const pts=vals.map((v,i)=>[i*(w/Math.max(vals.length-1,1)),h-4-((v-mn)/rg)*(h-10)]);
   const line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join("");
@@ -404,50 +316,21 @@ function candles(c){ if(!c.length) return `<div class="mut" style="padding:20px"
     const vv=x.v/vm*(vh-4); s+=`<rect x="${i*bw+bw*0.15}" width="${bw*0.7}" y="${h-vv}" height="${vv}" fill="${col}" opacity=".35"/>`;});
   return s+"</svg>";}
 
-async function openD(tok,fromHash){ setHash({t:tok}); $("#drawer").classList.add("open"); $("#dbody").innerHTML=`<div class="empty">Loading…</div>`;
-  const r=await fetch("/api/token/"+tok); const d=await r.json(); if(d.error){$("#dbody").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return;}
-  const e=d.enrich||{},m=(d.detail||{}).metrics||{},sub=(d.detail||{}).sub||{},c=d.ohlcv||[];
-  const chg=c.length?((c[c.length-1].c/c[0].o-1)*100):null;
-  const subs=Object.entries(sub).map(([k,v])=>`<div><span>${esc(k.replace("_"," "))}</span><span class="b"><i style="width:${v*100}%"></i></span><span>${Math.round(v*100)}</span></div>`).join("");
-  $("#dbody").innerHTML=`<div style="display:flex;gap:10px;align-items:center"><div class="nm" style="font-size:22px">${esc(d.symbol)}</div><span class="badge ${d.stage}">${d.stage}</span><div class="sp"></div>${starBtn(d.ca,d.symbol,d.name,d.price)}<div class="score" style="margin-right:30px">${d.score.toFixed(1)}</div></div>
-  <div class="mut" style="margin-bottom:8px">${esc(d.name||"")} · ${age(d.age_h)} old</div>
-  ${caFull(d.ca)}
-  ${narrativeBox(d.narrative,(d.thesis||{}).profile)}
-  ${thesisBox(d.thesis)}
-  <div class="box" style="margin-top:4px"><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">In plain words</div><div style="font-size:13px;line-height:1.5">${esc(d.summary||"")}</div></div>
-  <div class="mut" style="font-size:12px">Price, 5m candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""} · pool OHLCV</div>${candles(c)}
-  <div class="mut" style="font-size:12px;margin-top:10px">Signal score history (per scan)</div>${spark(d.history.map(x=>x.score),70,"#38bdf8","rgba(56,189,248,.12)")}
-  <div class="kv"><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Volume 1h</small><b>${money(d.vol_h1)}</b></div>
-  <div><small>Vol accel (15m vs 1h)</small><b>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</b></div><div><small>Buy ratio 15m / 1h</small><b>${Math.round((m.buy_ratio_15m??0)*100)}% / ${Math.round((m.buy_ratio_1h??0)*100)}%</b></div>
-  <div><small>Holders</small><b>${e.holder_count??"-"}</b></div><div><small>Top-10 non-LP</small><b>${e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp+"%":"-"}</b></div>
-  <div><small>GeckoTerminal score</small><b>${e.gt_score!=null?e.gt_score.toFixed(0):"-"}</b></div><div><small>Mint / freeze authority</small><b>${esc(e.mint_authority||"?")} / ${esc(e.freeze_authority||"?")}</b></div></div>
-  <div class="mut" style="font-size:12px">Risk flags</div><div style="margin:6px 0 12px">${flags(d.flags)||'<span class="mut">none raised</span>'}</div>
-  <div class="mut" style="font-size:12px">Score breakdown (0-100 each)</div><div class="subs">${subs}</div>
-  <div class="box"><div style="display:flex;align-items:center;gap:8px"><b>Paper enter</b><span class="mut" style="font-size:12px">simulated only · entry = CoinGecko price at click</span></div>
-   <div class="pt"><div><label>Size</label><input id="ps" type="number" value="50" min="1"></div><div><label>Unit</label><select id="pu"><option value="usd">USD</option><option value="sol">SOL</option></select></div>
-   <div><label>Take profit %</label><input id="ptp" type="number" value="50"></div><div><label>Stop loss %</label><input id="psl" type="number" value="25"></div>
-   <div><label>Max hold h</label><input id="ph" type="number" value="24"></div></div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pb" onclick="paperEnter('${d.token}')">Paper enter</button><button class="btn sec" onclick="quoteJ('${d.token}')">Jupiter price impact</button>
-   <a class="btn sec" href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Open in Jupiter ↗</a></div>
-   <div id="jq" class="mut" style="font-size:12px;margin-top:8px"></div><div id="pmsg" style="font-size:13px;margin-top:6px"></div></div>
-  <p style="margin-top:16px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">GeckoTerminal ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></p>
-  <div class="note" style="font-size:12px">Data by Coingecko API · Not financial advice. Paper trade first.</div>`;}
-
 async function loadLedger(){
   try{const d=await (await fetch("/api/paper")).json(); const s=d.summary; PAPER_T=d.trades||[];const T=PAPER_T.filter(paperFilter);
-  let h=`<h2>Paper-trade ledger <span class="mut" style="text-transform:none;letter-spacing:0">(no real orders · marked at live CoinGecko prices · net of ${s.fee_assumption_pct}% assumed costs)</span></h2>
+  let h=`<h2>Ledger <span class="mut" style="text-transform:none;letter-spacing:0">(no real orders · marked at live CoinGecko prices · net of ${s.fee_assumption_pct}% assumed costs)</span></h2>
   <div class="sum"><span>Open <b>${s.open}</b></span><span>Closed <b>${s.closed}</b></span><span>Win rate <b>${s.win_rate==null?"-":s.win_rate+"%"}</b></span>
   <span>Realized <b class="${s.realized_usd_net>=0?"pos":"neg"}">${s.realized_usd_net>=0?"+":""}$${s.realized_usd_net.toFixed(2)}</b></span>
   <span>Unrealized <b class="${s.unrealized_usd_net>=0?"pos":"neg"}">${s.unrealized_usd_net>=0?"+":""}$${s.unrealized_usd_net.toFixed(2)}</b></span></div>`;
-  if(!T.length){h+=`<div class="empty">${PAPER_T.length?"No trades match this filter.":"No paper trades yet. Open a token from the Tokens tab and use “Paper enter”."}</div>`;}
+  if(!T.length){h+=`<div class="empty">${PAPER_T.length?"No trades match this filter.":"No paper trades yet. Open a coin and use “Paper trade” under More data."}</div>`;}
   else{h+=`<div class="tw"><table><thead><tr><th>#</th><th>Token</th><th>Status</th><th>Opened</th><th>Size</th><th>Entry</th><th>Last / exit</th><th>P&amp;L net</th><th>Run-up / DD</th><th>Signal at entry</th><th class="fl">Rules / exit</th><th></th></tr></thead><tbody>`+
    T.map(t=>{const px=t.status==="closed"?t.exit_price:t.last_price;
-    return `<tr><td class="mut">${t.id}</td><td><span class="sym" style="cursor:pointer" onclick="openD('${t.token}')">${esc(t.symbol||"?")}</span></td>
+    return `<tr><td class="mut">${t.id}</td><td><span class="sym" style="cursor:pointer" onclick="closeSheet();openD('${t.token}')">${esc(t.symbol||"?")}</span></td>
     <td><span class="badge ${t.status==="open"?"BUILDING":"MATURE"}">${t.status.toUpperCase()}</span></td><td>${lagos(t.opened_at)}</td>
     <td>$${t.size_usd.toFixed(0)}${t.size_sol?`<span class="mut"> · ${t.size_sol.toFixed(2)} SOL</span>`:""}</td><td>${fmtp(t.entry_price)}</td><td>${fmtp(px)}</td>
     <td class="${t.pnl_pct_net>=0?"pos":"neg"}"><b>${t.pnl_pct_net>=0?"+":""}${t.pnl_pct_net.toFixed(1)}%</b> <span class="mut">${t.pnl_usd_net>=0?"+":""}$${t.pnl_usd_net.toFixed(2)}</span></td>
     <td><span class="pos">+${(t.max_runup_pct??0).toFixed(0)}%</span> / <span class="neg">${(t.max_drawdown_pct??0).toFixed(0)}%</span></td>
-    <td>${t.signal_score!=null?t.signal_score.toFixed(0):"-"} <span class="badge ${t.signal_stage||""}">${esc(t.signal_stage||"")}</span></td>
+    <td>${t.signal_score!=null?t.signal_score.toFixed(0):"-"} <span class="badge ${t.signal_stage||""}">${esc(STG(t.signal_stage))}</span></td>
     <td class="fl">${t.exit_reason?esc(t.exit_reason):`TP +${t.tp_pct}% · SL -${t.sl_pct}% · ${t.max_hold_h}h`}</td>
     <td>${t.status==="open"?`<button class="btn sec" onclick="closeT(${t.id})">Close</button>`:""}</td></tr>`}).join("")+`</tbody></table></div>`;}
   if($("#ledger"))$("#ledger").innerHTML=h;}catch(e){}
@@ -461,7 +344,7 @@ async function loadBT(run){
   h+=`<div class="sum"><span>History <b>${r.history.scans}</b> scans</span><span>${span}</span><span>Events: baseline <b>${ev["0"]}</b> · ≥40 <b>${ev["40"]}</b> · ≥50 <b>${ev["50"]}</b> · ≥60 <b>${ev["60"]}</b></span><span>Measured windows <b>${r.measured_windows}</b></span>
   <span class="sp"></span><button class="btn sec" onclick="loadBT(true)">Re-run</button></div>
   <div class="tw"><table><thead><tr><th>Threshold</th><th>Stage</th><th>Horizon</th><th>n</th><th>Median</th><th>Mean</th><th>Hit rate (net)</th><th>Avg DD</th><th>Worst DD</th><th>Avg run-up</th><th>Rugs</th><th class="fl">Note</th></tr></thead><tbody>`+
-  r.table.filter(x=>x.stage==="ALL"||x.n>=5).map(x=>`<tr style="${x.small_sample?"opacity:.55":""}"><td>${x.threshold===0?"baseline":"≥ "+x.threshold}</td><td><span class="badge ${x.stage==="ALL"?"STEADY":x.stage}">${x.stage}</span></td><td>${x.horizon}</td><td><b>${x.n}</b></td>
+  r.table.filter(x=>x.stage==="ALL"||x.n>=5).map(x=>`<tr style="${x.small_sample?"opacity:.55":""}"><td>${x.threshold===0?"baseline":"≥ "+x.threshold}</td><td><span class="badge ${x.stage==="ALL"?"STEADY":x.stage}">${x.stage==="ALL"?"All":esc(STG(x.stage))}</span></td><td>${x.horizon}</td><td><b>${x.n}</b></td>
    <td class="${x.median_ret>=0?"pos":"neg"}">${x.median_ret>=0?"+":""}${x.median_ret.toFixed(1)}%</td><td class="${x.mean_ret>=0?"pos":"neg"}">${x.mean_ret>=0?"+":""}${x.mean_ret.toFixed(1)}%</td>
    <td>${x.hit_rate_net.toFixed(0)}%</td><td class="neg">${x.avg_drawdown.toFixed(1)}%</td><td class="neg">${x.worst_drawdown.toFixed(0)}%</td><td class="pos">+${x.avg_runup.toFixed(1)}%</td><td>${x.liquidity_events}</td>
    <td class="fl mut">${x.small_sample?"small sample (n<"+r.min_n+")":""}</td></tr>`).join("")+`</tbody></table></div>
@@ -479,6 +362,13 @@ async function paperEnter(tok){const b=$("#pb");b.disabled=true;$("#pmsg").textC
   const r=await fetch("/api/paper/open",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();b.disabled=false;
   $("#pmsg").innerHTML=d.error?`<span class="neg">${esc(d.error)}</span>`:`<span class="pos">Paper position #${d.trade.id} opened at ${fmtp(d.trade.entry_price)} (CoinGecko price now).</span>`;loadLedger();}
 
+
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#drawer").classList.contains("open"))closeD();else closeSheet()}});
+window.addEventListener("hashchange",()=>{const p=parseHash();S.chip=p.chip;S.theme=p.theme;S.v=p.v;drawChips();drawThemes();if(DATA)drawView();
+  if(p.t)openD(p.t);else $("#drawer").classList.remove("open");if(p.v){$("#sheet").classList.add("open");drawSheet()}else $("#sheet").classList.remove("open")});
+load();loadRot();
+setInterval(()=>{load();if(S.v==="alerts")loadAlerts();if(S.v==="paper")loadLedger()},30000);
+if(S.t)openD(S.t);if(S.v)openSheet(S.v);
 </script>
 </body>
 </html>

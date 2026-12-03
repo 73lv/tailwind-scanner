@@ -70,14 +70,13 @@ def test_alerts_carry_the_coin_story_and_confirmation():
     assert c["confirmation"]["status"] == "CONFIRMED" and c["confirmation"]["links"][0] == {"text": "Reuters", "url": "https://n.example/a", "title": "Cat Claudia memecoin jumps on Solana", "news": True}
     tg = alerts.telegram_message(c, "new_cross")
     L = tg["text"].split("\n")
-    assert L[3].startswith("<b>Story:</b> Cat Claudia (CLAU): d") and any(l.startswith("<b>Why now:</b>") for l in L)         # the coin story is near the top
-    assert any(l.startswith("✅ <b>Confirmed by:</b> Google News (Reuters)") for l in L)
-    assert L.index(next(l for l in L if l.startswith("✅"))) < L.index(next(l for l in L if l.startswith("Theme:")))          # theme is demoted below the story
+    assert L[0].endswith("· ✅ Confirmed") and L[1].startswith("<i>")                       # plain badge, one-line coin story right under the ticker
+    assert any(l.startswith("✅ Confirmed by Google News (Reuters)") for l in L) and len(L) <= 12
     assert [b["text"] for b in tg["buttons"][0]] == ["Chart", "Jupiter quote", "Dashboard"] and tg["buttons"][1] == [{"text": "📰 Reuters", "url": "https://n.example/a"}, {"text": "🔗 DexScreener", "url": "https://dexscreener.com/p"}]
     assert "[Reuters](https://n.example/a)" in alerts.discord_payload(c, "new_cross")["content"]
     xt = x_text(c, "new_cross")
     assert len(xt) <= 280 and all(l == l.lower() for l in xt.split("\n") if l != CA) and xt.isascii() and "confirmed by 2 sources" in xt and CA in xt.split("\n")
-    for st_, mark in (("PARTIAL", "🟡 <b>Partly confirmed"), ("UNCONFIRMED", "⚪ <b>Unconfirmed:</b> on-chain only")):
+    for st_, mark in (("PARTIAL", "· ◐ Partial"), ("UNCONFIRMED", "· — Unconfirmed")):
         r["narrative"]["confirmation"] = {**r["narrative"]["confirmation"], "status": st_, "sources": conf["sources"][:1] if st_ == "PARTIAL" else []}
         assert mark in alerts.telegram_message(make_card(row_view(r), Config({})), "new_cross")["text"]
 
@@ -140,7 +139,7 @@ def test_theme_rising_fires_once_per_transition():
         assert process_scan(st.db, cfg, rows, narr, 1, now)["themes"] == 1
         assert process_scan(st.db, cfg, rows, narr, 2, now + timedelta(minutes=5))["themes"] == 0   # still rising: no repeat
         t = [a for a in feed(st.db) if a["trigger"] == "theme_rising"][0]
-        assert "THEME RISING" in t["rendered"]["telegram"]["text"] and CA in t["rendered"]["telegram"]["text"] and len(t["rendered"]["x"]["text"]) <= 280
+        assert "is heating up" in t["rendered"]["telegram"]["text"] and CA in t["rendered"]["telegram"]["text"] and len(t["rendered"]["x"]["text"]) <= 280
 
 
 def test_followups_invalidated_and_confirmed_are_threaded_and_once():
@@ -163,19 +162,25 @@ def test_followups_invalidated_and_confirmed_are_threaded_and_once():
         assert out["followups"] == 1 and feed(st.db)[0]["trigger"] == "followup_confirmed"
 
 
-def test_telegram_message_is_rich_precise_and_has_full_ca():
+def test_telegram_message_is_short_plain_and_has_full_ca():
     r = mkrow(66.4); scan([r])
     c = make_card(row_view(r), Config({}))
     m = alerts.telegram_message(c, "new_cross")
     t = m["text"]
-    for frag in ("<b>NEW SIGNAL · CLAU</b>", "Score <b>66.4</b>", "Conviction <b>", "Liquidity $90.0K", "Buys 66% (15m)", "Top-10 holders 18%", "640 holders", "Age 2.0 hours",
-                 "Price 1h +25%", "<b>Bear:</b>", "<b>Invalidates:</b> Liquidity drops below $54.0K", f"<code>{CA}</code>", "Not financial advice"):
+    L = t.split("\n")
+    assert len(L) <= 10, L                                                       # scannable: at most ~10 lines
+    assert L[0].startswith("🟡 <b>CLAU · Watch</b>") or L[0].startswith("🟢 <b>CLAU · Strong</b>")
+    for frag in ("+25% 1h", "$90.0K liquidity", "640 holders", "⚠️ <b>Risk:</b>", "🚪 <b>Exit:</b> Liquidity falls below $54.0K", f"<code>{CA}</code>", "Not financial advice"):
         assert frag in t, frag
+    for jargon in ("HIGH", "MEDIUM", "BUILDING", "EARLY", "accel", "pace", "Score", "Theme:"):
+        assert jargon not in t, jargon
     assert [b["text"] for b in m["buttons"][0]] == ["Chart", "Jupiter quote", "Dashboard"] and m["parse_mode"] == "HTML"
-    assert len(t) < 4096
     er = mkrow(66, name="<script>x</script> & co"); scan([er])
     esc = make_card(row_view(er), Config({}))
-    assert "&lt;script&gt;" in alerts.telegram_message(esc, "new_cross")["text"]
+    assert "<script>" not in alerts.telegram_message(esc, "new_cross")["text"]
+    tm = alerts.theme_message({"name": "Tech / AI", "rank": 1, "of": 5, "score": 40, "velocity": {"score_delta": 5.9, "vol_pct": 20}, "vol_h1": 524000, "vol_accel": 1.1, "members": 3,
+                               "early_share": 0.5, "top": [{"symbol": "AAA", "ca": CA, "score": 60, "stage": "BUILDING"}]}, Config({}))
+    assert len(tm["text"].split("\n")) <= 10 and "Gaining momentum" in tm["text"] and "BUILDING" not in tm["text"]
 
 
 def test_x_text_fits_280_lowercase_no_hashtags_ca_own_line():

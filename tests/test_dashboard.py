@@ -37,6 +37,13 @@ def test_overview_and_token_detail():
         assert th["bull"] and th["bear"] and th["confirm"] and th["invalidate"] and "Not financial advice" in th["disclaimer"]
         assert o["signals"][0]["thesis"]["headline"].startswith(o["signals"][0]["thesis"]["conviction"]) and "summary" in o["signals"][0]
         assert token_detail(st, None, "Z" * 32)["error"]
+        c = o["signals"][0]["card"]                               # plain-English card fields next to the unchanged codes
+        assert c["conviction"] == {"HIGH": "Strong", "MEDIUM": "Watch", "LOW": "Weak", "AVOID": "Avoid"}[c["conviction_code"]] and len(c["line"]) <= 120
+        assert c["stage"] == {"EARLY": "Just starting", "BUILDING": "Gaining momentum", "EXTENDED": "Already pumped", "FADING": "Losing steam", "MATURE": "Settled"}[o["signals"][0]["stage"]]
+        assert o["headline"]["text"] and "Animal" in o["headline"]["text"] and "heating up" in o["headline"]["text"]
+        pl = t["plain"]
+        assert pl["story"] and pl["why"] and pl["risks"] and pl["exit"] and t["card"]["line"] == c["line"] and list(t).index("narrative") < list(t).index("thesis")
+        assert any("Liquidity falls below" in x for x in pl["exit"]) and "sources_note" in pl
         assert overview(Store(os.path.join(d, "empty.db")), d)["empty"] is True
 
 
@@ -90,8 +97,13 @@ def test_http_server_routes_and_no_secrets():
         assert rot["themes"][0]["name"] == "Animal" and rot["lookback_min"] == 30
         al = json.load(urllib.request.urlopen(base + "/api/alerts"))
         assert "config" in al and "alerts" in al and "sample" in al and "TELEGRAM_BOT_TOKEN" not in json.dumps(al)
-        for tag in ('id="tabs"', "Narratives", "Watchlist", "Paper trades", "#tab=", "tw_watch", "Narrative rotation"):
+        for tag in ('id="chips"', "Hot now", "Confirmed", "Watchlist", "Alerts preview", "Paper trades", "Themes", "tw_watch", "All themes"):
             assert tag in html, tag
+        for gone in ('id="tabs"', 'class="tab"', "#tab=", "viewNarr", "Narrative rotation"):                  # no Narratives tab / page any more
+            assert gone not in html, gone
+        card_js = html[html.index("function coinCard"):html.index("function drawView")]
+        for jargon in ("accel", "pace", "EXTENDED", "BUILDING", "HIGH"):                                      # no jargon on the card
+            assert jargon not in card_js, jargon
         for bad in ("/api/token/short", "/api/token/..%2f..%2fetc%2fpasswd", "/nope"):
             try:
                 urllib.request.urlopen(base + bad); assert False

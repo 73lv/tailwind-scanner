@@ -9,8 +9,8 @@
 **The insight.** Memecoins move in *narratives*: animals, AI, politics, holidays. Narratives rotate in waves, and the **theme heats up before its biggest coins do**. Detecting the rotation early beats chasing individual coins, and a coin only deserves attention if its narrative is accelerating *and* its risk checks out.
 
 **What Tailwind does**
-- **Sees the rotation.** Every 5 minutes it groups Solana tokens into 7 broad themes (one primary theme per coin) and shows which theme is **heating or cooling** against 30 minutes ago, as a live heat strip plus a score sparkline per theme.
-- **Tells each coin's own story.** Every pick gets a coin narrative (what it is, why now, who is paying attention, its arc so far) **checked against news and social sources**, a transparent 0-100 score, a conviction label (HIGH / MEDIUM / LOW / AVOID, never HIGH when unconfirmed), a thesis with bull case, bear case and exactly what would **confirm or invalidate** it, the full token contract address, and every risk flag in plain words. No LLM, no invented facts.
+- **Sees the rotation.** Every 5 minutes it groups Solana tokens into 7 broad themes (one primary theme per coin) and shows which theme is **heating or cooling** against 30 minutes ago, in a one-line headline and a slim themes strip.
+- **Tells each coin's own story.** Every pick gets a coin narrative (what it is, why now, who is paying attention, its arc so far) **checked against news and social sources**, a transparent 0-100 score, a conviction label in plain words (Strong / Watch / Weak / Avoid; never Strong when unconfirmed), a thesis with bull case, bear case and exactly what would **confirm or invalidate** it, the full token contract address, and every risk flag in plain words. No LLM, no invented facts.
 - **Alerts and proves itself.** Optional alerts (Telegram first; Discord, webhook, X) fire when a coin crosses the bar, upgrades, or its theme turns RISING, and follow up when the thesis is invalidated or confirmed. A paper-trade ledger with live Jupiter quotes and an honest backtester show what the signal actually did. Dry-run by default, no wallet, no signing.
 
 **How it uses the CoinGecko API.** CoinGecko is the product, not a decoration: onchain `trending_pools`, `new_pools` and `pools` find candidates; `categories` and `categories/{id}/pools` drive narrative discovery and the category momentum panel; `tokens/{addr}/info` and `top_holders` power the risk checks and the thesis; pool `ohlcv` draws the candles and feeds the backtest; `simple/token_price` marks paper trades; `/key` reports plan and credits. Every API call is served by CoinGecko and each scan says so ([endpoint table below](#how-coingecko-api-is-used)).
@@ -18,27 +18,18 @@
 > **Data by Coingecko API.** Not financial advice. Paper trade first.
 
 ## The dashboard (no build step, Python stdlib only)
-Five tabs, deep-linkable through the URL hash (`#tab=tokens&chip=trending`, `#t=<token mint>` opens a coin):
+**One screen, answer in 5 seconds.** A slim header (logo, live dot, one sentence such as *"Tech / AI is heating up · 4 coins to watch"*), a row of chips (**All, Hot now, Confirmed, New, ☆ Watchlist** plus a theme dropdown) and a list of **coin cards**, best first. No tabs.
 
-| Tab | What you get | Filter chips |
-|---|---|---|
-| **Narratives** | hero strip (top rising theme + top 3 coins), the **narrative rotation heat strip** (green = heating, red = cooling, per scan), theme cards with sparklines, CoinGecko category momentum | Rising, Cooling, New, one per theme |
-| **Tokens** | sortable signals table: score, conviction, stage, liquidity, volume acceleration, holders, risk flags, CA with copy button; click a row for the coin narrative and thesis drawer | filter icon (theme, conviction, stage, min liquidity, max age), Trending, New, Most held, High conviction, **Confirmed**, Low risk, per theme |
-| **☆ Watchlist** | starred coins with price change since you starred them (stored in your browser only) | Up / Down since starred |
-| **Alerts** | the alert feed: Telegram-style preview with buttons, plus Discord / webhook / X renderings, DRY-RUN badges; a live preview of the next alert when the feed is empty | New signal, Upgrade, Theme rising, Confirmed, Invalidated |
-| **Paper trades** | ledger with live P&L and the signal backtest | Open, Closed, Winners, Losers |
+- **Each card** shows the ticker and name, a conviction badge in plain words (**Strong / Watch / Weak / Avoid**), a confirmed badge (**✅ Confirmed / ◐ Partial / — Unconfirmed**), the **one-line story of that coin right under the ticker** (max ~120 chars, only real data), three numbers (1h price, liquidity, holders), the short contract address with a copy button, a star, and a small theme tag.
+- **Tap a card** for the detail panel: **The story, Why it could run, Risks, When to get out, Sources** (short bullets), then a collapsed **More data** (all numbers, chart, Jupiter quote and paper trade).
+- **Themes** are a slim collapsible strip at the top (theme name plus a heating / cooling arrow; expand it for the rotation heat strip). Tap a theme to filter. There is no Narratives tab or page: the narrative lives under each coin.
+- **Alerts preview** and **Paper trades** are footer links that open a side sheet.
+- Internal codes become plain words in the UI and alerts (HIGH→Strong, MEDIUM→Watch, LOW→Weak, AVOID→Avoid; BUILDING→Gaining momentum, EXTENDED→Already pumped, FADING→Losing steam, EARLY→Just starting, MATURE→Settled). The JSON / API fields keep the codes and add a `card` and `plain` object.
+- Deep links through the URL hash: `#chip=hot`, `#theme=Tech%20%2F%20AI`, `#t=<token mint>` (opens a coin), `#v=alerts`, `#v=paper`. Mobile friendly, auto-refresh every 30 s.
 
-Responsive: tables scroll horizontally on phones with the star and token columns pinned; loading skeletons and empty states everywhere.
-
-![Narratives and the rotation heat strip](docs/screenshots/01-narratives-rotation.png)
-
-| Tokens: filterable table with narrative hook and Confirmed badge | Drawer: coin narrative first (here a CONFIRMED coin with real headlines), then thesis |
-|---|---|
-| ![tokens](docs/screenshots/02-tokens-signals.png) | ![thesis](docs/screenshots/03-token-thesis.png) |
-
-| Alerts (dry-run): coin story and confirmation on top, source buttons | Paper trades and backtest | Mobile |
-|---|---|---|
-| ![alerts](docs/screenshots/04-alerts-telegram.png) | ![paper](docs/screenshots/05-paper-backtest.png) | ![mobile](docs/screenshots/06-mobile.png) |
+| Home | Coin detail | Alert preview | Mobile |
+|---|---|---|---|
+| ![home](docs/screenshots/01-home.png) | ![detail](docs/screenshots/02-coin-detail.png) | ![alerts](docs/screenshots/03-alert-preview.png) | ![mobile](docs/screenshots/04-mobile.png) |
 
 ## What it does
 1. **Collects** Solana pools: trending (5m/1h/6h/24h), new pools, top by volume, plus pools from the hottest CoinGecko onchain *categories*.
@@ -47,7 +38,7 @@ Responsive: tables scroll horizontally on phones with the star and token columns
    holder concentration (excluding LP wallets) and CoinGecko categories.
 4. **Groups** every token into exactly **one broad theme** (see below) and scores each theme: rank, score, volume acceleration, share of early tokens, velocity.
 5. **Remembers** every scan in SQLite, so narratives and tokens get **velocity**: score / volume / member change vs ~30 min ago (`RISING`, `STEADY`, `COOLING`, `NEW`). Velocity only appears when real history exists.
-6. **Shows** it all in a local five-tab dashboard (Narratives with a rotation heat strip, Tokens, Watchlist, Alerts, Paper trades) that auto-refreshes, with per-token 5-minute candles from CoinGecko pool OHLCV.
+6. **Shows** it on one simple screen of coin cards (see above) that auto-refreshes, with per-coin 5-minute candles from CoinGecko pool OHLCV in the detail panel.
 7. **Explains** every signal and narrative in plain words ("In plain words"), built from deterministic templates over the same numbers. No LLM, no invented facts.
 8. **Paper trades**: open a paper position from any token (size in USD or SOL, take-profit / stop-loss / max hold). Tailwind shows a live, read-only
    Jupiter quote (SOL -> token: expected out, price impact, route) and a `jup.ag` link. Positions are marked to market with CoinGecko token prices
@@ -77,7 +68,7 @@ The full word lists live in `scanner/themes.py` (`WORDS`, `CAT_RX`). History: ol
 (original rows are kept in table `narratives_v1`), which keeps velocity comparisons valid. Bump `themes.VERSION` to re-map after editing the lists.
 
 ## Coin narrative: the story of each coin (and how it is confirmed)
-A theme is only context. Every flagged coin gets **its own narrative**, shown **first** in the drawer (before the Thesis), as the one-liner in the Tokens table, as a 2-line story near the top of each alert, in `--explain`, the markdown report and the JSON output (`narrative` object per signal). The theme shrinks to a small tag.
+A theme is only context. Every flagged coin gets **its own narrative**, shown **first** in the coin's detail panel and as the one-line story under the ticker on every card, as a 2-line story near the top of each alert, in `--explain`, the markdown report and the JSON output (`narrative` object per signal). The theme shrinks to a small tag.
 It is deterministic (templates over real fields, stored snapshots and cited sources; no LLM) and never invents events, tweets or news. A short paragraph (2-4 sentences) plus structured fields:
 - **What it is**: the CoinGecko description, website, X / Telegram and categories. With no description it says **"No project description on CoinGecko"**. A concept is inferred from the *name* only when the name literally contains a known word (for example "Santa Claudia" contains "santa", so: *Santa Claus / a Christmas character (inferred from the name only)*), and every such sentence is labelled as an inference. Ticker-equals-initials is labelled the same way.
 - **Why now / catalyst**: launch age, price and volume surge, buyer share, **holder growth between scans** (from stored snapshots), liquidity added since first seen, on CoinGecko onchain trending / new-pool lists, whether it rides a rising or top-3 theme, and any news headline found.
@@ -99,11 +90,11 @@ Each coin is checked against off-chain sources (stdlib, cached 45 min in SQLite,
 
 Matching is conservative: the exact contract address, an exact `$TICKER`, the full project name **plus** a crypto word in the same headline, or a 4+ letter ticker in capitals plus a crypto word. Common words ("cat", "gold", "ai") and names under 5 letters never match alone.
 Result: **CONFIRMED** (2+ independent sources matched), **PARTIAL** (1), **UNCONFIRMED** (sources answered, nothing matched: on-chain only) or **UNKNOWN** (no source reachable / not checked). On-chain trending lists, trending categories of the same theme and headlines about a concept (for example "Donald Trump" for a Trump-named coin) are shown as *context* but **do not count**, because they are not about the coin.
-The narrative cites what sources say, for example *Riding news: "Official Trump Memecoin Jumps 40%, Outpacing Bitcoin" (The Defiant, 31h ago)*. Telegram shows `✅ Confirmed by: Google News (The Defiant), DexScreener profile` with the source links as buttons. The Tokens table has a **Confirmed** badge column and chip, and **an unconfirmed (or unchecked) coin can never be HIGH conviction**. Only the best-scoring coins are checked each scan (`SOURCES_MAX_PER_SCAN`, default 10); `SOURCES_ENABLED=false` switches the layer off.
+The narrative cites what sources say, for example *Riding news: "Official Trump Memecoin Jumps 40%, Outpacing Bitcoin" (The Defiant, 31h ago)*. Telegram shows the badge in the first line (`✅ Confirmed by Google News (The Defiant)` when confirmed) with the source links as buttons. Every card has a **Confirmed** badge and there is a **Confirmed** chip, and **an unconfirmed (or unchecked) coin can never be HIGH conviction**. Only the best-scoring coins are checked each scan (`SOURCES_MAX_PER_SCAN`, default 10); `SOURCES_ENABLED=false` switches the layer off.
 Honest expectation: a brand-new memecoin rarely has press. Most coins will be UNCONFIRMED or PARTIAL (a DexScreener profile), and that is the point: the badge tells you when a story is on-chain only.
 
 ## Thesis for every coin
-Below the narrative, the drawer shows the **Thesis** (the Tokens table keeps a conviction badge; `--explain`, the markdown report and the JSON output include it as `thesis`).
+The detail panel condenses the **Thesis** into *Why it could run / Risks / When to get out* (the card keeps a conviction badge; `--explain`, the markdown report and the JSON output include it as `thesis`).
 It is deterministic: templates over real fields only. Where a field is missing, the thesis says it is missing.
 - **Theme context**: the coin's one primary theme with the evidence that put it there (name words, CoinGecko categories), its **rank** among the themes, score and **velocity** (RISING / STEADY / COOLING / NEW vs 30 minutes ago, shown only when real history exists), plus **sibling tokens** in that theme (JSON: `theme_context`).
 - **Bull case**: narrative heat, stage, volume acceleration, buy pressure, holder spread, liquidity, score momentum, GeckoTerminal trust score, disabled mint/freeze authority. A factor only appears when its number clears a stated threshold.
@@ -115,28 +106,25 @@ It is deterministic: templates over real fields only. Where a field is missing, 
 `scanner/alerts.py` can push signals to linked socials so a channel tells a story over time. **Telegram is the primary, richest channel**; Discord, a generic JSON webhook and X are secondary opt-in channels.
 Everything is configured by environment variable *names* listed in `.env.example` (values live only in your own untracked `.env` / environment).
 
-- **Safe by default.** `ALERTS_ENABLED=false`; and when enabled, `ALERTS_DRY_RUN=true`: alerts are rendered, stored in SQLite, logged and shown in the dashboard **Alerts** tab, and **nothing is sent**. A real send needs `ALERTS_ENABLED=true`, `ALERTS_DRY_RUN=false`, the channel's enable flag and its credentials. Secrets are never logged, stored or rendered (errors log the channel and HTTP status only).
+- **Safe by default.** `ALERTS_ENABLED=false`; and when enabled, `ALERTS_DRY_RUN=true`: alerts are rendered, stored in SQLite, logged and shown in the dashboard **Alerts preview**, and **nothing is sent**. A real send needs `ALERTS_ENABLED=true`, `ALERTS_DRY_RUN=false`, the channel's enable flag and its credentials. Secrets are never logged, stored or rendered (errors log the channel and HTTP status only).
 - **Triggers** (all configurable): a coin crossing `ALERTS_MIN_SCORE` (default 60, never for AVOID / EXTENDED / FADING), a **conviction upgrade** to `ALERTS_MIN_CONVICTION`, a **theme turning RISING**, and **follow-ups** on a flagged coin: when its thesis is **invalidated** (liquidity under 60% of the level at alert, DUMPING, HONEYPOT, score under 40) or **confirmed** (30+ min later: liquidity held at 80%+, buys over 50%, score within 10 points, theme not cooling). Follow-ups are sent as a **threaded reply** to the original Telegram message.
   Per-token cooldown (`ALERTS_COOLDOWN_MIN`), per-theme cooldown, dedupe and an hourly rate limit (`ALERTS_MAX_PER_HOUR`) are kept in SQLite.
-- **Telegram** (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`): HTML message that opens with a **1-2 line story of the coin** and its confirmation (`✅ Confirmed by: ...`, `🟡 Partly confirmed`, or `⚪ Unconfirmed: on-chain only`), then exact numbers (score, 1h/6h price change, liquidity, volume and pace, buy %, top-10 holders %, holder count, age), theme with rank and velocity, conviction and its reason, one bull line, one bear line, the invalidation level, and the **full contract address in a `<code>` tag (tap to copy)**; inline buttons **Chart / Jupiter quote / Dashboard** plus up to 2 source links (`📰 Reuters`) (Telegram rejects non-https buttons, so set `ALERTS_DASHBOARD_URL` to a public https URL for the Dashboard button to appear in live sends).
+- **Telegram** (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`): **short and scannable, about 9 lines**: ticker + plain conviction + confirmed badge, a one-line coin story, three numbers (1h price, liquidity, holders), one risk, the exit level, and the **full contract address in a `<code>` tag (tap to copy)**. Inline buttons **Chart / Jupiter quote / Dashboard** (plus up to 2 source links such as `📰 Reuters`); the full detail sits behind the Dashboard button (Telegram rejects non-https buttons, so set `ALERTS_DASHBOARD_URL` to a public https URL for it to appear in live sends). Theme alerts are just as short: *"Tech / AI is heating up"*, two coins to watch, their CAs.
 - **X** (`ALERTS_X_ENABLED=false` by default; your own OAuth 1.0a keys `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET`, signed with the stdlib): at most 280 characters, lowercase, short lines, no hashtags or emoji, full CA on its own line.
 - **Discord** (`DISCORD_WEBHOOK_URL`) and **generic webhook** (`ALERTS_WEBHOOK_URL`, JSON POST with the full structured alert) use the same content.
 - `python3 scan.py --test-alert telegram|discord|webhook|x|all` renders one sample for the current top signal (and only sends if you turned dry-run off and set credentials). `scripts/watch_start.sh` runs the watcher with alerts in dry-run.
 
 Example (Telegram, dry-run, real data from the live scan):
 ```
-🟢 NEW SIGNAL · FUNNY
-Funny Money
+🟡 S-CLAUDIA · Watch · ◐ Partial
+Claudia is a viral AI star · up 76% in the last hour
 
-Story: Funny Money (FUNNY): Bitcoin is not magic, funny money. (per its CoinGecko description)
-Why now: Launched 36.6 hours ago; Price +10% in the last hour on $5.9K of volume (0.4x its 1-hour pace ...).
-🟡 Partly confirmed (1 source): DexScreener profile, DexScreener boost (paid promo)
++76% 1h · $95.2K liquidity · 5,545 holders
+⚠️ Risk: Already pumped (+76% in an hour). Late buyers carry the most risk.
+🚪 Exit: Liquidity falls below $57.1K
 
-Theme: Finance / DeFi #2 of 6 · RISING (+7.6 pts, vol +397%)
-Score 49.6 · BUILDING · Conviction MEDIUM
-score 49.6 (45-59); off-chain: partial by 1 source
-...exact numbers, Bull / Bear / Invalidates lines...
-CA (tap to copy): <full mint address in a code tag>
+BWabxsjy6CuB27AQ5F877XXnZjb2q6fwttMhezWjpump
+Not financial advice. Paper trade first. Data by CoinGecko API.
 [Chart] [Jupiter quote] [Dashboard]   [🔗 DexScreener]
 ```
 
@@ -204,7 +192,7 @@ Unknown holder data (very new tokens, or supply not yet known) is shown as `-` a
 
 ## Layout
 `scan.py` CLI + watcher · `dashboard.py` + `dashboard/index.html` web UI · `scanner/` (`client.py` API, `collect.py`, `scoring.py`, `narratives.py`, `enrich.py`,
-`categories.py`, `store.py` SQLite history, `dashboard_data.py`, `paper.py` ledger, `jupiter.py`, `backtest.py`, `explain.py`, `thesis.py` thesis + theme context, `coinstory.py` coin narrative, `confirm.py` news / social confirmation, `themes.py`, `alerts.py`, rotation in `dashboard_data.py`) · `tests/` · `samples/` real output · `docs/screenshots/` · `PLAN.md` build plan.
+`categories.py`, `store.py` SQLite history, `dashboard_data.py`, `paper.py` ledger, `jupiter.py`, `backtest.py`, `explain.py`, `thesis.py` thesis + theme context, `coinstory.py` coin narrative, `confirm.py` news / social confirmation, `plain.py` plain-English labels, one-line story and detail sections, `themes.py`, `alerts.py`, rotation in `dashboard_data.py`) · `tests/` · `samples/` real output · `docs/screenshots/` · `PLAN.md` build plan.
 
 ## Backtest snapshot (honest)
 First real run, 3 Dec 2026, from 18 stored scans over ~80 minutes (01:41-02:58 Lagos, UTC+1), 1-minute CoinGecko OHLCV, net of 1% costs:
