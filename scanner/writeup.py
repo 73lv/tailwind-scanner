@@ -17,6 +17,7 @@ STOP = set("""coin coins token tokens meme memes memecoin memecoins solana sol p
  more than what when they their there been were would could should only over some very like also than then them here after before good best new now one two inu cat dog ai
  crypto cryptocurrency bitcoin btc market price live news breaking today people world first time year years week days next last
  right around corner work works worked finished started starting getting ups downs everything nothing something anything while still never always every other those these being make made makes build building built community project projects launch launched launching join welcome together future home love life power money free much many most well even back going come coming take look need want know think feel see seen way ways keep made let lets make real true big small hold holding holders buy buying sell selling moon trade trading chart charts team dev devs
+ based launchpad bags launches pad vault token
  http https www com org net app io xyz site page twitter status telegram discord github medium""".split())
 VENUES = {"pumpswap": "PumpSwap", "pumpfun": "pump.fun", "raydium": "Raydium", "meteora": "Meteora", "orca": "Orca", "fluxbeam": "FluxBeam", "lifinity": "Lifinity",
           "moonshot": "Moonshot", "heaven": "Heaven", "bonk": "Bonk", "letsbonk": "LetsBONK.fun"}
