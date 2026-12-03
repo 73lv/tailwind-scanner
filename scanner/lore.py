@@ -28,7 +28,7 @@ from . import vamp as vamp_mod
 from . import writeup as wu_mod
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
-VERSION = 3
+VERSION = 4
 LEVELS = ["NONE", "THIN", "EMERGING", "STRONG"]
 LABEL = {"STRONG": "Strong story", "EMERGING": "Emerging story", "THIN": "Thin story", "NONE": "No clear story"}
 RANK_BOOST = {"STRONG": 25.0, "EMERGING": 12.0, "THIN": -3.0, "NONE": -30.0}
