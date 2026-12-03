@@ -1,0 +1,104 @@
+"""Read-side data for the Tailwind dashboard: assembles API payloads from the SQLite store
+(+ live pool OHLCV from CoinGecko for the token sparkline). No key ever leaves the server."""
+from __future__ import annotations
+import json, os, time
+from datetime import datetime, timezone
+
+_OHLCV_CACHE: dict[str, tuple[float, list]] = {}
+
+
+def _j(s, default):
+    try:
+        return json.loads(s) if s else default
+    except Exception:
+        return default
+
+
+def watcher_status(data_dir: str) -> dict:
+    pidfile = os.path.join(data_dir, "watch.pid")
+    try:
+        pid = int(open(pidfile).read().strip())
+        os.kill(pid, 0)
+        return {"running": True, "pid": pid}
+    except Exception:
+        return {"running": False, "pid": None}
+
+
+def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
+    db = store.db
+    sc = db.execute("SELECT id, ts, mode, tokens, api_calls FROM scans ORDER BY id DESC LIMIT 1").fetchone()
+    if not sc:
+        return {"empty": True, "watcher": watcher_status(data_dir)}
+    sid, ts, mode, ntok, calls = sc
+    now = datetime.fromisoformat(ts)
+
+    narr = []
+    for name, score, members, vol, accel, early, topj, mj in db.execute(
+            "SELECT name, score, members, vol_h1, vol_accel, early_share, top, members_json FROM narratives "
+            "WHERE scan_id=? ORDER BY score DESC LIMIT ?", (sid, top_narr)):
+        narr.append({"narrative": name, "score": score, "members": members, "vol_h1": vol, "vol_accel": accel,
+                     "early_share": early, "top": _j(topj, []), "tokens": _j(mj, [])})
+    hist = store.narrative_velocity(now, narr, lookback_min=lookback)
+
+    sigs = []
+    for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
+                        "FROM signals WHERE scan_id=? ORDER BY score DESC LIMIT ?", (sid, top)):
+        d = _j(r[14], {})
+        sigs.append({"token": r[0], "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
+                     "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
+                     "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
+                     "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"),
+                     "chg": d.get("chg", {}), "fdv": d.get("fdv")})
+    # token velocity
+    rows = [{"token": s["token"], "sig": {"score": s["score"]}} for s in sigs]
+    store.token_velocity(now, rows, lookback_min=lookback)
+    for s, r in zip(sigs, rows):
+        s["velocity"] = r["velocity"]
+
+    cats = [{"id": c[0], "name": c[1], "vol_chg_h1": c[2], "vol_chg_h6": c[3], "h24_volume": c[4], "h24_tx": c[5]}
+            for c in db.execute("SELECT cat_id,name,vol_chg_h1,vol_chg_h6,h24_volume,h24_tx FROM categories "
+                                "WHERE scan_id=? ORDER BY vol_chg_h1 DESC LIMIT 6", (sid,))]
+    st = store.stats()
+    age_s = (datetime.now(timezone.utc) - now).total_seconds()
+    return {"empty": False, "scan": {"id": sid, "ts": ts, "mode": mode, "tokens": ntok, "api_calls": calls, "age_s": round(age_s)},
+            "velocity_meta": {**hist, "lookback_min": lookback}, "stats": st, "watcher": watcher_status(data_dir),
+            "narratives": narr, "signals": sigs, "categories": cats,
+            "attribution": "Data by Coingecko API"}
+
+
+def token_detail(store, client, token: str) -> dict:
+    db = store.db
+    r = db.execute("SELECT scan_id,pool,symbol,name,score,stage,liq,vol_h1,price,flags,detail,age_h FROM signals "
+                   "WHERE token=? ORDER BY scan_id DESC LIMIT 1", (token,)).fetchone()
+    if not r:
+        return {"error": "token not found in history"}
+    d = _j(r[10], {})
+    hist = [{"ts": ts, "score": sc, "price": pr, "vol_h1": v} for ts, sc, pr, v in db.execute(
+        "SELECT s.ts, g.score, g.price, g.vol_h1 FROM signals g JOIN scans s ON s.id=g.scan_id "
+        "WHERE g.token=? ORDER BY g.scan_id DESC LIMIT 120", (token,))][::-1]
+    cached = db.execute("SELECT data FROM token_cache WHERE token=?", (token,)).fetchone()
+    enrich = _j(cached[0], {}) if cached else {}
+    if enrich.get("_v", 1) < 2:                      # stale cache from older semantics -> use what the scan stored
+        enrich = d.get("enrich", {})
+    latest = db.execute("SELECT MAX(id) FROM scans").fetchone()[0]
+    in_narr = []
+    for name, score, mj in db.execute("SELECT name, score, members_json FROM narratives WHERE scan_id=?", (latest,)):
+        if any(t.get("token") == token for t in _j(mj, [])):
+            in_narr.append({"narrative": name, "score": score})
+    return {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
+            "vol_h1": r[7], "price": r[8], "flags": [f for f in (r[9] or "").split(",") if f], "age_h": r[11],
+            "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
+            "ohlcv": pool_ohlcv(client, r[1]), "attribution": "Data by Coingecko API"}
+
+
+def pool_ohlcv(client, pool: str, aggregate=5, limit=72) -> list[dict]:
+    """5-minute candles for the last ~6h from CoinGecko's pool OHLCV endpoint (cached 60s)."""
+    hit = _OHLCV_CACHE.get(pool)
+    if hit and time.time() - hit[0] < 60:
+        return hit[1]
+    resp = client.pool_ohlcv(pool, "minute", aggregate, limit) if client else None
+    lst = (((resp or {}).get("data") or {}).get("attributes") or {}).get("ohlcv_list") or []
+    out = [{"t": c[0], "o": c[1], "h": c[2], "l": c[3], "c": c[4], "v": c[5]} for c in reversed(lst)]
+    if out:
+        _OHLCV_CACHE[pool] = (time.time(), out)
+    return out

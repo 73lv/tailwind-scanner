@@ -6,3 +6,5 @@ data/*.db-*
 data/watch.pid
 data/watch.log
 data/snapshots.jsonl
+data/dashboard.pid
+data/dashboard.log
