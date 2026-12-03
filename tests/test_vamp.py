@@ -57,7 +57,7 @@ def test_the_thesis_names_the_original_with_mcap_and_short_ca_and_links_to_it():
     line = next(x for x in a["story"] if x.startswith("It is a vamp of the original $PQC"))
     assert f"mcap {mc.fmt(304637.0)}" in line and "CA kQ7v…ORIG" in line and "launched first" in line
     assert a["sources"][0]["kind"] == "og" and a["sources"][0]["url"].endswith(OG_CA) and a["sources"][0]["label"] == "OG $PQC"
-    assert a["thesis"]["kills"][0].startswith("Attention flows to the OG: $PQC") and a["thesis"]["play"].endswith("as a vamp of the original $PQC.")
+    assert a["thesis"]["kills"][0].startswith("Attention flows to the OG: $PQC") and a["thesis"]["play"].endswith("launched 34 min after it.") and "vamp" not in a["thesis"]["play"]
     assert "only coin with this name" not in a["thesis"]["play"]
     assert len(a["story"]) <= 3 and "-old" not in " ".join(a["story"])                                                    # still no age phrases in the thesis
 
@@ -68,7 +68,7 @@ def test_the_og_is_marked_and_the_copycat_count_is_kept():
     a = lore.assess(T(age_h=20.0), rec, None, NOW, comps=peers, copycats=2)
     v = a["vamp"]
     assert v["role"] == "og" and v["badge"] == "OG" and v["copies_n"] == 2 and any(x.startswith("It is the OG") and "2 vamps" in x for x in a["story"])
-    assert any(k.startswith("Vamps split the attention: 2 copies") for k in a["thesis"]["kills"]) and a["thesis"]["play"].endswith("it is the OG with 2 vamps after it.")
+    assert any(k.startswith("Vamps split the attention: 2 copies") for k in a["thesis"]["kills"]) and "vamp" not in a["thesis"]["play"]
     assert any(w.startswith("First mover") for w in a["thesis"]["why"])
     solo = lore.assess(T(), rec, None, NOW, comps=[], copycats=0)["vamp"]
     assert solo["role"] is None and solo["badge"] is None and solo["line"] is None

@@ -765,10 +765,8 @@ def _thesis(t, rec, jup, tw, fresh_tw, nw, h, hint_risk, strength, cw, comps, co
         j_created = _dt(jup.get("created_at")) if jup else None
         if tw and tw.get("dt") and j_created and tw["dt"] < j_created and (j_created - tw["dt"]).total_seconds() < 86400 * 3:
             play += f", launched {_gap_txt((j_created - tw['dt']).total_seconds())} after it"
-        if vm and vm["role"] == "vamp":
-            play += f", as a vamp of the original ${vm['og']['symbol']}."
-        elif vm and vm["role"] == "og":
-            play += f", and it is the OG with {len(vm['copies'])} vamp{'s' if len(vm['copies']) != 1 else ''} after it."
+        if vm and vm["role"] in ("vamp", "og"):           # the story already says vamp / OG (with the original's ticker, market cap and CA)
+            play += "."
         else:
             play += (f", and it is the only coin with this name in today's scan." if copycats == 0 else f", with {copycats} copycat{'s' if copycats != 1 else ''} of the name in today's scan.")
     elif strength == "THIN":
@@ -783,7 +781,7 @@ def _thesis(t, rec, jup, tw, fresh_tw, nw, h, hint_risk, strength, cw, comps, co
     if v1 and liq:
         why.append(f"{mc.fmt(v1)} traded in the last hour against {mc.fmt(liq)} of liquidity" + (f", {bh * 100:.0f}% of trades are buys." if bh else "."))
     if vm and vm["role"] == "og":
-        why.append(f"First mover: it launched first on this story, so the holders and chart of the original are here ({len(vm['copies'])} vamp{'s' if len(vm['copies']) != 1 else ''} follow).")
+        why.append(f"First mover: it launched first on this story, so the holders and chart of the original are here ({len(vm['copies'])} vamp{' follows' if len(vm['copies']) == 1 else 's follow'}).")
     hold = jup.get("holders") or (t.get("enrich") or {}).get("holder_count")
     hc = jup.get("holder_change_1h") if jup else None
     if hc is not None and (hc > 500 or (age_h or 0) < 2):
