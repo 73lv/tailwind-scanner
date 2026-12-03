@@ -18,6 +18,7 @@ from scanner.categories import fetch_categories, discovery_ids
 from scanner.enrich import enrich_rows
 from scanner.store import Store
 from scanner.paper import Ledger
+from scanner import backtest
 
 PROJECT = "Tailwind"
 ATTRIBUTION = "Data by Coingecko API"
@@ -167,6 +168,12 @@ def watch(args):
             t0 = time.time()
             try:
                 out = run(args, store, quiet=True)
+                if out["scan_id"] % 12 == 0:                 # refresh the backtest about once an hour
+                    try:
+                        bt = backtest.run(store.db, CoinGeckoOnchain())
+                        print(f"[{ts()}] backtest refreshed: measured_windows={bt['measured_windows']} ohlcv_calls={bt['ohlcv_calls']}", flush=True)
+                    except Exception as e:
+                        print(f"[{ts()}] backtest error {type(e).__name__}", flush=True)
                 top = out["signals"][0] if out["signals"] else None
                 tn = out["narratives"][0] if out["narratives"] else None
                 print(f"[{ts()}] scan#{out['scan_id']} tokens={len(out['signals'])} calls={out['api_calls']} cg_only={out['all_calls_coingecko']} "
@@ -232,10 +239,15 @@ if __name__ == "__main__":
     ap.add_argument("--json"); ap.add_argument("--md")
     ap.add_argument("--watch", type=int, default=0, help="scan every N seconds (e.g. 300) and store history")
     ap.add_argument("--history", nargs="?", const="-", help="show stored history stats / narrative history matching NAME")
+    ap.add_argument("--backtest", action="store_true", help="backtest stored signals with CoinGecko pool OHLCV")
     ap.add_argument("--ledger", action="store_true", help="show the paper-trade ledger (marks open trades)")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
-    if a.ledger:
+    if a.backtest:
+        st = Store(a.db)
+        c = CoinGeckoOnchain()
+        print(backtest.format_table(backtest.run(st.db, c if c.mode != "coingecko-keyless" else None, log=print)))
+    elif a.ledger:
         ledger_cli(a)
     elif a.history is not None:
         history(a)

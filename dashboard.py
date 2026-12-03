@@ -14,7 +14,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
 from scanner.dashboard_data import overview, token_detail
 from scanner.paper import Ledger
-from scanner import jupiter
+from scanner import jupiter, backtest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -62,6 +62,12 @@ class Handler(BaseHTTPRequestHandler):
                     marked = led.mark(self.server.client) if self.server.client else {"marked": 0, "closed": 0}
                     return self._json({"trades": led.list(), "summary": led.summary(), "marked": marked,
                                        "attribution": "Data by Coingecko API"})
+                finally:
+                    store.db.close()
+            if u.path == "/api/backtest":
+                store = Store(self.server.db_path)
+                try:
+                    return self._json({"result": backtest.latest(store.db)})
                 finally:
                     store.db.close()
             if u.path == "/api/jupiter/quote":
@@ -123,6 +129,10 @@ class Handler(BaseHTTPRequestHandler):
                              signal={"score": sig[2], "stage": sig[3], "flags": [f for f in (sig[4] or "").split(",") if f]},
                              price_impact_pct=float(impact) if impact not in (None, "") else None)
                 return self._json({"trade": t})
+            if u.path == "/api/backtest/run":
+                if not self.server.client:
+                    return self._json({"error": "no data source"}, 503)
+                return self._json({"result": backtest.run(store.db, self.server.client)})
             m = re.fullmatch(r"/api/paper/(\d+)/close", u.path)
             if m:
                 return self._json({"trade": led.close(int(m.group(1)), client=self.server.client)})
