@@ -17,6 +17,7 @@ from scanner.narratives import detect, score_narratives
 from scanner.categories import fetch_categories, discovery_ids
 from scanner.enrich import enrich_rows
 from scanner.store import Store
+from scanner.paper import Ledger
 
 PROJECT = "Tailwind"
 ATTRIBUTION = "Data by Coingecko API"
@@ -108,6 +109,11 @@ def run(args, store: Store, quiet=False):
            "history": hist, "categories": cats[:10], "narratives": narr,
            "signals": [{k: v for k, v in r.items()} for r in pool]}
     sid = store.save_scan(now, client.mode, pool, narr, cats, client.calls)
+    if keyed:                                           # mark paper trades + enforce TP/SL/max-hold each scan
+        try:
+            out["paper"] = Ledger(store).mark(client, min_interval_s=0)
+        except Exception as e:
+            out["paper"] = {"error": type(e).__name__}
     if args.json:
         json.dump(out, open(args.json, "w"), indent=2, default=str)
     if args.md:
@@ -180,6 +186,25 @@ def watch(args):
             pass
 
 
+def ledger_cli(args):
+    store = Store(args.db)
+    led = Ledger(store)
+    c = CoinGeckoOnchain()
+    if c.mode != "coingecko-keyless":
+        led.mark(c)
+    sm = led.summary()
+    print(f"{PROJECT} paper ledger: {sm['open']} open, {sm['closed']} closed, win rate {sm['win_rate'] if sm['win_rate'] is not None else '-'}%, "
+          f"realized ${sm['realized_usd_net']:+,.2f}, unrealized ${sm['unrealized_usd_net']:+,.2f} (net of {sm['fee_assumption_pct']}% assumed costs)")
+    print(f"{'ID':>3} {'Token':<12}{'Status':<8}{'Opened (Lagos)':<17}{'Size':>9} {'Entry':>12} {'Last/Exit':>12} {'P&L net':>8}  Rules / exit")
+    for t in led.list():
+        o = datetime.fromisoformat(t["opened_at"]).astimezone(LAGOS)
+        px = t["exit_price"] if t["status"] == "closed" else t["last_price"]
+        rule = t["exit_reason"] or f"TP +{t['tp_pct']:g}% / SL -{t['sl_pct']:g}% / {t['max_hold_h']:g}h"
+        print(f"{t['id']:>3} {(t['symbol'] or '?')[:11]:<12}{t['status']:<8}{o:%m-%d %H:%M}      ${t['size_usd']:>8,.0f} "
+              f"{t['entry_price']:>12.4g} {px:>12.4g} {t['pnl_pct_net']:>+7.1f}%  {rule}")
+    print(f"\nPaper trades only - no real orders. Prices: {ATTRIBUTION}.")
+
+
 def history(args):
     store = Store(args.db)
     st = store.stats()
@@ -207,9 +232,12 @@ if __name__ == "__main__":
     ap.add_argument("--json"); ap.add_argument("--md")
     ap.add_argument("--watch", type=int, default=0, help="scan every N seconds (e.g. 300) and store history")
     ap.add_argument("--history", nargs="?", const="-", help="show stored history stats / narrative history matching NAME")
+    ap.add_argument("--ledger", action="store_true", help="show the paper-trade ledger (marks open trades)")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
-    if a.history is not None:
+    if a.ledger:
+        ledger_cli(a)
+    elif a.history is not None:
         history(a)
     elif a.watch:
         watch(a)

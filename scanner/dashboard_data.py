@@ -2,6 +2,7 @@
 (+ live pool OHLCV from CoinGecko for the token sparkline). No key ever leaves the server."""
 from __future__ import annotations
 import json, os, time
+from .jupiter import swap_link
 from datetime import datetime, timezone
 
 _OHLCV_CACHE: dict[str, tuple[float, list]] = {}
@@ -88,7 +89,7 @@ def token_detail(store, client, token: str) -> dict:
     return {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": [f for f in (r[9] or "").split(",") if f], "age_h": r[11],
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
-            "ohlcv": pool_ohlcv(client, r[1]), "attribution": "Data by Coingecko API"}
+            "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}
 
 
 def pool_ohlcv(client, pool: str, aggregate=5, limit=72) -> list[dict]:

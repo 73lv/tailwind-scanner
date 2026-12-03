@@ -128,6 +128,25 @@ class CoinGeckoOnchain:
     def pool_ohlcv(self, pool, timeframe="minute", aggregate=5, limit=48, network="solana"):  # key required
         return self.get(f"networks/{network}/pools/{pool}/ohlcv/{timeframe}", aggregate=aggregate, limit=limit)
 
+    def token_prices(self, addresses, network="solana"):
+        """USD prices for up to 30 token addresses: {address: float}. Missing tokens are omitted."""
+        out = {}
+        addrs = list(dict.fromkeys(a for a in addresses if a))
+        for i in range(0, len(addrs), 30):
+            resp = self.get(f"simple/networks/{network}/token_price/{','.join(addrs[i:i + 30])}")
+            prices = (((resp or {}).get("data") or {}).get("attributes") or {}).get("token_prices") or {}
+            for a, v in prices.items():
+                try:
+                    if v is not None and float(v) > 0:
+                        out[a] = float(v)
+                except (TypeError, ValueError):
+                    pass
+        return out
+
+    def pool_ohlcv_range(self, pool, before_ts, limit=1000, aggregate=1, network="solana"):  # Analyst: minute history
+        return self.get(f"networks/{network}/pools/{pool}/ohlcv/minute", aggregate=aggregate,
+                        before_timestamp=int(before_ts), limit=limit, currency="usd", token="base")
+
     def top_holders(self, address, network="solana", holders=20):  # Analyst+
         return self.get(f"networks/{network}/tokens/{address}/top_holders", holders=holders)
 

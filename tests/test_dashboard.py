@@ -55,6 +55,43 @@ def test_http_server_routes_and_no_secrets():
         srv.shutdown()
 
 
+
+
+
+def test_paper_endpoints_and_csrf():
+    import dashboard
+    from http.server import ThreadingHTTPServer
+    from test_paper import FakeClient
+    from scanner.jupiter import SOL_MINT
+    tok = "T" * 32
+    with tempfile.TemporaryDirectory() as d:
+        seeded(d).db.close()
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), dashboard.Handler)
+        srv.db_path, srv.client = os.path.join(d, "t.db"), FakeClient({tok: 0.01, SOL_MINT: 100.0})
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+        def post(path, body, origin=None, ctype="application/json"):
+            h = {"Content-Type": ctype}
+            if origin:
+                h["Origin"] = origin
+            req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers=h, method="POST")
+            try:
+                return 200, json.load(urllib.request.urlopen(req))
+            except urllib.error.HTTPError as e:
+                return e.code, json.load(e)
+        assert post("/api/paper/open", {"token": tok, "size": 10}, origin="https://evil.example")[0] == 403
+        assert post("/api/paper/open", {"token": tok, "size": 10}, ctype="text/plain")[0] == 403
+        assert post("/api/paper/open", {"token": "bad", "size": 10})[0] == 400
+        code, r = post("/api/paper/open", {"token": tok, "unit": "usd", "size": 25, "tp_pct": 40, "sl_pct": 20}, origin=base.replace("http://", "http://"))
+        assert code == 200 and r["trade"]["entry_price"] == 0.01 and r["trade"]["signal_stage"]
+        led = json.load(urllib.request.urlopen(base + "/api/paper"))
+        assert led["summary"]["open"] == 1 and led["attribution"] == "Data by Coingecko API"
+        code, r = post(f"/api/paper/{r['trade']['id']}/close", {})
+        assert code == 200 and r["trade"]["status"] == "closed"
+        srv.shutdown()
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):

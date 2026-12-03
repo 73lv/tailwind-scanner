@@ -15,6 +15,11 @@ header{display:flex;align-items:center;gap:18px;padding:14px 24px;border-bottom:
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:99px;font-size:12px;color:var(--mut);background:var(--panel)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--bad)}.dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .sp{flex:1}
+input,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:6px 8px;font:inherit;width:100%}
+.btn{background:var(--acc);color:#05220f;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}.btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}.pt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.pt label{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+.sum{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:10px;color:var(--mut)}.sum b{color:var(--txt);font-size:16px}
 main{padding:20px 24px 70px;max-width:1500px;margin:0 auto}
 h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:26px 0 12px;font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:12px}
@@ -67,7 +72,7 @@ svg{display:block;width:100%}
   <span class="pill hide-s" id="vinfo"></span>
   <span class="pill">Data by Coingecko API</span>
 </header>
-<main id="main"><div class="empty">Loading…</div></main>
+<main><div id="main"><div class="empty">Loading…</div></div><div id="ledger"></div></main>
 <div id="drawer"><span class="x" onclick="closeD()">×</span><div id="dbody"></div></div>
 <footer><span><b>Data by Coingecko API</b></span><span>Not financial advice. Paper trade first.</span><span class="sp"></span><span id="ref">auto-refresh 30s</span></footer>
 <script>
@@ -141,11 +146,47 @@ async function openD(tok){ history.replaceState(null,"","#t="+tok); $("#drawer")
   <div class="mut" style="font-size:12px">Risk flags</div><div style="margin:6px 0 12px">${flags(d.flags)||'<span class="mut">none raised</span>'}</div>
   <div class="mut" style="font-size:12px">Score breakdown (0-100 each)</div><div class="subs">${subs}</div>
   ${d.narratives.length?`<div class="mut" style="font-size:12px;margin-top:8px">In narratives</div><div class="chips">${d.narratives.map(n=>`<span class="chip">${esc(n.narrative)}<em>${Math.round(n.score)}</em></span>`).join("")}</div>`:""}
-  <p style="margin-top:16px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">GeckoTerminal ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a></p>
+  <div class="box"><div style="display:flex;align-items:center;gap:8px"><b>Paper enter</b><span class="mut" style="font-size:12px">simulated only · entry = CoinGecko price at click</span></div>
+   <div class="pt"><div><label>Size</label><input id="ps" type="number" value="50" min="1"></div><div><label>Unit</label><select id="pu"><option value="usd">USD</option><option value="sol">SOL</option></select></div>
+   <div><label>Take profit %</label><input id="ptp" type="number" value="50"></div><div><label>Stop loss %</label><input id="psl" type="number" value="25"></div>
+   <div><label>Max hold h</label><input id="ph" type="number" value="24"></div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pb" onclick="paperEnter('${d.token}')">Paper enter</button><button class="btn sec" onclick="quoteJ('${d.token}')">Jupiter price impact</button>
+   <a class="btn sec" href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Open in Jupiter ↗</a></div>
+   <div id="jq" class="mut" style="font-size:12px;margin-top:8px"></div><div id="pmsg" style="font-size:13px;margin-top:6px"></div></div>
+  <p style="margin-top:16px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">GeckoTerminal ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></p>
   <div class="note" style="font-size:12px">Data by Coingecko API · Not financial advice. Paper trade first.</div>`;}
+async function loadLedger(){
+  try{const d=await (await fetch("/api/paper")).json(); const s=d.summary; const T=d.trades||[];
+  let h=`<h2>Paper-trade ledger <span class="mut" style="text-transform:none;letter-spacing:0">(no real orders · marked at live CoinGecko prices · net of ${s.fee_assumption_pct}% assumed costs)</span></h2>
+  <div class="sum"><span>Open <b>${s.open}</b></span><span>Closed <b>${s.closed}</b></span><span>Win rate <b>${s.win_rate==null?"-":s.win_rate+"%"}</b></span>
+  <span>Realized <b class="${s.realized_usd_net>=0?"pos":"neg"}">${s.realized_usd_net>=0?"+":""}$${s.realized_usd_net.toFixed(2)}</b></span>
+  <span>Unrealized <b class="${s.unrealized_usd_net>=0?"pos":"neg"}">${s.unrealized_usd_net>=0?"+":""}$${s.unrealized_usd_net.toFixed(2)}</b></span></div>`;
+  if(!T.length){h+=`<div class="box mut">No paper trades yet. Open a token from the signals table and use “Paper enter”.</div>`;}
+  else{h+=`<div style="overflow:auto"><table><thead><tr><th>#</th><th>Token</th><th>Status</th><th>Opened</th><th>Size</th><th>Entry</th><th>Last / exit</th><th>P&amp;L net</th><th>Run-up / DD</th><th>Signal at entry</th><th class="fl">Rules / exit</th><th></th></tr></thead><tbody>`+
+   T.map(t=>{const px=t.status==="closed"?t.exit_price:t.last_price;
+    return `<tr><td class="mut">${t.id}</td><td><span class="sym" style="cursor:pointer" onclick="openD('${t.token}')">${esc(t.symbol||"?")}</span></td>
+    <td><span class="badge ${t.status==="open"?"BUILDING":"MATURE"}">${t.status.toUpperCase()}</span></td><td>${lagos(t.opened_at)}</td>
+    <td>$${t.size_usd.toFixed(0)}${t.size_sol?`<span class="mut"> · ${t.size_sol.toFixed(2)} SOL</span>`:""}</td><td>${fmtp(t.entry_price)}</td><td>${fmtp(px)}</td>
+    <td class="${t.pnl_pct_net>=0?"pos":"neg"}"><b>${t.pnl_pct_net>=0?"+":""}${t.pnl_pct_net.toFixed(1)}%</b> <span class="mut">${t.pnl_usd_net>=0?"+":""}$${t.pnl_usd_net.toFixed(2)}</span></td>
+    <td><span class="pos">+${(t.max_runup_pct??0).toFixed(0)}%</span> / <span class="neg">${(t.max_drawdown_pct??0).toFixed(0)}%</span></td>
+    <td>${t.signal_score!=null?t.signal_score.toFixed(0):"-"} <span class="badge ${t.signal_stage||""}">${esc(t.signal_stage||"")}</span></td>
+    <td class="fl">${t.exit_reason?esc(t.exit_reason):`TP +${t.tp_pct}% · SL -${t.sl_pct}% · ${t.max_hold_h}h`}</td>
+    <td>${t.status==="open"?`<button class="btn sec" onclick="closeT(${t.id})">Close</button>`:""}</td></tr>`}).join("")+`</tbody></table></div>`;}
+  $("#ledger").innerHTML=h;}catch(e){}
+}
+function fmtp(p){if(p==null)return"-";return p>=1?"$"+p.toFixed(4):"$"+p.toPrecision(4)}
+async function closeT(id){await fetch(`/api/paper/${id}/close`,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});loadLedger();}
+async function quoteJ(tok){const unit=$("#pu").value,size=parseFloat($("#ps").value||"0");$("#jq").textContent="Getting Jupiter quote…";
+  const q=await (await fetch(`/api/jupiter/quote?mint=${tok}&unit=${unit}&size=${size}`)).json(); const sol=q.size_sol||0;
+  window._impact=q.ok?q.price_impact_pct:null;
+  $("#jq").innerHTML=q.ok?`Jupiter quote for ${sol.toFixed(3)} SOL: price impact <b class="${q.price_impact_pct>2?"neg":"pos"}">${q.price_impact_pct}%</b> · route ${esc(q.route)} · slippage ${q.slippage_bps/100}%`:`<span class="neg">${esc(q.error||"no quote")}</span>`;}
+async function paperEnter(tok){const b=$("#pb");b.disabled=true;$("#pmsg").textContent="";
+  const body={token:tok,unit:$("#pu").value,size:parseFloat($("#ps").value),tp_pct:parseFloat($("#ptp").value),sl_pct:parseFloat($("#psl").value),max_hold_h:parseFloat($("#ph").value),price_impact_pct:window._impact};
+  const r=await fetch("/api/paper/open",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();b.disabled=false;
+  $("#pmsg").innerHTML=d.error?`<span class="neg">${esc(d.error)}</span>`:`<span class="pos">Paper position #${d.trade.id} opened at ${fmtp(d.trade.entry_price)} (CoinGecko price now).</span>`;loadLedger();}
 function closeD(){$("#drawer").classList.remove("open");history.replaceState(null,"",location.pathname)}
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeD()});
-load(); setInterval(load,30000);
+load(); loadLedger(); setInterval(()=>{load();loadLedger();},30000);
 if(location.hash.startsWith("#t=")) openD(location.hash.slice(3));   // deep link to a token
 </script>
 </body>
