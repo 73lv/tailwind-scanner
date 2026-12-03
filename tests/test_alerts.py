@@ -70,7 +70,7 @@ def test_alerts_carry_the_coin_story_and_confirmation():
     assert c["confirmation"]["status"] == "CONFIRMED" and c["confirmation"]["links"][0] == {"text": "Reuters", "url": "https://n.example/a", "title": "Cat Claudia memecoin jumps on Solana", "news": True}
     tg = alerts.telegram_message(c, "new_cross")
     L = tg["text"].split("\n")
-    assert L[0].endswith("· ✅ Confirmed") and L[1].startswith("<i>")                       # plain badge, one-line coin story right under the ticker
+    assert L[0].endswith("· ✅ Confirmed") and "</b> · ⏱ " in L[0] and L[1].startswith("<i>")                       # plain badge, one-line coin story right under the ticker
     assert any(l.startswith("✅ Confirmed by Google News (Reuters)") for l in L) and len(L) <= 12
     assert [b["text"] for b in tg["buttons"][0]] == ["Chart", "Jupiter quote", "Tailwind page"] and tg["buttons"][1] == [{"text": "📰 Reuters", "url": "https://n.example/a"}, {"text": "🔗 DexScreener", "url": "https://dexscreener.com/p"}]
     assert "[Reuters](https://n.example/a)" in alerts.discord_payload(c, "new_cross")["content"]

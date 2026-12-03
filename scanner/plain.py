@@ -279,3 +279,10 @@ def headline(signals: list[dict], narratives: list[dict]) -> dict:
     if hot:
         return {"text": f"No theme is clearly heating up · {len(hot)} coin{'s' if len(hot) != 1 else ''} to watch", "theme": None, "coins": len(hot)}
     return {"text": "Quiet market · nothing stands out right now", "theme": None, "coins": 0}
+
+
+def age_badge(age_h) -> str:
+    """Compact age for headers: '⏱ 3m', '⏱ 38h', '⏱ 55d' ('' when unknown)."""
+    if age_h is None:
+        return ""
+    return "⏱ " + (f"{max(1, round(age_h * 60))}m" if age_h < 1 else f"{round(age_h)}h" if age_h < 48 else f"{round(age_h / 24)}d")

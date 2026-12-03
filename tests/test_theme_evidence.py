@@ -13,7 +13,7 @@ QI_POST = "Very important to upgrade your cryptography. Older protocols are no l
 
 def rec(text=QI_POST, author="Elon Musk", news=None, desc=None):
     ts = NOW - timedelta(hours=2)
-    r = {"v": 1, "ts": NOW.isoformat(), "failed": {}, "sites": [], "dex": None,
+    r = {"v": lore.VERSION, "ts": NOW.isoformat(), "failed": {}, "sites": [], "dex": None,
          "jup": {"organic_label": "high", "organic": 80.0, "launchpad": "stonkfun", "audit": {}},
          "links": {"twitter": ["https://x.com/elonmusk/status/1"], "telegram": [], "website": []},
          "tweets": [{"url": "https://x.com/elonmusk/status/1", "author": author, "handle": "elonmusk", "text": text, "ts": ts.isoformat()}] if text else []}
@@ -30,9 +30,9 @@ def test_the_inu_suffix_gives_animal_by_name_but_the_cited_post_decides():
     assert classify("Quantum Inu", "QI")["theme"] == "Animal"                                      # the weak name guess
     a = lore.assess(qi(), rec(), None, NOW)
     et = a["evidence_theme"]
-    assert et and et["theme"] == "Tech / AI" and "cryptography" in et["hits"] and "Elon Musk" in et["where"]
+    assert et and et["theme"] == "Tech / AI" and "cryptography" in et["hits"] and "post it cites" in et["where"]
     story = " ".join(a["story"])
-    assert "Tech / AI angle (cryptography in the post by Elon Musk)" in story
+    assert "Tech / AI angle (cryptography in the post it cites)" in story
     assert "Shiba" not in story and "dog" not in story.lower()                                      # no 'nod to a Shiba Inu / dog-meme' line
     r = {"theme": "Animal", "themes": ["Animal"]}
     assert lore.apply_evidence_theme(r, et) == 1

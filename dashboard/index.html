@@ -66,6 +66,8 @@ a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius
 .coin .c3{grid-column:3/-1;display:flex;align-items:center;gap:8px;margin-top:-2px;flex-wrap:wrap}
 .tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;background:var(--panel)}
 .tag.early{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.over{color:var(--warn);border-color:var(--warn)}.coin.dim{opacity:.62}
+.agb{font-size:11px;font-weight:700;color:var(--ind2);background:var(--gsoft);border:1px solid var(--g);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}
+.vmp{font-size:11px;font-weight:700;color:var(--bad);background:var(--panel);border:1px solid var(--bad);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}.vmp.og{color:var(--warn);border-color:var(--warn)}
 .tag.tier{color:var(--blue);border-color:var(--blue)}
 .tag.hint{color:var(--blue);border-color:var(--blue);background:var(--blue-bg)}.tag.hint.risk{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}.tag.hint.weak{opacity:.8}
 .metas{margin:8px 0 2px;font-size:12.5px;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;align-items:center}.metas b{color:var(--txt);font-weight:600}.metas .m{border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -165,6 +167,8 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
 <script>
 const $=s=>document.querySelector(s);
 const money=x=>x==null?"-":x>=1e9?"$"+(x/1e9).toFixed(1)+"B":x>=1e6?"$"+(x/1e6).toFixed(1)+"M":x>=1e3?"$"+(x/1e3).toFixed(1)+"K":"$"+Math.round(x);
+const vampB=v=>!v||!v.badge?"":v.role==="vamp"?`<span class="vmp" title="${esc(v.line||"A copy of an earlier token on the same story")}">🧛 Vamp</span>`:`<span class="vmp og" title="${esc((v.line||"First launched on this story")+"")}">👑 OG${v.copies_n?` · ${v.copies_n}`:""}</span>`;
+const ageB=h=>h==null?"":`<span class="agb" title="How old the coin is (time since its pool was created)">⏱ ${h<1?Math.max(1,Math.round(h*60))+"m":h<48?Math.round(h)+"h":Math.round(h/24)+"d"}</span>`;
 const age=h=>h==null?"-":h<1?Math.round(h*60)+"m":h<48?h.toFixed(1)+"h":(h/24).toFixed(1)+"d";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const lagos=t=>new Date(t).toLocaleString("en-GB",{timeZone:"Africa/Lagos",hour12:false,month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit"});
@@ -276,13 +280,13 @@ const logo=(s,cls)=>`<span class="lg">${safeUrl(s.image)?`<img src="${esc(s.imag
 function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font-size:11px">new</span>`;const w=84,h=30,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;
   const pts=v.map((x,i)=>(i*w/(v.length-1)).toFixed(1)+","+(h-3-((x-mn)/rg)*(h-6)).toFixed(1));
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts.join(" ")}" fill="none" stroke="${up?"var(--acc)":"var(--bad)"}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
-const SRCICON={post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
+const SRCICON={og:"👑 ",post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
 const srcShort=x=>({post:"post by "+((x.label.match(/\(@([^)]+)\)/)||[])[1]?"@"+x.label.match(/\(@([^)]+)\)/)[1]:"X"),site:"website"}[x.kind]||x.label.replace(/ \(.*\)$/,""));
 const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(x.label+": "+x.title)}" onclick="event.stopPropagation()">${SRCICON[x.kind]||"🔗 "}${esc(srcShort(x))} ↗</a>`;
 function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0;
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
-   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span><span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
+   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${vampB((s.card.lore||{}).vamp)}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
    <div class="bd">${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is: a fresh catalyst, independent sources, social presence, a live trend">${esc(k.strength_label)}</span>`:""}<span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
@@ -328,8 +332,8 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   const outside=(p.sources||[]).length?`<ul>${p.sources.map(srcRow).join("")}</ul>`:"";
   const ctx=(p.context||[]).length?`<div class="mut" style="font-size:12px;margin-top:8px">Related, but not about this coin (not counted):</div><ul>${p.context.map(srcRow).join("")}</ul>`:"";
   const unav=Object.entries(p.unavailable||{}).map(([k,v])=>`${k.replace("_"," ")} (${v})`).join(", ");
-  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span><span class="badge ${esc(k.conviction_code)}">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}">${esc(k.confirm)}</span><span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
-  <div class="mut" style="margin-top:2px">${esc(d.name||"")} · ${age(d.age_h)} old${realTheme(th)?` · <span class="tag">${esc(th)}</span>`:""} <span class="tag">${esc(k.stage||"")}</span>${k.early?` <span class="tag early">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?` <span class="tag tier">${esc(k.tier_label)}</span>`:""}</div>
+  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${vampB(((d.lore||{}).vamp))}<span class="badge ${esc(k.conviction_code)}">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}">${esc(k.confirm)}</span><span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
+  <div class="mut" style="margin-top:2px">${esc(d.name||"")}${realTheme(th)?` · <span class="tag">${esc(th)}</span>`:""} <span class="tag">${esc(k.stage||"")}</span>${k.early?` <span class="tag early">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?` <span class="tag tier">${esc(k.tier_label)}</span>`:""}</div>
   ${caFull(d.ca)}
   <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>
   ${d.cap_kind==="FDV"?`<div class="mut" style="font-size:12px;margin-top:4px">Shown as FDV: no market cap yet from CoinGecko. For pump.fun coins nearly all supply circulates, so FDV is close to market cap.</div>`:""}

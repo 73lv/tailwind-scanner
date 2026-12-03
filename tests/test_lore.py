@@ -81,7 +81,7 @@ def test_gather_collects_every_source_and_sorts_the_links():
     assert [t["handle"] for t in rec["tweets"]] == ["WatcherGuru"]                       # the post the coin links, read through X oEmbed
     assert rec["links"]["telegram"] == ["https://t.me/pqccat"] and "https://x.com/pqccat" in rec["links"]["twitter"] and rec["links"]["website"] == ["https://pqc.example.org"]
     assert rec["sites"][0]["description"].startswith("The cat that survives") and not rec["failed"]
-    assert sum("jup.ag" in u for u in calls) == 1 and sum("dexscreener" in u for u in calls) == 1 and sum("oembed" in u for u in calls) == 1
+    assert sum("jup.ag" in u for u in calls) == 3 and sum("dexscreener" in u for u in calls) == 1 and sum("oembed" in u for u in calls) == 1
 
 
 def test_links_in_the_wrong_field_are_reclassified_and_explorers_dropped():
@@ -142,7 +142,8 @@ def test_fresh_catalyst_with_a_second_source_is_strong_and_quotes_real_text():
                          "ts": (NOW - timedelta(hours=3)).isoformat(), "ago": "3h ago"}], "context": []}
     a = lore.assess(T(), rec, news, NOW, comps=[], copycats=0)
     assert a["strength"] == "STRONG" and a["has_story"] and a["rank_boost"] == 25
-    assert "Watcher Guru" in a["catalyst"] and "quantum-resistant encryption" in a["catalyst"] and "10h ago" in a["catalyst"]
+    assert "Watcher Guru" not in a["catalyst"] and "quantum-resistant encryption" in a["catalyst"] and "10h ago" in a["catalyst"]     # the poster is a source link, not a 'driver'
+    assert any("Watcher Guru" in s["label"] for s in a["sources"] if s["kind"] == "post")
     assert 2 <= len(a["story"]) <= 3 and any("PQC" in x or "Post-Quantum" in x for x in a["story"])
     kinds = [s["kind"] for s in a["sources"]]
     assert "post" in kinds and "news" in kinds and all(s["url"] for s in a["sources"] if s["kind"] in ("post", "news"))
@@ -159,7 +160,7 @@ def test_one_fresh_post_is_emerging_and_an_old_post_is_not_a_catalyst():
 
 
 def test_links_and_a_description_without_a_catalyst_are_thin():
-    rec = {"v": 1, "ts": NOW.isoformat(), "jup": None, "dex": None, "tweets": [], "sites": [], "failed": {},
+    rec = {"v": lore.VERSION, "ts": NOW.isoformat(), "jup": None, "dex": None, "tweets": [], "sites": [], "failed": {},
            "links": {"twitter": ["https://x.com/somecoin"], "telegram": ["https://t.me/somecoin"], "website": ["https://somecoin.xyz"]}}
     a = lore.assess(T(enrich={"description": "A dog that watches the chart all day long, forever."}), rec, None, NOW)
     assert a["strength"] == "THIN" and "No catalyst found" in " ".join(a["story"]) and a["rank_boost"] < 0
@@ -173,8 +174,8 @@ def test_narrative_is_in_our_own_words_and_never_pastes_a_token_page_or_site_des
     text = " ".join(a["story"] + [a["thesis"]["play"]] + a["thesis"]["why"] + a["thesis"]["next"] + a["thesis"]["kills"])
     for bad in ("Winternitz", "Quantum safe memes", "The cat that survives Q-day", "Token page", "token page", "Website:", "According to", "site says", "page says"):
         assert bad not in text, bad
-    assert a["story"][0].startswith("Post-Quantum Cat is a 9h-old pump.fun meme coin") and not a["story"][0].startswith(("Its ", "Website"))
-    assert a["thesis"]["play"].startswith("$PQC is riding")                                    # the play opens the thesis
+    assert a["story"][0].startswith("Post-Quantum Cat is a meme coin") and not a["story"][0].startswith(("Its ", "Website"))
+    assert a["thesis"]["play"].startswith("$PQC is riding the post it cites")                                    # the play opens the thesis
     assert [s["kind"] for s in a["sources"]].count("profile") == 1 and all(s["title"] != desc for s in a["sources"])      # descriptions are evidence only
 
 
@@ -206,7 +207,7 @@ def test_thesis_has_a_play_why_next_and_kill_levels_from_real_numbers():
     comps = [{"symbol": "BIG", "cap": 400000.0, "theme": "Tech / AI"}, {"symbol": "OTHER", "cap": 500000.0, "theme": "Animal"}, {"symbol": "TINY", "cap": 70000.0, "theme": "Tech / AI"}]
     a = lore.assess(T(), rec, None, NOW, comps=comps, copycats=2)
     th = a["thesis"]
-    assert th["play"].startswith("$PQC is riding Watcher Guru's post, launched ") and "after it" in th["play"] and "2 copycats" in th["play"]
+    assert th["play"].startswith("$PQC is riding the post it cites, launched ") and "after it" in th["play"] and "2 copycats" in th["play"]
     assert any("BIG $400K" in x and "6.7x" in x for x in th["why"]) and not any("OTHER" in x or "TINY" in x for x in th["why"])
     assert any("$90K" in x for x in th["next"]) and any("$30K" in x for x in th["kills"]) and any("$36K" in x for x in th["kills"])
     assert any("12 tokens" in x for x in th["kills"])                                                 # serial launcher, from the Jupiter audit
@@ -275,7 +276,7 @@ def test_telegram_alert_shows_the_narrative_the_play_and_clickable_sources():
          "vol": {"h1": 20000.0, "h6": 40000.0}, "metrics": {}, "enrich": {"holder_count": 900}, "thesis": th, "narrative": None, "lore": lv, "cap_usd": 60000.0, "cap_kind": "MCap", "cap_status": "early"}
     card = alerts.make_card(v)
     m = alerts.telegram_message(card, "new_cross")
-    assert m["text"].split("\n")[1].startswith("<b>thesis:</b> ") and "Watcher Guru" in m["text"] and "$PQC is riding" in m["text"] and "☠️ <b>Kills it:</b>" in m["text"] and "📈 <b>Why it can run:</b>" in m["text"] and "✅ <b>Confirms:</b>" in m["text"]
+    assert m["text"].split("\n")[1].startswith("<b>thesis:</b> ") and "Watcher Guru" not in m["text"] and "$PQC is riding" in m["text"] and "</b> · ⏱ 9h · " in m["text"].split("\n")[0] and "-old" not in m["text"] and "☠️ <b>Kills it:</b>" in m["text"] and "📈 <b>Why it can run:</b>" in m["text"] and "✅ <b>Confirms:</b>" in m["text"]
     t = m["text"]
     assert t.index("thesis:") < t.index("$PQC is riding") < t.index("📈") < t.index("✅") < t.index("☠️") < t.index("<code>")          # story, play, why, confirms, kills, then the CA
     assert "Token page" not in t and "Website" not in t.split("📈")[0]

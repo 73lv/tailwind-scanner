@@ -13,7 +13,7 @@ HTML = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard"
 
 def rec(post_h=3.0, boosts=True, organic="high", holders=None):
     ts = NOW - timedelta(hours=post_h)
-    return {"v": 1, "ts": NOW.isoformat(), "failed": {}, "sites": [], "dex": {"boosts": 5, "url": "https://dexscreener.com/solana/x", "websites": [], "socials": []} if boosts else None,
+    return {"v": lore.VERSION, "ts": NOW.isoformat(), "failed": {}, "sites": [], "dex": {"boosts": 5, "url": "https://dexscreener.com/solana/x", "websites": [], "socials": []} if boosts else None,
             "jup": {"organic_label": organic, "organic": 80.0, "holder_change_1h": holders, "launchpad": "pump.fun", "audit": {}},
             "links": {"twitter": ["https://x.com/someone/status/1"], "telegram": [], "website": []},
             "tweets": [{"url": "https://x.com/someone/status/1", "author": "Someone", "handle": "someone", "text": "this video is everywhere", "ts": ts.isoformat()}]}
@@ -28,7 +28,7 @@ def test_viral_is_the_sixth_theme_and_never_comes_from_the_name():
 def test_viral_needs_a_fresh_catalyst_plus_trending_signals():
     a = lore.assess(T(theme=OTHER), rec(), None, NOW)
     v = a["viral"]
-    assert v["is"] and len(v["signals"]) >= 2 and "Someone" in v["reason"] and v["reason"].startswith("Viral moment:")
+    assert v["is"] and len(v["signals"]) >= 2 and "fresh post" in v["reason"] and "Someone" not in v["reason"] and v["reason"].startswith("Viral moment:")
     assert a["thesis"]["why"][0].startswith("Viral moment:") and any("viral moment" in p for p in a["parts"])
     assert not lore.assess(T(), rec(boosts=False, organic="low"), None, NOW)["viral"]["is"]              # a fresh post alone is a story, not a viral moment
     assert not lore.assess(T(), rec(post_h=200), None, NOW)["viral"]["is"]                                # trending signals but no fresh catalyst
@@ -93,6 +93,22 @@ def test_thesis_block_opens_with_the_literal_label_and_sources_come_last():
     i = HTML.index('<div class="thline"><b>thesis:</b>')
     assert HTML.index("Why it can run", i) < HTML.index("What kills it", i) < HTML.index("loreSources(d)", i) < HTML.index("Warning signs")
     assert "Token page" not in HTML[i:i + 600] and "Website:" not in HTML[i:i + 600]
+
+
+def test_thesis_has_no_age_launchpad_or_poster_and_age_sits_in_the_header():
+    import re as _re
+    from scanner import plain
+    for age_h in (0.05, 9.0, 40.0, 1320.0):
+        a = lore.assess(T(age_h=age_h), rec(), None, NOW)
+        text = " ".join(a["story"] + [a["thesis"]["play"]] + a["thesis"]["why"] + a["thesis"]["next"] + a["thesis"]["kills"])
+        assert not _re.search(r"-old|min old|\bold\b|only \d+", text), text                               # no age phrases anywhere in the thesis
+        assert "pump.fun" not in a["story"][0] and "Who's driving" not in text and "wrote the post" not in text and "Someone" not in text
+        assert a["drivers"] is None and not any("holders up" in x for x in a["story"])
+        assert any(s["kind"] == "post" and "Someone" in s["label"] for s in a["sources"])                    # the cited post stays in the sources
+    assert [plain.age_badge(x) for x in (0.05, 0.5, 1.2, 38.0, 55 * 24, None)] == ["⏱ 3m", "⏱ 30m", "⏱ 1h", "⏱ 38h", "⏱ 55d", ""]
+    m = _re.search(r"const ageB=", HTML)
+    assert m and HTML.count("${ageB(s.age_h)}") == 1 and HTML.count("${ageB(d.age_h)}") == 1                 # coin row and detail header
+    assert HTML.index("ageB(d.age_h)") < HTML.index("narrativeBlock(d)}") and "${age(d.age_h)} old" not in HTML
 
 
 if __name__ == "__main__":

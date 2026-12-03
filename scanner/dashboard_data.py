@@ -88,6 +88,13 @@ def _copycats(db, sid, symbol, token):
         "SELECT token, symbol, liq FROM signals WHERE scan_id=? AND UPPER(symbol)=UPPER(?) AND token<>?", (sid, symbol, token))]
 
 
+def _tweet_urls(store, token) -> list[str]:
+    try:
+        return [x["url"] for x in ((store.lore_get(token) or {}).get("tweets") or []) if x.get("url")]
+    except Exception:
+        return []
+
+
 def _lore_for(store, t: dict, conf, now, comps, copycats, theme_label, rec=None) -> dict:
     """The narrative + meme-native thesis for one coin, from the cached evidence (store.lore) and the confirmation / hint already on t."""
     return lore_mod.assess(t, rec if rec is not None else store.lore_get(t["token"]), conf, now, comps, copycats=copycats, theme_label=theme_label)
@@ -96,7 +103,8 @@ def _lore_for(store, t: dict, conf, now, comps, copycats, theme_label, rec=None)
 def _lore_row(lv: dict) -> dict:
     """What the coin table needs: strength, the 2-3 narrative lines, clickable sources and the one-line play (the rest is served by /api/token/<addr>)."""
     return {"strength": lv["strength"], "label": lv["label"], "points": lv["points"], "story": lv["story"], "sources": lv["sources"][:5],
-            "play": lv["thesis"]["play"], "researched": lv["researched"]}
+            "play": lv["thesis"]["play"], "researched": lv["researched"],
+            "vamp": {k: (lv.get("vamp") or {}).get(k) for k in ("role", "badge", "og", "copies_n", "line")}}
 
 
 def _story(store, tv, allnarr, sid, now, conf):
@@ -147,7 +155,8 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         counts[tr] += 1
         counts["early"] += cs == "early"
         cand.append((r, d, cv, ck, cs, tr))
-        comps.append({"symbol": r[2], "cap": cv, "theme": classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))["theme"]})
+        comps.append({"symbol": r[2], "cap": cv, "theme": classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))["theme"],
+                      "token": r[0], "name": r[3], "age_h": r[11], "liq": r[6], "tweets": _tweet_urls(store, r[0])})
     # a wider pool than 'top' is assessed (story research is cached), then the list is re-ranked with the story and cut to 'top' stories + a few no-story coins
     pool_n = max(top * 3, 60)
     shown = sorted([c for c in cand if c[5] in tiers], key=lambda c: -(c[0][4] + mc.boost(c[4])))[:pool_n]
@@ -273,8 +282,9 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
             store.lore_put(token, rec)
         except Exception:
             pass
-    comps = [{"symbol": x[0], "cap": mc.of_detail(_j(x[2], {}))[0], "theme": classify(x[1], x[0], (_j(x[2], {}).get("enrich") or {}).get("category_ids"))["theme"]}
-             for x in db.execute("SELECT symbol,name,detail FROM signals WHERE scan_id=?", (sid,))]
+    comps = [{"symbol": x[0], "cap": mc.of_detail(_j(x[2], {}))[0], "theme": classify(x[1], x[0], (_j(x[2], {}).get("enrich") or {}).get("category_ids"))["theme"],
+              "token": x[3], "name": x[1], "age_h": x[4], "liq": x[5], "tweets": _tweet_urls(store, x[3])}
+             for x in db.execute("SELECT symbol,name,detail,token,age_h,liq FROM signals WHERE scan_id=?", (sid,))]
     tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in allnarr}
     lv = _lore_for(store, tv, conf, now, comps, len(_copycats(db, sid, r[2], token)), tlab.get(c["theme"]), rec=rec or {})
     tv["narr_strength"] = lv["strength"]

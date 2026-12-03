@@ -99,7 +99,10 @@ def run(args, store: Store, quiet=False):
     by_sym: dict[str, list] = {}
     for r in pool:
         by_sym.setdefault(r["symbol"].upper(), []).append(r)
-    comps = [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme")} for r in pool]
+    def _comps_of(rows):                                # themes + the scan peers that vamp / OG detection compares against
+        return [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme"), "token": r["token"], "name": r.get("name"), "age_h": r.get("age_h"), "liq": r.get("liq"),
+                 "tweets": [x["url"] for x in ((r.get("lore") or {}).get("tweets") or [])]} for r in rows]
+    comps = _comps_of(pool)
     nvir = nev = 0
     for r in pool:                                      # Viral is decided from the story evidence (fresh catalyst + trending signals), not from the name
         a_ = lore.assess(thesis_view(r), r.get("lore"), r.get("confirmation"), now, comps, copycats=len(by_sym[r["symbol"].upper()]) - 1)
@@ -107,7 +110,7 @@ def run(args, store: Store, quiet=False):
         nvir += lore.apply_viral(r, a_["viral"])
     if nev or nvir:
         log(f"  themes from story evidence: {nev} coin(s) re-themed, {nvir} moved to Viral (fresh catalyst + trending signals)")
-    comps = [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme")} for r in pool]
+    comps = _comps_of(pool)
     narr = score_narratives(detect(pool))
     boosted = hints.boost_themes(narr, pool, H)         # active metas heat their themes (+5)
     hist = store.narrative_velocity(now, narr, lookback_min=args.lookback)

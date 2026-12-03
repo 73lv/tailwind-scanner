@@ -155,7 +155,8 @@ def lore_card(lv: dict | None) -> dict | None:
     th = lv.get("thesis") or {}
     return {"strength": lv["strength"], "label": lv["label"], "story": lv.get("story") or [], "play": th.get("play"), "why": (th.get("why") or [])[:2],
             "next": (th.get("next") or [])[:2], "kills": [k for k in (th.get("kills") or []) if not k.startswith(("Liquidity", "Price falls"))][:2],
-            "sources": [{"kind": x["kind"], "label": x["label"], "title": x["title"], "url": x["url"]} for x in (lv.get("sources") or []) if x.get("url")][:5]}
+            "sources": [{"kind": x["kind"], "label": x["label"], "title": x["title"], "url": x["url"]} for x in (lv.get("sources") or []) if x.get("url")][:5],
+            "vamp": {"role": (lv.get("vamp") or {}).get("role"), "og_symbol": ((lv.get("vamp") or {}).get("og") or {}).get("symbol"), "copies_n": (lv.get("vamp") or {}).get("copies_n") or 0}}
 
 
 def make_card(v: dict, cfg: Config | None = None) -> dict:
@@ -242,6 +243,13 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         head = f"✅ <b>{sym} · Holding up</b> · {c['conv_label']}"
     else:
         head = f"{icon} <b>{sym} · {c['conv_label']}</b> · {badge}"
+    vp = ((c.get("lore") or {}).get("vamp") or {})
+    tag = [plain.age_badge(c.get("age_h"))]          # the coin's age (and Vamp / OG) sit in the header line, right after the ticker and conviction
+    if vp.get("role") and trigger not in ("followup_invalidated", "followup_confirmed"):
+        tag.append(f"🧛 Vamp of ${_esc(vp.get('og_symbol') or 'OG')}" if vp["role"] == "vamp" else
+                   "👑 OG" + (f" · {vp['copies_n']} vamp{'s' if vp['copies_n'] != 1 else ''}" if vp.get("copies_n") else ""))
+    if any(tag):
+        head = head.replace("</b>", "</b> · " + " · ".join(x for x in tag if x), 1)
     if c.get("early") and trigger not in ("followup_invalidated", "followup_confirmed"):
         head += " · 🌱 Early"
     if (c.get("lore") or {}).get("label") and trigger not in ("followup_invalidated", "followup_confirmed"):
@@ -278,7 +286,7 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
            {"text": "Tailwind page", "url": c["links"]["dashboard"]}]
     rows = [[b for b in btn if b["url"]]]
     if lv and lv.get("sources") and trigger not in ("followup_invalidated", "followup_confirmed"):     # clickable proof for the narrative
-        ic = {"post": "𝕏 ", "news": "📰 ", "trending": "📈 ", "site": "🌐 ", "watch": "👁 "}
+        ic = {"og": "👑 ", "post": "𝕏 ", "news": "📰 ", "trending": "📈 ", "site": "🌐 ", "watch": "👁 "}
         rows.append([{"text": (ic.get(x["kind"], "🔗 ") + {"post": "post", "site": "website", "link": x["label"].split(" (")[0]}.get(x["kind"], x["label"].split(" (")[0]))[:26], "url": x["url"]}
                         for x in lv["sources"][:4]])
     elif cf.get("links"):
