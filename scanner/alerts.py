@@ -94,7 +94,7 @@ def row_view(r: dict) -> dict:
     return {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "pool": r.get("pool"), "price": r.get("price_usd"),
             "score": r["sig"]["score"], "stage": r["sig"]["stage"], "liq": r["liq"], "age_h": r["age_h"], "flags": r["sig"]["flags"],
             "chg": r.get("chg") or {}, "vol": r.get("vol") or {}, "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {},
-            "thesis": r["thesis"]}
+            "thesis": r["thesis"], "narrative": r.get("narrative")}
 
 
 def detail_view(td: dict) -> dict:
@@ -103,13 +103,30 @@ def detail_view(td: dict) -> dict:
     return {"token": td["token"], "symbol": td["symbol"], "name": td.get("name"), "pool": td.get("pool"), "price": td.get("price"),
             "score": td["score"], "stage": td["stage"], "liq": td["liq"], "age_h": td["age_h"], "flags": td["flags"],
             "chg": d.get("chg") or {}, "vol": d.get("vol") or {}, "metrics": d.get("metrics") or {}, "enrich": td.get("enrich") or {},
-            "thesis": td["thesis"]}
+            "thesis": td["thesis"], "narrative": td.get("narrative")}
+
+
+def _conf_view(nv: dict | None) -> dict:
+    cf = (nv or {}).get("confirmation") or {}
+    srcs = [x for x in (cf.get("sources") or []) if x.get("url")]
+    srcs.sort(key=lambda x: (x["kind"] != "news", x["paid"]))             # real headlines first, paid boosts last
+    names, links, seen = [], [], set()
+    for x in cf.get("sources") or []:
+        n = f"{x['label']} ({x['source']})" if x["kind"] == "news" and x["source"] not in (None, x["label"]) else \
+            f"{x['label']} boost (paid promo)" if x["kind"] == "boost" else f"{x['label']} {x['kind']}" if x["kind"] == "profile" else x["label"]
+        if n not in names:
+            names.append(n)
+    for x in srcs:
+        if x["url"] not in seen:
+            seen.add(x["url"])
+            links.append({"text": x["source"] if x["kind"] == "news" else x["label"], "url": x["url"], "title": x["title"], "news": x["kind"] == "news"})
+    return {"status": cf.get("status") or "UNKNOWN", "count": cf.get("count", 0), "names": names, "links": links[:2]}
 
 
 def make_card(v: dict, cfg: Config | None = None) -> dict:
     th, m, e, chg, vol = v["thesis"], v["metrics"], v["enrich"], v["chg"], v["vol"]
     cfg = cfg or Config({})
-    prim = (th.get("narrative") or {}).get("primary") or {}
+    prim = (th.get("theme_context") or {}).get("primary") or {}
     vel = prim.get("velocity") or {}
     flagged = [b for b in th["bear"] if b.split(":")[0] in (v["flags"] or [])]
     bear1 = (flagged or th["bear"])[0]
@@ -118,7 +135,7 @@ def make_card(v: dict, cfg: Config | None = None) -> dict:
     prior = (h6 - h1) / 5 if (h1 is not None and h6 and h6 > h1 and (v["age_h"] or 0) >= 6) else None
     liq = v["liq"]
     return {"ca": th["ca"], "symbol": v["symbol"], "name": v.get("name"), "pool": v.get("pool"), "price": v.get("price"),
-            "theme": (th["narrative"] or {}).get("theme"), "rank": prim.get("rank"), "of": prim.get("of"),
+            "theme": (th["theme_context"] or {}).get("theme"), "rank": prim.get("rank"), "of": prim.get("of"),
             "theme_label": prim.get("label"), "theme_delta": vel.get("score_delta"), "theme_vol_pct": vel.get("vol_pct"),
             "score": v["score"], "stage": v["stage"], "conviction": th["conviction"], "conviction_basis": "; ".join(th["conviction_basis"]),
             "chg_h1": chg.get("h1"), "chg_h6": chg.get("h6"), "vol_h1": h1, "vol_m15": vol.get("m15"),
@@ -128,6 +145,8 @@ def make_card(v: dict, cfg: Config | None = None) -> dict:
             "bull1": bull1, "bear1": bear1, "invalid_liq": (liq * 0.6) if liq else None,
             "invalid1": next((x for x in th["invalidate"] if x.startswith("Liquidity")), th["invalidate"][0]),
             "headline": th["headline"],
+            "story": list((v.get("narrative") or {}).get("short") or []), "hook": (v.get("narrative") or {}).get("hook"),
+            "confirmation": _conf_view(v.get("narrative")),
             "links": {"chart": f"https://www.geckoterminal.com/solana/pools/{v['pool']}" if v.get("pool") else None,
                       "jupiter": swap_link(th["ca"]), "dashboard": f"{cfg.dashboard_url}/#t={th['ca']}"}}
 
@@ -153,11 +172,23 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L += ["", f"<b>Why:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
     elif trigger == "followup_confirmed":
         L += ["", f"<b>Confirmed after {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
-    th_line = f"Theme <b>{_esc(c['theme'])}</b>"
+    th_line = f"Theme: <b>{_esc(c['theme'])}</b>"
     if c["rank"]:
         th_line += f" #{c['rank']} of {c['of']}"
         if c["theme_label"]:
             th_line += f" · {c['theme_label']}" + (f" ({c['theme_delta']:+.1f} pts, vol {c['theme_vol_pct']:+.0f}%)" if c["theme_delta"] is not None and c["theme_vol_pct"] is not None else "")
+    cf = c.get("confirmation") or {"status": "UNKNOWN", "names": [], "links": []}
+    story = [f"<b>Story:</b> {_esc(c['story'][0])}"] if c.get("story") else []
+    if c.get("story") and len(c["story"]) > 1 and c["story"][1]:
+        story.append(f"<b>Why now:</b> {_esc(c['story'][1].removeprefix('Why now: '))}")
+    if cf["status"] == "CONFIRMED":
+        story.append(f"✅ <b>Confirmed by:</b> {_esc(', '.join(cf['names'][:3]))}")
+    elif cf["status"] == "PARTIAL":
+        story.append(f"🟡 <b>Partly confirmed (1 source):</b> {_esc(', '.join(cf['names'][:2]))}")
+    elif cf["status"] == "UNCONFIRMED":
+        story.append("⚪ <b>Unconfirmed:</b> on-chain only, no news or social mentions found")
+    if story:
+        L += [""] + story
     L += ["", th_line,
           f"Score <b>{c['score']:.1f}</b> · {c['stage']} · Conviction <b>{c['conviction']}</b>",
           f"<i>{_esc(c['conviction_basis'])}</i>", "",
@@ -173,7 +204,10 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
           "CA (tap to copy):", f"<code>{_esc(c['ca'])}</code>", "", f"<i>{DISCLAIMER} {ATTRIB}.</i>"]
     btn = [{"text": "Chart", "url": c["links"]["chart"]}, {"text": "Jupiter quote", "url": c["links"]["jupiter"]},
            {"text": "Dashboard", "url": c["links"]["dashboard"]}]
-    return {"text": "\n".join(L), "parse_mode": "HTML", "buttons": [[b for b in btn if b["url"]]]}
+    rows = [[b for b in btn if b["url"]]]
+    if cf.get("links"):
+        rows.append([{"text": ("📰 " if l.get("news") else "🔗 ") + l["text"][:24], "url": l["url"]} for l in cf["links"]])
+    return {"text": "\n".join(L), "parse_mode": "HTML", "buttons": rows}
 
 
 def theme_message(t: dict, cfg: Config) -> dict:
@@ -194,6 +228,12 @@ def _tweet_len(s: str) -> int:
     return len(re.sub(r"https?://\S+", "x" * 23, s))          # X counts every link as 23 characters
 
 
+def _ascii(t: str) -> str:
+    for a, b in (("“", '"'), ("”", '"'), ("’", "'"), ("‘", "'"), ("→", "->"), ("…", "..."), ("·", "|"), ("–", "-"), ("—", "-")):
+        t = t.replace(a, b)
+    return t.encode("ascii", "ignore").decode()
+
+
 def x_text(c: dict, trigger: str, extra: dict | None = None) -> str:
     """<= 280 chars, lowercase, short lines, no hashtags or emoji, full CA on its own line. Optional lines are dropped, never the CA."""
     x = extra or {}
@@ -206,7 +246,11 @@ def x_text(c: dict, trigger: str, extra: dict | None = None) -> str:
     if c["top10"] is not None:
         mk += f" | top10 {c['top10']:.0f}%"
     # (priority: higher is dropped first when over 280 chars; None = never dropped)
+    cf = c.get("confirmation") or {}
+    hook = _ascii((c.get("hook") or "").lower())[:78].rstrip(" |.-,:;")
     parts = [(None, f"{lead}: {c['symbol'].lower()} | {th}"),
+             (5, hook),
+             (3, f"{cf['status'].lower()} by {cf['count']} source{'s' if cf['count'] != 1 else ''}" if cf.get("status") in ("CONFIRMED", "PARTIAL") else ""),
              (1, x["reason"].lower()[:90] if trigger.startswith("followup") and x.get("reason") else ""),
              (3, f"score {c['score']:.0f} | {c['stage'].lower()} | {c['conviction'].lower()} conviction"),
              (None, mk),
@@ -230,7 +274,7 @@ def x_text(c: dict, trigger: str, extra: dict | None = None) -> str:
 def discord_payload(c: dict, trigger: str, extra: dict | None = None) -> dict:
     tg = telegram_message(c, trigger, extra)["text"]
     md = tg.replace("<b>", "**").replace("</b>", "**").replace("<i>", "*").replace("</i>", "*").replace("<code>", "`").replace("</code>", "`")
-    md = html.unescape(md) + f"\n[Chart]({c['links']['chart']}) · [Jupiter]({c['links']['jupiter']}) · [Dashboard]({c['links']['dashboard']})"
+    md = html.unescape(md) + f"\n[Chart]({c['links']['chart']}) · [Jupiter]({c['links']['jupiter']}) · [Dashboard]({c['links']['dashboard']})" + "".join(f" · [{l['text']}]({l['url']})" for l in (c.get("confirmation") or {}).get("links", []))
     return {"content": md[:1990], "allowed_mentions": {"parse": []}}
 
 

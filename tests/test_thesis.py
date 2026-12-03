@@ -13,7 +13,8 @@ E3 = {"_v": 3, "description": "Claudia is a viral AI star.", "websites": ["https
 def tok(**kw):
     t = {"token": "TOK1", "symbol": "CLAU", "name": "Claudia", "score": 66.0, "stage": "EARLY", "age_h": 2.0, "liq": 80_000, "vol_h1": 900_000,
          "chg_h1": 40.0, "flags": [], "metrics": {"vol_accel_15m_vs_1h": 2.0, "buy_ratio_15m": 0.64}, "enrich": dict(E3),
-         "theme": "Tech / AI", "theme_evidence": ["name word “ai”", "CoinGecko category Ai"], "cg_categories": ["Ai", "Inu"], "velocity": {"new": False, "score_delta": 6.0}}
+         "theme": "Tech / AI", "theme_evidence": ["name word “ai”", "CoinGecko category Ai"], "cg_categories": ["Ai", "Inu"], "velocity": {"new": False, "score_delta": 6.0},
+         "confirmation": {"status": "CONFIRMED", "count": 2}}
     t.update(kw)
     return t
 
@@ -29,11 +30,11 @@ def narr():
 
 def test_narrative_context_and_siblings():
     th = build_thesis(tok(), narr())
-    p = th["narrative"]["primary"]
+    p = th["theme_context"]["primary"]
     assert p["name"] == "Tech / AI" and p["rank"] == 2 and p["of"] == 3 and p["label"] == "RISING"   # Unthemed (score 99) is not ranked
-    assert [s["symbol"] for s in th["narrative"]["siblings"]] == ["GROKIA"]
-    assert "ranked #2 of 3 themes" in th["narrative"]["text"] and "rising (+9 pts, volume +120%" in th["narrative"]["text"]
-    assert "matched by name word “ai”, CoinGecko category Ai" in th["narrative"]["text"]
+    assert [s["symbol"] for s in th["theme_context"]["siblings"]] == ["GROKIA"]
+    assert "ranked #2 of 3 themes" in th["theme_context"]["text"] and "rising (+9 pts, volume +120%" in th["theme_context"]["text"]
+    assert "matched by name word “ai”, CoinGecko category Ai" in th["theme_context"]["text"]
     assert th["profile"]["categories"] == ["Ai", "Inu"]                                              # raw CoinGecko categories stay a detail
 
 
@@ -77,9 +78,9 @@ def test_missing_data_is_said_to_be_missing():
     old = build_thesis(tok(enrich={"_v": 2, "gt_score": 50.0, "top10_pct_ex_lp": 20.0}), narr())               # pre-profile cache
     assert any("stored before profile" in m for m in old["profile"]["missing"]) and not any("No website" in b for b in old["bear"])
     off = build_thesis(tok(enrich={}), None)                                       # theme known but no narratives passed
-    assert off["narrative"]["primary"] is None and "not on the board" in off["narrative"]["text"]
+    assert off["theme_context"]["primary"] is None and "not on the board" in off["theme_context"]["text"]
     none = build_thesis(tok(enrich={}, theme="Other / Unthemed", theme_evidence=[]), None)
-    assert none["narrative"]["primary"] is None and "Unthemed" in none["narrative"]["text"]
+    assert none["theme_context"]["primary"] is None and "Unthemed" in none["theme_context"]["text"]
     assert any("No CoinGecko token info" in b for b in none["bear"]) and not any("Narrative heat" in b for b in none["bull"])
     assert not any("pace" in c for c in build_thesis(tok(age_h=0.1), narr())["confirm"])                     # no pace ratio for a <15 min pool
 
@@ -92,13 +93,13 @@ def test_cooling_alone_and_unthemed():
     alone = [{"narrative": "Holiday / Seasonal", "score": 60, "members": 1, "vol_h1": 1e6, "vol_accel": 1, "early_share": 1, "velocity": {"new": True},
               "tokens": [{"token": "TOK1", "symbol": "CLAU", "score": 66, "stage": "EARLY"}]}]
     th = build_thesis(tok(theme="Holiday / Seasonal", theme_evidence=["name word “santa”"]), alone)
-    assert any("No sibling tokens" in b for b in th["bear"]) and th["narrative"]["primary"]["label"] == "NEW"
-    assert "only token in this theme" in th["narrative"]["text"]
+    assert any("No sibling tokens" in b for b in th["bear"]) and th["theme_context"]["primary"]["label"] == "NEW"
+    assert "only token in this theme" in th["theme_context"]["text"]
     un = build_thesis(tok(theme="Other / Unthemed", theme_evidence=[]), narr())
-    assert un["narrative"]["primary"] is None and "Other / Unthemed" in un["headline"]
+    assert un["theme_context"]["primary"] is None and "Other / Unthemed" in un["headline"]
     assert any("No narrative tailwind" in b for b in un["bear"])
     cl = build_thesis({k: v for k, v in tok().items() if k not in ("theme", "theme_evidence")} | {"name": "Grok AI", "symbol": "GAI"}, narr())
-    assert cl["narrative"]["theme"] == "Tech / AI"                                                   # classified on the fly when not provided
+    assert cl["theme_context"]["theme"] == "Tech / AI"                                                   # classified on the fly when not provided
 
 
 def test_profile_extraction_sanitises_untrusted_fields():
@@ -119,7 +120,18 @@ def test_json_serialisable_and_row_adapter():
     assert th["symbol"] == "DOGX" and th["conviction"] in ("HIGH", "MEDIUM", "LOW", "AVOID")
 
 
+def test_unconfirmed_coin_cannot_be_high():
+    base = tok()
+    assert conviction(base)[0] == "HIGH" and any("confirmed by 2 sources" in b for b in conviction(base)[1])
+    for st in ("UNCONFIRMED", "UNKNOWN"):
+        lvl, basis = conviction(tok(confirmation={"status": st, "count": 0}))
+        assert lvl == "MEDIUM" and any("no off-chain confirmation" in b for b in basis), st
+    assert conviction(tok(confirmation=None))[0] == "MEDIUM"                       # never checked -> cannot be HIGH either
+    assert conviction(tok(confirmation={"status": "PARTIAL", "count": 1}))[0] == "HIGH"
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):
             fn(); print("ok", n)
+

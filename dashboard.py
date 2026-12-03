@@ -67,7 +67,12 @@ class Handler(BaseHTTPRequestHandler):
                     cfg = alerts.Config()
                     sample = None
                     try:                                            # preview of the next alert, rendered from the live top signal (never stored or sent)
-                        top = store.db.execute("SELECT token FROM signals WHERE scan_id=(SELECT MAX(id) FROM scans) AND stage NOT IN ('EXTENDED','FADING') ORDER BY score DESC LIMIT 1").fetchone()
+                        cands = [r[0] for r in store.db.execute("SELECT token FROM signals WHERE scan_id=(SELECT MAX(id) FROM scans) AND stage NOT IN ('EXTENDED','FADING') ORDER BY score DESC LIMIT 8")]
+                        top = None                                      # prefer a coin that has off-chain confirmation, so the preview shows the full format
+                        for t_ in cands:
+                            if ((store.conf_get(t_) or {}).get("status")) in ("CONFIRMED", "PARTIAL"):
+                                top = (t_,); break
+                        top = top or ((cands[0],) if cands else None)
                         if top:
                             td = token_detail(store, self.server.client, top[0])
                             card = alerts.make_card(alerts.detail_view(td), cfg)

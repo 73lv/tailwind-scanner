@@ -33,11 +33,34 @@ def test_overview_and_token_detail():
         assert t["symbol"] == "DOGX" and t["ohlcv"] == [] and len(t["history"]) == 2 and t["narratives"][0]["narrative"] == "Animal"
         assert t["ca"] == "T" * 32 and t["ca"] != t["pool"] and t["thesis"]["ca"] == t["ca"] and o["signals"][0]["ca"] == "T" * 32   # CA is the token mint, not the pool
         th = t["thesis"]                                          # thesis + narrative context reach the API
-        assert th["symbol"] == "DOGX" and th["narrative"]["primary"]["name"] == "Animal" and o["signals"][0]["theme"] == "Animal" and th["narrative"]["primary"]["label"] == "RISING"
+        assert th["symbol"] == "DOGX" and th["theme_context"]["primary"]["name"] == "Animal" and o["signals"][0]["theme"] == "Animal" and th["theme_context"]["primary"]["label"] == "RISING"
         assert th["bull"] and th["bear"] and th["confirm"] and th["invalidate"] and "Not financial advice" in th["disclaimer"]
         assert o["signals"][0]["thesis"]["headline"].startswith(o["signals"][0]["thesis"]["conviction"]) and "summary" in o["signals"][0]
         assert token_detail(st, None, "Z" * 32)["error"]
         assert overview(Store(os.path.join(d, "empty.db")), d)["empty"] is True
+
+
+def test_coin_narrative_in_overview_and_drawer_with_confirmation():
+    with tempfile.TemporaryDirectory() as d:
+        st = seeded(d)
+        o = overview(st, d)
+        n0 = o["signals"][0]["narrative"]
+        assert n0["status"] == "UNKNOWN" and n0["hook"] and o["signals"][0]["confirmation"]["status"] == "UNKNOWN"      # never checked
+        assert o["signals"][0]["thesis"]["conviction"] != "HIGH"                                                         # unchecked cannot be HIGH
+        conf = {"status": "CONFIRMED", "count": 2, "providers": ["google_news", "dexscreener"], "checked_at": datetime.now(timezone.utc).isoformat(), "onchain": {},
+                "sources": [{"provider": "google_news", "label": "Google News", "kind": "news", "title": "DogX memecoin trends", "url": "https://n.example/x", "ts": datetime.now(timezone.utc).isoformat(),
+                             "source": "Reuters", "ago": "5m ago", "paid": False},
+                            {"provider": "dexscreener", "label": "DexScreener", "kind": "profile", "title": "profile", "url": "https://d.example", "ts": None, "source": "DexScreener", "ago": "", "paid": False}],
+                "context": [], "failed": {}, "skipped": {}, "answered": ["google_news", "dexscreener"]}
+        st.conf_put("T" * 32, 2, conf)
+        o = overview(st, d)
+        assert o["signals"][0]["narrative"]["status"] == "CONFIRMED" and "Reuters" in o["signals"][0]["narrative"]["hook"]
+        t = token_detail(st, None, "T" * 32)
+        nv = t["narrative"]
+        assert nv["confirmation"]["status"] == "CONFIRMED" and nv["confirmation"]["sources"][0]["url"] == "https://n.example/x" and "Riding news: “DogX memecoin trends” (Reuters, 5m ago)" in nv["paragraph"]
+        assert nv["arc"]["scans"] == 2 and nv["arc"]["first_seen"]["scan"] == 1 and nv["theme"]["theme"] == "Animal" and nv["ca"] == "T" * 32
+        assert "No project description on CoinGecko" in nv["what"]["text"] and list(t).index("narrative") < list(t).index("thesis")   # narrative comes before the thesis
+        assert "conviction" in t["thesis"] and "theme_context" in t["thesis"]
 
 
 def test_rotation_series_and_labels():

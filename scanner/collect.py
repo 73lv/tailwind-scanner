@@ -83,10 +83,14 @@ def collect(client, network="solana", trending=("5m", "1h", "6h", "24h"), new_pa
         log(f"  - {label}: {n} pools")
     # one row per token: keep the deepest-liquidity pool
     by_token: dict[str, dict] = {}
+    npools: dict[str, int] = {}
     for r in pools.values():
+        npools[r["token"]] = npools.get(r["token"], 0) + 1
         cur = by_token.get(r["token"])
         if cur is None or r["liq"] > cur["liq"]:
             if cur:
                 r["sources"] = sorted(set(r["sources"] + cur["sources"]))
             by_token[r["token"]] = r
+    for t, r in by_token.items():
+        r["n_pools"] = npools.get(t, 1)                      # pools seen for this token in this scan (not all pools that exist)
     return list(by_token.values()), now

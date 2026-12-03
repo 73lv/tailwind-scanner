@@ -99,6 +99,15 @@ pre.raw{background:#0b0b0e;border:1px solid var(--line);border-radius:10px;paddi
 .ca button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:1px 7px;font-size:11px;cursor:pointer}.ca button:hover{border-color:var(--ind2)}
 .cafull{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:#c8d0df;background:#0a0a0d;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:6px 0;display:flex;gap:8px;align-items:center}
 .cafull button{flex:none;background:var(--ind);color:#fff;border:0;border-radius:6px;padding:3px 10px;font-weight:700;font-size:11px;cursor:pointer}
+.story{border:1px solid #234a3a;background:#0c1713;border-radius:12px;padding:12px 14px;margin:6px 0 12px}
+.story h4{margin:0 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#4ade80;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.story .para{font-size:13.5px;line-height:1.55;margin:6px 0 4px;color:#e8efe9}
+.story .sec{margin-top:10px}.story .sec>b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
+.story ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#c8d0df}.story li{margin:2px 0}.story li.risk{color:#fca5a5}
+.story .inf{font-style:italic;color:#9aa8a0}
+.src{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12.5px;align-items:baseline;margin-top:4px}
+.CONFIRMED{background:#10321f;color:var(--acc)}.PARTIAL{background:#16264d;color:var(--ind2)}.UNCONFIRMED{background:#23232b;color:var(--mut)}.UNKNOWN{background:#23232b;color:#6b6b75}
+.tag{font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 8px}
 .thesis{border:1px solid #2d2f6b;background:#0f1022;border-radius:12px;padding:12px 14px;margin:6px 0 12px}
 .thesis h4{margin:0 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ind2)}
 .thesis .hl{font-size:13px;line-height:1.5;margin:6px 0}.thesis .sec{margin-top:10px}
@@ -157,7 +166,7 @@ const FILTER_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const THEMES=["Animal","Tech / AI","Politics / Celebrity","Holiday / Seasonal","Gaming / Anime","Finance / DeFi","Culture / Memes"];
 const CHIPS={
   narratives:[["all","All"],["rising","Rising"],["cooling","Cooling"],["new","New"],...THEMES.map(t=>["theme:"+t,t])],
-  tokens:[["filters",FILTER_ICON],["all","All"],["trending","Trending"],["new","New"],["held","Most held"],["high","High conviction"],["lowrisk","Low risk"],...THEMES.map(t=>["theme:"+t,t])],
+  tokens:[["filters",FILTER_ICON],["all","All"],["trending","Trending"],["new","New"],["held","Most held"],["high","High conviction"],["confirmed","Confirmed"],["lowrisk","Low risk"],...THEMES.map(t=>["theme:"+t,t])],
   watchlist:[["all","All"],["up","Up since starred"],["down","Down since starred"]],
   alerts:[["all","All"],["new_cross","New signal"],["conviction_up","Upgrade"],["theme_rising","Theme rising"],["followup_confirmed","Confirmed"],["followup_invalidated","Invalidated"]],
   paper:[["all","All"],["open","Open"],["closed","Closed"],["win","Winners"],["loss","Losers"]],
@@ -166,7 +175,7 @@ function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""))
   return {tab,chip:h.get("chip")||"all",t:h.get("t")}}
 function setHash(p){const c=parseHash();const n={...c,...p};const h=new URLSearchParams();h.set("tab",n.tab);if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.t)h.set("t",n.t);
   history.replaceState(null,"","#"+h.toString())}
-let S=parseHash(), DATA=null, ROT=null, ALR=null, PAPER=null, FILT={theme:"",conv:"",stage:"",minliq:"",maxage:""}, SHOWF=false;
+let S=parseHash(), DATA=null, ROT=null, ALR=null, PAPER=null, FILT={theme:"",conv:"",stage:"",minliq:"",maxage:"",conf:""}, SHOWF=false;
 function go(tab,chip){S.tab=tab;S.chip=chip||"all";setHash({tab:S.tab,chip:S.chip});SHOWF=false;draw();if(tab==="alerts")loadAlerts();if(tab==="paper"){loadLedger();loadBT(false)}if(tab==="narratives")loadRot()}
 function pick(chip){if(chip==="filters"){SHOWF=!SHOWF;drawChips();drawFilters();return}S.chip=chip;setHash({chip});drawChips();drawView();if(S.tab==="paper"){loadLedger()}if(S.tab==="alerts")loadAlerts()}
 
@@ -206,7 +215,8 @@ function drawHero(){const d=DATA,el=$("#hero"); if(!d||d.empty||d.error){el.inne
     <div class="meta" style="margin-top:6px"><span><b>${t.members}</b> token${t.members==1?"":"s"}</span><span>vol 1h <b>${money(t.vol_h1)}</b></span><span>accel <b>${t.vol_accel.toFixed(2)}×</b></span></div>
     <div class="spk">${r?sparkline(r.scores,42,"#818cf8"):""}</div></div>`}
   sigs.forEach(s=>{const th=s.thesis||{};h+=`<div class="hcard" onclick="openD('${esc(s.token)}')"><small>${esc(s.theme||"")}</small>
-    <div class="big">${esc(s.symbol)} <span class="badge ${esc(th.conviction||"")}">${esc(th.conviction||"")}</span></div>
+    <div class="big">${esc(s.symbol)} <span class="badge ${esc(th.conviction||"")}">${esc(th.conviction||"")}</span> ${confBadge((s.narrative||{}).status)}</div>
+    <div class="say" style="margin-top:6px">${esc(((s.narrative||{}).hook||"").slice(0,110))}</div>
     <div class="meta" style="margin-top:6px"><span>score <b>${s.score.toFixed(1)}</b></span><span>1h <b class="${s.chg_h1>=0?"pos":"neg"}">${pct(s.chg_h1)}</b></span><span>liq <b>${money(s.liq)}</b></span></div>
     <div style="margin-top:8px">${caShort(s.ca)}</div></div>`});
   el.innerHTML=h+`</div>`}
@@ -216,10 +226,11 @@ function drawChips(){const c=CHIPS[S.tab]||[];$("#chips").innerHTML=c.map(([k,l]
 function drawFilters(){const el=$("#fpanel");if(S.tab!=="tokens"||!SHOWF){el.innerHTML="";return}
   el.innerHTML=`<div class="fpanel"><div><label>Theme</label><select onchange="FILT.theme=this.value;drawView()"><option value="">Any</option>${THEMES.concat(["Other / Unthemed"]).map(t=>`<option ${FILT.theme===t?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
   <div><label>Conviction</label><select onchange="FILT.conv=this.value;drawView()"><option value="">Any</option>${["HIGH","MEDIUM","LOW","AVOID"].map(t=>`<option ${FILT.conv===t?"selected":""}>${t}</option>`).join("")}</select></div>
+  <div><label>Confirmation</label><select onchange="FILT.conf=this.value;drawView()"><option value="">Any</option>${["CONFIRMED","PARTIAL","UNCONFIRMED","UNKNOWN"].map(t=>`<option ${FILT.conf===t?"selected":""}>${t}</option>`).join("")}</select></div>
   <div><label>Stage</label><select onchange="FILT.stage=this.value;drawView()"><option value="">Any</option>${["EARLY","BUILDING","EXTENDED","FADING","REVIVAL","MATURE"].map(t=>`<option ${FILT.stage===t?"selected":""}>${t}</option>`).join("")}</select></div>
   <div><label>Min liquidity ($)</label><input type="number" min="0" step="1000" value="${esc(FILT.minliq)}" oninput="FILT.minliq=this.value;drawView()"></div>
   <div><label>Max age (hours)</label><input type="number" min="0" step="1" value="${esc(FILT.maxage)}" oninput="FILT.maxage=this.value;drawView()"></div>
-  <div style="display:flex;align-items:flex-end"><button class="btn sec" onclick="FILT={theme:'',conv:'',stage:'',minliq:'',maxage:''};drawFilters();drawView()">Reset</button></div></div>`}
+  <div style="display:flex;align-items:flex-end"><button class="btn sec" onclick="FILT={theme:'',conv:'',stage:'',minliq:'',maxage:'',conf:''};drawFilters();drawView()">Reset</button></div></div>`}
 
 /* ---------- views ---------- */
 function drawView(){const v=$("#view");const d=DATA;
@@ -257,23 +268,24 @@ function filtered(list,chip){let l=list.slice();
   else if(chip==="new")l=l.filter(s=>(s.age_h??99)<6).sort((a,b)=>a.age_h-b.age_h);
   else if(chip==="held")l=l.filter(s=>(s.enrich||{}).holder_count!=null).sort((a,b)=>b.enrich.holder_count-a.enrich.holder_count);
   else if(chip==="high")l=l.filter(s=>(s.thesis||{}).conviction==="HIGH");
+  else if(chip==="confirmed")l=l.filter(s=>((s.narrative||{}).status||(s.confirmation||{}).status)==="CONFIRMED");
   else if(chip==="lowrisk")l=l.filter(s=>!(s.flags||[]).length);
   else if(chip.startsWith("theme:"))l=l.filter(s=>s.theme===chip.slice(6));
-  const f=FILT; if(S.tab==="tokens"){if(f.theme)l=l.filter(s=>s.theme===f.theme);if(f.conv)l=l.filter(s=>(s.thesis||{}).conviction===f.conv);if(f.stage)l=l.filter(s=>s.stage===f.stage);
+  const f=FILT; if(S.tab==="tokens"){if(f.theme)l=l.filter(s=>s.theme===f.theme);if(f.conv)l=l.filter(s=>(s.thesis||{}).conviction===f.conv);if(f.stage)l=l.filter(s=>s.stage===f.stage);if(f.conf)l=l.filter(s=>((s.narrative||{}).status||(s.confirmation||{}).status)===f.conf);
     if(f.minliq)l=l.filter(s=>s.liq>=+f.minliq);if(f.maxage)l=l.filter(s=>(s.age_h??0)<=+f.maxage);}
   return l}
 const CHIPHELP={trending:"Trending = coins scoring 40+, sorted by volume acceleration (last 15 min vs 1-hour pace).",new:"New = pools under 6 hours old, newest first.",held:"Most held = sorted by holder count (CoinGecko token info); coins with unknown holder data are hidden.",
-  high:"High conviction = conviction label HIGH (score 60+, no severe flags, holder data known).",lowrisk:"Low risk = no risk flags at all (liquidity, holders, authorities, momentum)."};
+  high:"High conviction = conviction label HIGH (score 60+, no severe flags, holder data known).",confirmed:"Confirmed = backed by 2+ independent off-chain sources (news, CoinGecko trending, DexScreener, social) found in the last checks. Only the best-scoring coins are checked each scan; an unchecked or on-chain-only coin cannot be HIGH conviction.",lowrisk:"Low risk = no risk flags at all (liquidity, holders, authorities, momentum)."};
 function sigTable(l,extra){const w=extra&&extra.watch?WL():null;
-  let h=`<div class="tw"><table><thead><tr><th class="st"></th><th class="l tk">Token</th><th class="l">CA</th><th class="l">Theme</th><th>Score</th><th class="l">Conviction</th><th>Δ${DATA.velocity_meta.lookback_min}m</th><th class="l">Stage</th><th>1h</th><th>Liquidity</th><th>Vol 1h</th><th>Accel</th><th>Buy% 15m</th><th>Holders</th><th>Top-10</th><th>Age</th>${w?"<th>Since starred</th>":""}<th class="fl">Risk flags</th><th class="l">Thesis</th></tr></thead><tbody>`;
+  let h=`<div class="tw"><table><thead><tr><th class="st"></th><th class="l tk">Token</th><th class="l">CA</th><th class="l">Theme</th><th>Score</th><th class="l">Conviction</th><th class="l">Confirmed</th><th>Δ${DATA.velocity_meta.lookback_min}m</th><th class="l">Stage</th><th>1h</th><th>Liquidity</th><th>Vol 1h</th><th>Accel</th><th>Buy% 15m</th><th>Holders</th><th>Top-10</th><th>Age</th>${w?"<th>Since starred</th>":""}<th class="fl">Risk flags</th><th class="l">Narrative (this coin)</th></tr></thead><tbody>`;
   l.forEach(s=>{const m=s.metrics||{},e=s.enrich||{},th=s.thesis||{};const t10=e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp.toFixed(0)+"%":"-";
     const since=w&&w[s.ca]&&w[s.ca].price&&s.price?pct((s.price/w[s.ca].price-1)*100,0):"-";
     h+=`<tr onclick="openD('${esc(s.token)}')" title="${esc(s.summary||"")}"><td class="st">${starBtn(s.ca,s.symbol,s.name,s.price)}</td><td class="l tk"><span class="sym">${esc(s.symbol)}</span> <span class="mut">${esc((s.name||"").slice(0,16))}</span></td>
     <td class="l">${caShort(s.ca)}</td><td class="l" style="max-width:150px;overflow:hidden;text-overflow:ellipsis" title="${esc((s.theme_evidence||[]).join(", "))}">${esc(s.theme||"")}</td>
-    <td><span class="sc"><b>${s.score.toFixed(1)}</b><i style="width:${s.score*0.55}px"></i></span></td><td class="l"><span class="badge ${esc(th.conviction||"")}">${esc(th.conviction||"-")}</span></td><td>${tvel(s.velocity)}</td>
+    <td><span class="sc"><b>${s.score.toFixed(1)}</b><i style="width:${s.score*0.55}px"></i></span></td><td class="l"><span class="badge ${esc(th.conviction||"")}">${esc(th.conviction||"-")}</span></td><td class="l">${confBadge((s.narrative||{}).status||(s.confirmation||{}).status)}</td><td>${tvel(s.velocity)}</td>
     <td class="l"><span class="badge ${s.stage}">${s.stage}</span></td><td class="${s.chg_h1>=0?"pos":"neg"}">${pct(s.chg_h1)}</td><td>${money(s.liq)}</td><td>${money(s.vol_h1)}</td><td>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</td><td>${Math.round((m.buy_ratio_15m??0)*100)}%</td>
     <td>${e.holder_count??"-"}</td><td>${t10}</td><td>${age(s.age_h)}</td>${w?`<td class="${since.startsWith("+")?"pos":since.startsWith("-")&&since!=="-"?"neg":"mut"}">${since}</td>`:""}<td class="fl">${flags(s.flags)||'<span class="mut">none</span>'}</td>
-    <td class="l" title="${esc(th.headline||"")}" style="max-width:420px;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:#b4b9c6">${esc((th.headline||"").split(" · ").slice(1).join(" · "))}</td></tr>`});
+    <td class="l" title="${esc((s.narrative||{}).hook||"")}" style="max-width:460px;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:#b4b9c6">${esc((s.narrative||{}).hook||"")}</td></tr>`});
   return h+`</tbody></table></div>`}
 function viewTokens(v){const l=filtered(DATA.signals||[],S.chip);
   let h=`<h2>${l.length} signal${l.length==1?"":"s"} <span class="mut" style="text-transform:none;letter-spacing:0">(click a row for the thesis, chart and paper entry · ☆ to watch)</span></h2>`;
@@ -294,7 +306,7 @@ function viewWatch(v){const w=WL();const keys=Object.keys(w);
 function tgPreview(t){return String(t||"").split(/(<\/?(?:b|i|code)>)/).map(p=>/^<\/?(b|i|code)>$/.test(p)?p:esc(p.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"))).join("")}
 function alertBody(a,i){const r=a.rendered||{},chs=Object.keys(r);const tab=(window._at||{})[i]||"telegram";
   const t=r[tab];let body="";
-  if(tab==="telegram"&&t)body=`<div class="tg">${tgPreview(t.text)}</div><div class="tgb">${(t.buttons&&t.buttons[0]||[]).map(b=>`<a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${esc(b.text)}</a>`).join("")}</div>`;
+  if(tab==="telegram"&&t)body=`<div class="tg">${tgPreview(t.text)}</div>${(t.buttons||[]).map(row=>`<div class="tgb">${row.filter(b=>safeUrl(b.url)).map(b=>`<a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">${esc(b.text)}</a>`).join("")}</div>`).join("")}`;
   else if(t&&t.text)body=`<pre class="raw">${esc(t.text)}</pre><div class="mut" style="font-size:11px;margin-top:4px">${t.text.length} characters</div>`;
   else if(t)body=`<pre class="raw">${esc(JSON.stringify(t,null,2))}</pre>`;
   return `<div class="atabs">${chs.map(c=>`<button class="${c===tab?"on":""}" onclick="(window._at=window._at||{})[${i}]='${c}';drawView()">${c==="x"?"X":c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div>${body}`}
@@ -305,9 +317,11 @@ function viewAlerts(v){const A=ALR;if(!A){v.innerHTML=`<div class="grid"><div cl
    <span>${Object.entries(c.channels||{}).map(([k,v])=>`${k} ${v.enabled&&v.credentials_set?"✓":v.enabled?"· no creds":"· off"}`).join(" · ")}</span></div>`;
   if(!l.length){h+=`<div class="empty">No alerts ${S.chip==="all"?"yet":"of this type yet"}.<br><span style="font-size:12px">Alerts fire when a new coin crosses score ${c.min_score}, a conviction upgrades, a theme turns RISING, or a flagged coin is confirmed / invalidated. Nothing is sent in dry-run.</span></div>`;
     if(A.sample&&S.chip==="all")h+=`<h2>${esc(A.sample.title)} · ${esc(A.sample.symbol)}</h2>`+alertBody({rendered:A.sample.rendered},"s")}
-  else h+=l.map((a,i)=>`<div class="alert"><div class="hd"><b>${esc(a.title)}</b> <span class="sym">${esc(a.symbol||"")}</span> ${a.theme?`<span class="chip" style="cursor:default">${esc(a.theme)}</span>`:""}
+  else{const hasStory=l.some(a=>((a.rendered||{}).telegram||{}).text&&a.rendered.telegram.text.includes("Story:"));
+    if(A.sample&&S.chip==="all"&&!hasStory)h+=`<h2>${esc(A.sample.title)} · ${esc(A.sample.symbol)} <span class="mut" style="text-transform:none;letter-spacing:0">(older alerts below were rendered before coin stories existed)</span></h2>`+alertBody({rendered:A.sample.rendered},"s")+`<h2>Alert feed</h2>`;
+   h+=l.map((a,i)=>`<div class="alert"><div class="hd"><b>${esc(a.title)}</b> <span class="sym">${esc(a.symbol||"")}</span> ${a.theme?`<span class="chip" style="cursor:default">${esc(a.theme)}</span>`:""}
      ${a.conviction?`<span class="badge ${esc(a.conviction)}">${esc(a.conviction)}</span>`:""} <span class="badge ${a.status==="dry_run"?"dry":a.status}">${a.status==="dry_run"?"DRY-RUN":esc(a.status.toUpperCase())}</span>${a.reply_to?`<span class="mut" style="font-size:12px">reply to #${a.reply_to}</span>`:""}
-     <span class="sp" style="flex:1"></span><span class="mut" style="font-size:12px">#${a.id} · ${lagos(a.ts)} Lagos</span> ${a.ca?`<button class="btn sec" style="padding:3px 10px" onclick="openD('${esc(a.ca)}')">Open</button>`:""}</div>${alertBody(a,i)}</div>`).join("");
+     <span class="sp" style="flex:1"></span><span class="mut" style="font-size:12px">#${a.id} · ${lagos(a.ts)} Lagos</span> ${a.ca?`<button class="btn sec" style="padding:3px 10px" onclick="openD('${esc(a.ca)}')">Open</button>`:""}</div>${alertBody(a,i)}</div>`).join("");}
   v.innerHTML=h+disclaimer()}
 
 /* paper trades */
@@ -331,8 +345,37 @@ function caShort(ca){return ca?`<span class="ca" title="${esc(ca)}">${esc(shortC
 function caFull(ca){return ca?`<div class="cafull"><span><span class="mut">CA (token mint)</span><br><span id="cafull">${esc(ca)}</span></span><button onclick="copyCA(event,'${esc(ca)}')">copy</button></div>`:""}
 function ul(a){return `<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`}
 function safeUrl(u){return typeof u==="string"&&/^https?:\/\//i.test(u)?u:null}
+const CONFW={CONFIRMED:"✅ Confirmed",PARTIAL:"◐ Partial",UNCONFIRMED:"○ Unconfirmed",UNKNOWN:"? Not checked"};
+function confBadge(st){return `<span class="badge ${esc(st||"UNKNOWN")}" title="Off-chain confirmation: CONFIRMED = 2+ independent sources (news, trending, social); PARTIAL = 1; UNCONFIRMED = on-chain only">${CONFW[st]||st}</span>`}
+function narrativeBox(n,p){ if(!n) return "";
+  p=p||{}; const cf=n.confirmation||{}, w=n.what||{};
+  const links=[...(p.websites||[]).map(safeUrl).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""))} ↗</a>`),
+    p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
+    p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean);
+  const li=(arr,risk)=>arr.length?`<ul>${arr.map(x=>`<li class="${x.risk?"risk":""}">${esc(x.text)}${x.url&&safeUrl(x.url)?` <a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">↗</a>`:""}</li>`).join("")}</ul>`:`<div class="mut" style="font-size:12.5px">none found in the data</div>`;
+  const srow=x=>`<span class="badge ${x.kind==="news"?"BUILDING":x.kind==="boost"?"LOW":"STEADY"}">${esc(x.label)}${x.paid?" · paid":""}</span><span>${safeUrl(x.url)?`<a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||"")}${x.ago?" · "+esc(x.ago):""}</span></span>`;
+  const ctx=(cf.context||[]);
+  const unav=Object.entries(cf.failed||{}).map(([k,v])=>`${k.replace("_"," ")} (${v})`).concat(Object.keys(cf.skipped||{}).map(k=>`${k} (${cf.skipped[k]})`));
+  const arc=n.arc||{};
+  return `<div class="story"><h4>Narrative ${confBadge(cf.status)}<span class="tag" title="Theme is context only; the story is about this coin">${esc((n.theme||{}).theme||"No theme")}${(n.theme||{}).rank?` #${n.theme.rank}`:""}${(n.theme||{}).label?` · ${esc(n.theme.label)}`:""}</span></h4>
+  <div class="para">${esc(n.paragraph||"")}</div>
+  <div class="sec"><b>What it is</b><div style="font-size:12.5px;line-height:1.5">${esc(w.text||"")}${w.source==="inferred"?` <span class="inf">(inference)</span>`:""}</div>
+   ${w.concept&&w.source!=="inferred"?`<div class="inf" style="font-size:12px;margin-top:3px">${esc(w.concept.note)}</div>`:""}
+   ${w.ticker_note?`<div class="inf" style="font-size:12px;margin-top:3px">${esc(w.ticker_note)}</div>`:""}
+   <div style="font-size:12.5px;margin-top:4px">${links.length?links.join(" · "):`<span class="mut">No website or socials listed.</span>`}</div>
+   ${(p.categories||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:4px">CoinGecko categories (raw): ${esc(p.categories.join(", "))}</div>`:""}</div>
+  <div class="sec"><b>Why now / catalyst</b>${li(n.why_now||[])}</div>
+  <div class="sec"><b>Community and attention</b>${li(n.attention||[])}</div>
+  <div class="sec"><b>Story arc so far</b><div style="font-size:12.5px;line-height:1.5">${esc(arc.text||"")}</div>${(arc.stages||[]).length>1?`<div style="margin-top:5px">${arc.stages.map(x=>`<span class="badge ${esc(x)}">${esc(x)}</span>`).join(" → ")}</div>`:""}</div>
+  <div class="sec"><b>Confirmation · ${cf.count||0} source${cf.count==1?"":"s"}</b>
+   ${(cf.sources||[]).length?`<div class="src">${cf.sources.map(srow).join("")}</div>`:`<div style="font-size:12.5px" class="mut">${esc(n.confirmation_text||"")}</div>`}
+   ${ctx.length?`<div class="mut" style="font-size:11.5px;margin-top:8px">Related context (not about this coin, not counted):</div><div class="src">${ctx.map(srow).join("")}</div>`:""}
+   <div class="mut" style="font-size:11px;margin-top:6px">Checked ${cf.checked_at?esc(lagos(cf.checked_at))+" Lagos":"never"}${(cf.answered||[]).length?` · answered: ${esc(cf.answered.map(x=>x.replace("_"," ")).join(", "))}`:""}${unav.length?` · unavailable: ${esc(unav.join(", "))}`:""}. Sources are quoted as returned, never invented.</div></div>
+  ${(n.missing||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:8px">Not available: ${esc(n.missing.join(", "))}</div>`:""}
+  <div class="mut" style="font-size:11px;margin-top:6px">${esc(n.disclaimer||"")}</div></div>`}
+
 function thesisBox(t){ if(!t) return "";
-  const p=t.profile||{},n=t.narrative||{},pr=n.primary;
+  const p=t.profile||{},n=t.theme_context||{},pr=n.primary;
   const links=[...(p.websites||[]).map(safeUrl).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//,"").replace(/\/$/,""))} ↗</a>`),
     p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean);
@@ -340,11 +383,7 @@ function thesisBox(t){ if(!t) return "";
   return `<div class="thesis"><h4>Thesis <span style="text-transform:none;letter-spacing:0;font-weight:400">· CA ${caShort(t.ca)}</span></h4>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${esc(t.conviction)}" title="Conviction label from the score and flags - not a prediction">${esc(t.conviction)} conviction</span><span class="mut" style="font-size:12px">${esc((t.conviction_basis||[]).join("; "))}</span></div>
   <div class="hl">${esc(t.headline)}</div>
-  <div class="sec"><b>What it is</b><div style="font-size:12.5px;line-height:1.5">${p.description?esc(p.description):`<span class="mut">No description in CoinGecko token info.</span>`}</div>
-   <div style="font-size:12.5px;margin-top:4px">${links.length?links.join(" · "):`<span class="mut">No website or socials listed.</span>`}</div>
-   ${(p.categories||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:4px">CoinGecko categories (raw): ${esc(p.categories.join(", "))}</div>`:""}
-   ${(p.missing||[]).length?`<div class="mut" style="font-size:11.5px;margin-top:4px">Not available: ${esc(p.missing.join(", "))}</div>`:""}</div>
-  <div class="sec"><b>Narrative theme${pr?` · ${esc(pr.name)}`:` · ${esc(n.theme||"")}`}</b><div style="font-size:12.5px;line-height:1.5">${esc(n.text||"")}</div>
+  <div class="sec"><b>Theme context${pr?` · ${esc(pr.name)}`:` · ${esc(n.theme||"")}`}</b><div style="font-size:12.5px;line-height:1.5">${esc(n.text||"")}</div>
    ${pr?`<div style="margin-top:5px">${vel(pr.velocity)} <span class="mut" style="font-size:12px">rank #${pr.rank} of ${pr.of} · score ${pr.score.toFixed(0)}</span></div>`:""}
    ${sib?`<div class="chips" style="margin-top:6px">${sib}</div>`:""}</div>
   <div class="sec g"><b>Bull case</b>${ul(t.bull||[])}</div>
@@ -373,6 +412,7 @@ async function openD(tok,fromHash){ setHash({t:tok}); $("#drawer").classList.add
   $("#dbody").innerHTML=`<div style="display:flex;gap:10px;align-items:center"><div class="nm" style="font-size:22px">${esc(d.symbol)}</div><span class="badge ${d.stage}">${d.stage}</span><div class="sp"></div>${starBtn(d.ca,d.symbol,d.name,d.price)}<div class="score" style="margin-right:30px">${d.score.toFixed(1)}</div></div>
   <div class="mut" style="margin-bottom:8px">${esc(d.name||"")} · ${age(d.age_h)} old</div>
   ${caFull(d.ca)}
+  ${narrativeBox(d.narrative,(d.thesis||{}).profile)}
   ${thesisBox(d.thesis)}
   <div class="box" style="margin-top:4px"><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">In plain words</div><div style="font-size:13px;line-height:1.5">${esc(d.summary||"")}</div></div>
   <div class="mut" style="font-size:12px">Price, 5m candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""} · pool OHLCV</div>${candles(c)}

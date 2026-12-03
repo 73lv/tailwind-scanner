@@ -54,6 +54,34 @@ class Net:
         return self.code, json.dumps({"ok": True, "result": {"message_id": 777}}).encode()
 
 
+def test_alerts_carry_the_coin_story_and_confirmation():
+    from scanner.coinstory import build_story
+    rows = [mkrow()]
+    narr = scan(rows)
+    conf = {"status": "CONFIRMED", "count": 2, "providers": ["google_news", "dexscreener"], "onchain": {}, "context": [], "failed": {}, "skipped": {}, "answered": [],
+            "sources": [{"provider": "google_news", "label": "Google News", "kind": "news", "title": "Cat Claudia memecoin jumps on Solana", "url": "https://n.example/a", "ts": "2026-12-03T02:00:00+00:00",
+                         "source": "Reuters", "ago": "2h ago", "paid": False},
+                        {"provider": "dexscreener", "label": "DexScreener", "kind": "profile", "title": "profile", "url": "https://dexscreener.com/p", "ts": None, "source": "DexScreener", "ago": "", "paid": False}]}
+    r = rows[0]
+    r["confirmation"] = conf
+    r["narrative"] = build_story({**thesis_view(r), "scan_id": None}, [], None, None, datetime(2026, 12, 3, 4, 0, tzinfo=timezone.utc))
+    r["thesis"] = build_thesis({**thesis_view(r), "confirmation": conf}, narr)
+    c = make_card(row_view(r), Config({}))
+    assert c["confirmation"]["status"] == "CONFIRMED" and c["confirmation"]["links"][0] == {"text": "Reuters", "url": "https://n.example/a", "title": "Cat Claudia memecoin jumps on Solana", "news": True}
+    tg = alerts.telegram_message(c, "new_cross")
+    L = tg["text"].split("\n")
+    assert L[3].startswith("<b>Story:</b> Cat Claudia (CLAU): d") and any(l.startswith("<b>Why now:</b>") for l in L)         # the coin story is near the top
+    assert any(l.startswith("✅ <b>Confirmed by:</b> Google News (Reuters)") for l in L)
+    assert L.index(next(l for l in L if l.startswith("✅"))) < L.index(next(l for l in L if l.startswith("Theme:")))          # theme is demoted below the story
+    assert [b["text"] for b in tg["buttons"][0]] == ["Chart", "Jupiter quote", "Dashboard"] and tg["buttons"][1] == [{"text": "📰 Reuters", "url": "https://n.example/a"}, {"text": "🔗 DexScreener", "url": "https://dexscreener.com/p"}]
+    assert "[Reuters](https://n.example/a)" in alerts.discord_payload(c, "new_cross")["content"]
+    xt = x_text(c, "new_cross")
+    assert len(xt) <= 280 and all(l == l.lower() for l in xt.split("\n") if l != CA) and xt.isascii() and "confirmed by 2 sources" in xt and CA in xt.split("\n")
+    for st_, mark in (("PARTIAL", "🟡 <b>Partly confirmed"), ("UNCONFIRMED", "⚪ <b>Unconfirmed:</b> on-chain only")):
+        r["narrative"]["confirmation"] = {**r["narrative"]["confirmation"], "status": st_, "sources": conf["sources"][:1] if st_ == "PARTIAL" else []}
+        assert mark in alerts.telegram_message(make_card(row_view(r), Config({})), "new_cross")["text"]
+
+
 def test_defaults_are_off_dry_and_secrets_stay_hidden():
     c = Config({})
     assert c.enabled is False and c.dry_run is True and c.live_channels() == [] and c.flags["x"] is False

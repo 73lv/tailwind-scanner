@@ -22,7 +22,9 @@ from scanner.store import Store
 from scanner.paper import Ledger
 from scanner import backtest
 from scanner.explain import explain_signal, explain_narrative, signal_view
-from scanner.thesis import build_thesis, thesis_view, thesis_text
+from scanner.thesis import build_thesis, thesis_view, thesis_text, narrative_view
+from scanner.coinstory import build_story, story_text
+from scanner import confirm
 
 PROJECT = "Tailwind"
 ATTRIBUTION = "Data by Coingecko API"
@@ -77,9 +79,20 @@ def run(args, store: Store, quiet=False):
 
     for n in narr:
         n["summary"] = explain_narrative(n)
+    if keyed and not args.no_confirm:                   # off-chain confirmation: news / trending / social (cached, rate-limited, every source optional)
+        confirm.confirm_rows(store, client, pool, log=log)
+    by_sym: dict[str, list] = {}
+    for r in pool:
+        by_sym.setdefault(r["symbol"].upper(), []).append(r)
     for r in pool:
         r["summary"] = explain_signal(signal_view(r))
-        r["thesis"] = build_thesis(thesis_view(r), narr)
+        tv = thesis_view(r)
+        prim = narrative_view(tv, narr)["primary"]
+        r["narrative"] = build_story(
+            {**tv, "scan_id": None}, store.token_history(r["token"]),
+            [{"token": c["token"], "symbol": c["symbol"], "liq": c["liq"]} for c in by_sym[r["symbol"].upper()] if c["token"] != r["token"]],
+            {"name": prim["name"], "rank": prim["rank"], "of": prim["of"], "label": prim["label"]} if prim else None, now)
+        r["thesis"] = build_thesis(tv, narr)
     only_cg = set(client.sources_used) <= {"coingecko-pro", "coingecko-demo"}
     log(f"\n{len(rows)} unique tokens collected, {dropped} dropped (liquidity < {money(args.min_liq)}), "
         f"{client.calls} API calls ({enrich_calls} enrichment), sources: {client.sources_used}")
@@ -107,22 +120,23 @@ def run(args, store: Store, quiet=False):
 
     log("\nTOP SIGNALS")
     dlabel = f"Δ{args.lookback}m"
-    log(f"{'#':>2} {'Token':<13}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  {'Theme':<20} {'Flags':<26} CA (token mint)")
+    log(f"{'#':>2} {'Token':<13}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  {'Theme':<20} {'Confirm':<11}{'Flags':<26} CA (token mint)")
     for i, r in enumerate(pool[:args.top], 1):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
         log(f"{i:>2} {r['symbol'][:12]:<13}{s['score']:>6.1f} {arrow(dv) if r.get('velocity') else '-':>5} {s['stage']:<9}{age_str(r['age_h']):>6} "
             f"{money(r['liq']):>8} {money(r['vol']['h1']):>8} {m['vol_accel_15m_vs_1h']:>6.2f} "
-            f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {r['theme'][:20]:<20} {','.join(s['flags'])[:26]:<26} {r['ca']}")
+            f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {r['theme'][:20]:<20} {r['narrative']['confirmation']['status']:<11}{','.join(s['flags'])[:26]:<26} {r['ca']}")
     if args.explain:
         log("\nIN PLAIN WORDS")
         for n in themes_ranked[:3]:
             log(f" • {n['summary']}")
         for r in pool[:5]:
             log(f" • {r['summary']}")
-        log("\nTHESIS AND NARRATIVE (top signals; deterministic, built only from the fields above and CoinGecko token info)")
+        log("\nCOIN NARRATIVE + THESIS (top signals; deterministic, built only from real fields, CoinGecko token info, stored snapshots and cited sources)")
         for r in pool[:args.explain_n]:
+            log(story_text(r["narrative"]) + "\n")
             log(thesis_text(r["thesis"]) + "\n")
         log("  " + build_thesis(thesis_view(pool[0]), narr)["disclaimer"] if pool else "")
     log("\nStages: EARLY=young, accelerating, buyers in control; BUILDING=healthy momentum; REVIVAL=old pool re-igniting; MATURE=old/flat; EXTENDED=already ran; FADING=momentum dying.")
@@ -175,17 +189,20 @@ def write_md(path, out, pool, narr, cats, now, args):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
-        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | `{r['ca']}` | {r['theme']} | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
+        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | `{r['ca']}` | {r['theme']} | {r['narrative']['confirmation']['status']} | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
                  f"{money(r['liq'])} | {money(r['vol']['h1'])} | {m['vol_accel_15m_vs_1h']} | {m['buy_ratio_15m']*100:.0f}% | {t10} | {', '.join(s['flags'])} |")
-    L += ["", "## Thesis and narrative (top signals)"]
+    L += ["", "## Coin narrative and thesis (top signals)"]
     for r in pool[:min(args.top, 5)]:
-        th = r["thesis"]; p = th["profile"]
-        L += ["", f"### {r['symbol']} · {th['conviction']}", f"*{th['headline']}*", "", f"**CA (token mint):** `{r['ca']}`", "",
-              "**What it is:** " + (p.get("description") or "no description in CoinGecko token info")
-              + (" · " + ", ".join(p["websites"]) if p.get("websites") else "") + (f" · X @{p['twitter']}" if p.get("twitter") else "")
-              + (f" · Telegram @{p['telegram']}" if p.get("telegram") else "") + (f" · categories: {', '.join(p['categories'])}" if p.get("categories") else "")
-              + (f" · *not available: {', '.join(p['missing'])}*" if p.get("missing") else ""),
-              "", "**Narrative:** " + th["narrative"]["text"], "", f"**Conviction:** {th['conviction']} ({'; '.join(th['conviction_basis'])})", ""]
+        th, nv = r["thesis"], r["narrative"]
+        L += ["", f"### {r['symbol']} · {th['conviction']} · {nv['confirmation']['status']}", f"*{nv['hook']}*", "", f"**CA (token mint):** `{r['ca']}`", "",
+              "**Narrative:** " + nv["paragraph"], "", "**What it is:** " + nv["what"]["text"]]
+        L += ["", "**Why now**"] + [f"- {w['text']}" for w in nv["why_now"]]
+        L += ["", "**Attention**"] + [f"- {a['text']}" + (" **(risk)**" if a.get("risk") else "") for a in nv["attention"]]
+        L += ["", "**Story arc:** " + nv["arc"]["text"], "", "**Confirmation:** " + nv["confirmation_text"]]
+        L += [f"- {x['label']} ({x['kind']}): [{x['title']}]({x['url']}) · {x['source']}" for x in nv["confirmation"].get("sources") or []]
+        L += [f"- context, not about this coin: [{x['title']}]({x['url']}) · {x['source']}" for x in nv["confirmation"].get("context") or []]
+        L += ["", f"*{nv['theme_line']}*" + (" · not available: " + ", ".join(nv["missing"]) if nv["missing"] else ""), "",
+              f"**Conviction:** {th['conviction']} ({'; '.join(th['conviction_basis'])})", ""]
         for title, k in (("Bull case", "bull"), ("Bear case / risks", "bear"), ("Confirms", "confirm"), ("Invalidates", "invalidate")):
             L += [f"**{title}**"] + [f"- {x}" for x in th[k]] + [""]
     L += ["_Thesis: deterministic, from real scan fields only. Not financial advice. Paper trade first._"]
@@ -302,7 +319,7 @@ if __name__ == "__main__":
     ap.add_argument("--top-pages", type=int, default=1, help="pages of top-by-volume pools to also scan")
     ap.add_argument("--min-liq", type=float, default=8000)
     ap.add_argument("--enrich-top", type=int, default=25, help="token info + holders for the top N (Analyst)")
-    ap.add_argument("--no-enrich", action="store_true"); ap.add_argument("--no-categories", action="store_true")
+    ap.add_argument("--no-enrich", action="store_true"); ap.add_argument("--no-confirm", action="store_true", help="skip the off-chain news/social confirmation layer"); ap.add_argument("--no-categories", action="store_true")
     ap.add_argument("--discover", type=int, default=3, help="extra candidate pools from top N momentum categories")
     ap.add_argument("--lookback", type=int, default=30, help="velocity lookback in minutes")
     ap.add_argument("--db", default=DB_PATH)

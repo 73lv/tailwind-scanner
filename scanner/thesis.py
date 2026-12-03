@@ -95,7 +95,8 @@ def thesis_view(r: dict) -> dict:
     return {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "score": r["sig"]["score"], "stage": r["sig"]["stage"],
             "age_h": r["age_h"], "liq": r["liq"], "vol_h1": r["vol"]["h1"], "chg_h1": r["chg"]["h1"], "flags": r["sig"]["flags"],
             "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {}, "theme": r.get("theme"), "theme_evidence": r.get("theme_evidence") or [],
-            "cg_categories": r.get("cg_categories") or [], "velocity": r.get("velocity")}
+            "cg_categories": r.get("cg_categories") or [], "velocity": r.get("velocity"),
+            "confirmation": r.get("confirmation"), "price": r.get("price_usd"), "fdv": r.get("fdv"), "sources": r.get("sources"), "n_pools": r.get("n_pools")}
 
 
 def conviction(t: dict) -> tuple[str, list[str]]:
@@ -119,6 +120,13 @@ def conviction(t: dict) -> tuple[str, list[str]]:
     if e.get("top10_pct_ex_lp") is None and lvl > 1:
         lvl = 1
         basis.append("capped at MEDIUM because holder concentration is unknown")
+    cstat = (t.get("confirmation") or {}).get("status") or "UNKNOWN"
+    if cstat in ("UNCONFIRMED", "UNKNOWN") and lvl > 1:
+        lvl = 1
+        basis.append("capped at MEDIUM: no off-chain confirmation (" + ("on-chain only, no news or social mentions found" if cstat == "UNCONFIRMED" else "sources not checked or unreachable") + ")")
+    elif cstat in ("CONFIRMED", "PARTIAL"):
+        k = (t.get("confirmation") or {}).get("count", 0)
+        basis.append(f"off-chain: {cstat.lower()} by {k} source{'s' if k != 1 else ''}")
     return LEVELS[max(lvl, 0)], basis
 
 
@@ -230,7 +238,7 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
     bits.append("risks: " + ", ".join(flags[:2]) if flags else "no flags")
 
     return {"token": t.get("token"), "ca": t.get("token"), "symbol": sym, "headline": " · ".join(bits), "conviction": conv, "conviction_basis": basis,
-            "profile": prof, "narrative": nv, "bull": bull, "bear": bear, "confirm": confirm, "invalidate": inval,
+            "profile": prof, "theme_context": nv, "bull": bull, "bear": bear, "confirm": confirm, "invalidate": inval,
             "inputs": {"score": t["score"], "stage": t["stage"], "age_h": age_h, "liq": liq, "vol_accel_15m_vs_1h": va, "buy_ratio_15m": b15,
                        "top10_pct_ex_lp": t10, "flags": flags},
             "disclaimer": DISCLAIMER}
@@ -245,7 +253,7 @@ def thesis_text(th: dict) -> str:
          + (f" | X @{p['twitter']}" if p.get("twitter") else "") + (f" | Telegram @{p['telegram']}" if p.get("telegram") else "")
          + (f" | categories: {', '.join(p['categories'])}" if p.get("categories") else "")
          + (f" | not available: {', '.join(p['missing'])}" if p.get("missing") else ""),
-         "  Narrative: " + th["narrative"]["text"],
+         "  Theme context: " + th["theme_context"]["text"],
          f"  Conviction: {th['conviction']} ({'; '.join(th['conviction_basis'])})"]
     for title, k in (("Bull case", "bull"), ("Bear case / risks", "bear"), ("Confirms", "confirm"), ("Invalidates", "invalidate")):
         L.append(f"  {title}:")

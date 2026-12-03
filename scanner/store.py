@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS narratives(scan_id INTEGER, name TEXT, score REAL, me
 CREATE TABLE IF NOT EXISTS categories(scan_id INTEGER, cat_id TEXT, name TEXT, vol_chg_h1 REAL, vol_chg_h6 REAL,
   h24_volume REAL, h24_tx INTEGER);
 CREATE TABLE IF NOT EXISTS token_cache(token TEXT PRIMARY KEY, fetched REAL, data TEXT);
+CREATE TABLE IF NOT EXISTS source_cache(key TEXT PRIMARY KEY, ts REAL, body TEXT);
+CREATE TABLE IF NOT EXISTS confirmations(id INTEGER PRIMARY KEY, token TEXT, ts TEXT, scan_id INTEGER, status TEXT, data TEXT);
+CREATE INDEX IF NOT EXISTS ix_conf ON confirmations(token, id);
 CREATE INDEX IF NOT EXISTS ix_sig ON signals(token, scan_id);
 CREATE INDEX IF NOT EXISTS ix_nar ON narratives(name, scan_id);
 """
@@ -101,7 +104,8 @@ class Store:
                                "url": r.get("url"), "themes": r.get("themes", []), "theme": r.get("theme"),
                                "theme_evidence": r.get("theme_evidence", []), "enrich": e,
                                "cg_categories": r.get("cg_categories", []), "vol": r["vol"],
-                               "stage": r["sig"]["stage"], "enrich_penalty": r["sig"].get("enrich_penalty", 0)})
+                               "stage": r["sig"]["stage"], "sources": r.get("sources", []), "n_pools": r.get("n_pools"),
+                               "enrich_penalty": r["sig"].get("enrich_penalty", 0)})
         self.db.executemany("INSERT INTO signals(scan_id,token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail) "
                             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
             (sid, r["token"], r["pool"], r["symbol"], r["name"], r["sig"]["score"], r["sig"]["stage"], r["liq"],
@@ -115,6 +119,60 @@ class Store:
             (sid, c["id"], c["name"], c["vol_chg_h1"], c["vol_chg_h6"], c["h24_volume"], c["h24_tx"]) for c in categories])
         self.db.commit()
         return sid
+
+    # ---- per-token history, source cache, confirmations ---------------------------
+    def token_history(self, token: str, limit: int = 400) -> list[dict]:
+        """Snapshots of one token across stored scans, oldest first (used for the coin story arc and holder growth)."""
+        out = []
+        for sid, ts, score, stage, liq, price, vol_h1, chg, age_h, detail in self.db.execute(
+                "SELECT g.scan_id, s.ts, g.score, g.stage, g.liq, g.price, g.vol_h1, g.chg_h1, g.age_h, g.detail FROM signals g "
+                "JOIN scans s ON s.id=g.scan_id WHERE g.token=? ORDER BY g.scan_id DESC LIMIT ?", (token, limit)):
+            try:
+                d = json.loads(detail) if detail else {}
+            except Exception:
+                d = {}
+            e = d.get("enrich") or {}
+            out.append({"scan": sid, "ts": ts, "score": score, "stage": stage, "liq": liq, "price": price, "vol_h1": vol_h1, "chg_h1": chg,
+                        "age_h": age_h, "fdv": d.get("fdv"), "holders": e.get("holder_count"), "sources": d.get("sources"), "n_pools": d.get("n_pools")})
+        return out[::-1]
+
+    def src_get(self, key: str, ttl_s: float):
+        r = self.db.execute("SELECT ts, body FROM source_cache WHERE key=?", (key,)).fetchone()
+        if r and time.time() - r[0] < ttl_s:
+            try:
+                return json.loads(r[1])
+            except Exception:
+                return None
+        return None
+
+    def src_put(self, key: str, value) -> None:
+        self.db.execute("INSERT OR REPLACE INTO source_cache(key,ts,body) VALUES(?,?,?)", (key, time.time(), json.dumps(value)))
+        self.db.commit()
+
+    def conf_put(self, token: str, scan_id, data: dict) -> None:
+        self.db.execute("INSERT INTO confirmations(token,ts,scan_id,status,data) VALUES(?,?,?,?,?)",
+                        (token, data.get("checked_at") or datetime.now(timezone.utc).isoformat(), scan_id, data.get("status"), json.dumps(data)))
+        self.db.commit()
+
+    def conf_get(self, token: str, max_age_min: float | None = None):
+        r = self.db.execute("SELECT ts, data FROM confirmations WHERE token=? ORDER BY id DESC LIMIT 1", (token,)).fetchone()
+        if not r:
+            return None
+        if max_age_min is not None:
+            try:
+                if (datetime.now(timezone.utc) - datetime.fromisoformat(r[0])).total_seconds() > max_age_min * 60:
+                    return None
+            except Exception:
+                return None
+        try:
+            return json.loads(r[1])
+        except Exception:
+            return None
+
+    def conf_latest_map(self) -> dict:
+        """token -> status of the latest confirmation (for table badges and the Confirmed chip)."""
+        return {t: s for t, s in self.db.execute(
+            "SELECT token, status FROM confirmations WHERE id IN (SELECT MAX(id) FROM confirmations GROUP BY token)")}
 
     # ---- velocity ---------------------------------------------------------
     def _scan_near(self, before: datetime, minutes: int, exclude_id=None):

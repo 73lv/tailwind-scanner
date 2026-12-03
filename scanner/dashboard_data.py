@@ -4,7 +4,9 @@ from __future__ import annotations
 import json, os, time
 from .jupiter import swap_link
 from .explain import explain_signal, explain_narrative
-from .thesis import build_thesis
+from .thesis import build_thesis, narrative_view
+from .coinstory import build_story, concept_of
+from . import confirm as confirm_mod
 from .enrich import profile
 from .themes import classify, category_theme, OTHER, INFO
 from datetime import datetime, timezone, timedelta
@@ -70,6 +72,18 @@ def rotation(store, points: int = 60, lookback_min: int = 30) -> dict:
     return {"empty": False, "ts": [t.isoformat() for t in stamps], "scan_ids": ids, "lookback_min": lookback_min, "themes": out}
 
 
+def _copycats(db, sid, symbol, token):
+    return [{"token": t, "symbol": sy, "liq": lq} for t, sy, lq in db.execute(
+        "SELECT token, symbol, liq FROM signals WHERE scan_id=? AND UPPER(symbol)=UPPER(?) AND token<>?", (sid, symbol, token))]
+
+
+def _story(store, tv, allnarr, sid, now, conf):
+    tv = {**tv, "scan_id": sid, "confirmation": conf}
+    prim = narrative_view(tv, allnarr)["primary"]
+    return build_story(tv, store.token_history(tv["token"]), _copycats(store.db, sid, tv["symbol"], tv["token"]),
+                       {"name": prim["name"], "rank": prim["rank"], "of": prim["of"], "label": prim["label"]} if prim else None, now)
+
+
 def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     db = store.db
     sc = db.execute("SELECT id, ts, mode, tokens, api_calls FROM scans ORDER BY id DESC LIMIT 1").fetchone()
@@ -92,7 +106,8 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
                      "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
                      "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"), "vol": d.get("vol", {}),
-                     "chg": d.get("chg", {}), "fdv": d.get("fdv"), "cg_categories": d.get("cg_categories", [])})
+                     "chg": d.get("chg", {}), "fdv": d.get("fdv"), "cg_categories": d.get("cg_categories", []),
+                     "sources": d.get("sources"), "n_pools": d.get("n_pools")})
         c = classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))     # theme computed on the fly, same rules as the scanner
         sigs[-1]["theme"], sigs[-1]["themes"], sigs[-1]["theme_evidence"] = c["theme"], [c["theme"]], c["evidence"]
     # token velocity
@@ -101,8 +116,13 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     for s, r in zip(sigs, rows):
         s["velocity"] = r["velocity"]
         s["summary"] = explain_signal(s)
-        th = build_thesis(s, allnarr)                 # full thesis is served by /api/token/<addr>; the table gets the one-liner
+        conf = store.conf_get(s["token"])
+        s["confirmation"] = {"status": (conf or {}).get("status") or "UNKNOWN", "count": (conf or {}).get("count", 0)}
+        th = build_thesis({**s, "confirmation": conf}, allnarr)   # full thesis + narrative are served by /api/token/<addr>; the table gets the one-liners
         s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
+        st_ = _story(store, s, allnarr, sid, now, conf)
+        s["narrative"] = {"hook": st_["hook"], "status": st_["confirmation"]["status"], "providers": st_["confirmation"]["providers"],
+                          "theme": st_["theme"], "copycats": any(a["kind"] == "copycats" for a in st_["attention"])}
     for i, n in enumerate(narr, 1):
         n["summary"] = explain_narrative(n)
         n["rank"], n["info"] = i, INFO.get(n["narrative"], "")
@@ -151,13 +171,24 @@ def token_detail(store, client, token: str) -> dict:
                 enrich = {**enrich, **profile(a), "_v": 3}
         except Exception:
             pass
+    conf = store.conf_get(token)
+    if conf is None and client is not None and os.environ.get("SOURCES_ENABLED", "true").lower() != "false":
+        try:                                           # never checked yet: one cached, rate-limited lookup so the drawer is not empty
+            cw = concept_of(r[3], r[2])
+            conf = confirm_mod.Sources(store, client).check({
+                "token": token, "symbol": r[2], "name": r[3], "theme": c["theme"], "coingecko_coin_id": enrich.get("coingecko_coin_id"),
+                "sources": d.get("sources"), "concept_query": cw and cw["query"], "concept_word": cw and cw["word"]})
+            store.conf_put(token, sid, conf)
+        except Exception:
+            conf = None
     tv = {"token": token, "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
+          "price": r[8], "fdv": d.get("fdv"), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,
           "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
           "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "velocity": trow[0]["velocity"]}
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11],
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
-            "summary": explain_signal(tv), "thesis": build_thesis(tv, allnarr),
+            "summary": explain_signal(tv), "narrative": _story(store, tv, allnarr, sid, now, conf), "thesis": build_thesis(tv, allnarr),
             "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}
 
 
