@@ -38,7 +38,7 @@ SKIP_SITE_HOSTS = ("x.com", "twitter.com", "t.me", "telegram.me", "telegram.org"
 # ---------------------------------------------------------------------------------------------------------- HTTP
 _lock = threading.Lock()
 _last: dict[str, float] = {}
-GAP = {"lite-api.jup.ag": 0.15, "api.dexscreener.com": 0.25, "publish.x.com": 0.2, "publish.twitter.com": 0.2}
+GAP = {"lite-api.jup.ag": 0.15, "api.dexscreener.com": 0.25, "publish.x.com": 0.4, "publish.twitter.com": 0.2}
 CALLS = {"n": 0}
 
 
@@ -206,37 +206,89 @@ def _links(jup: dict | None, dex: dict | None, e: dict) -> dict:
     return out
 
 
-def gather(t: dict, now: datetime | None = None) -> dict:
-    """Research one coin. t: token, symbol, name, enrich (GeckoTerminal profile). Never raises; every source may fail on its own."""
+def _jup_view(j: dict) -> dict:
+    s1, a = j.get("stats1h") or {}, j.get("audit") or {}
+    return {"twitter": j.get("twitter"), "website": j.get("website"), "telegram": j.get("telegram"), "dev": j.get("dev"), "holders": j.get("holderCount"),
+            "launchpad": j.get("launchpad"), "graduated_at": j.get("graduatedAt"), "created_at": j.get("createdAt"),
+            "organic": j.get("organicScore"), "organic_label": j.get("organicScoreLabel"), "icon": j.get("icon"),
+            "holder_change_1h": s1.get("holderChange"), "organic_buyers_1h": s1.get("numOrganicBuyers"), "traders_1h": s1.get("numTraders"),
+            "audit": {"suspicious": bool(a.get("isSus")), "dev_pct": a.get("devBalancePercentage"), "top_holders_pct": a.get("topHoldersPercentage"),
+                      "dev_mints": a.get("devMints"), "dev_migrations": a.get("devMigrations")}}
+
+
+def _dex_view(arr) -> dict | None:
+    best = max((p for p in arr or [] if isinstance(p, dict)), key=lambda p: ((p.get("liquidity") or {}).get("usd") or 0), default=None)
+    info = (best or {}).get("info") or {}
+    if not info:
+        return None
+    return {"websites": info.get("websites") or [], "socials": info.get("socials") or [], "boosts": ((best or {}).get("boosts") or {}).get("active"), "url": best.get("url")}
+
+
+def _retry_get(url: str):
+    st, body = HTTP(url)
+    if st == 429:                                  # rate limited: one polite retry
+        time.sleep(3.0)
+        st, body = HTTP(url)
+    return st, body
+
+
+def prefetch(mints: list[str]) -> dict:
+    """Jupiter and DexScreener both take many mints per call (30 per call here), so a whole scan needs 2-4 calls instead of ~80 and stays far under their
+    free rate limits. -> {'jup': {mint: item}, 'dex': {mint: [pairs]}, 'failed': {...}, 'ok': {'jup': bool, 'dex': bool}}"""
+    out = {"jup": {}, "dex": {}, "failed": {}, "ok": {"jup": True, "dex": True}}
+    for i in range(0, len(mints), 30):
+        chunk = mints[i:i + 30]
+        q = ",".join(urllib.parse.quote(m) for m in chunk)
+        st, body = _retry_get(f"https://lite-api.jup.ag/tokens/v2/search?query={q}")
+        arr = _json(body) if st == 200 else None
+        if isinstance(arr, list):
+            for x in arr:
+                if isinstance(x, dict) and x.get("id") in chunk:
+                    out["jup"][x["id"]] = x
+        else:
+            out["ok"]["jup"] = False; out["failed"]["jupiter"] = f"HTTP {st}" if st else "unreachable"
+        st, body = _retry_get(f"https://api.dexscreener.com/tokens/v1/solana/{q}")
+        arr = _json(body) if st == 200 else None
+        if isinstance(arr, list):
+            for p in arr:
+                a_ = ((p or {}).get("baseToken") or {}).get("address")
+                if a_ in chunk:
+                    out["dex"].setdefault(a_, []).append(p)
+        else:
+            out["ok"]["dex"] = False; out["failed"]["dexscreener"] = f"HTTP {st}" if st else "unreachable"
+    return out
+
+
+def gather(t: dict, now: datetime | None = None, pre: dict | None = None) -> dict:
+    """Research one coin. t: token, symbol, name, enrich (GeckoTerminal profile). Never raises; every source may fail on its own.
+    pre: the result of prefetch() (batched Jupiter / DexScreener lookups); without it the two profiles are fetched one by one."""
     now = now or datetime.now(timezone.utc)
     mint, e = t["token"], t.get("enrich") or {}
     failed: dict[str, str] = {}
     jup = dex = None
-    st, body = HTTP(f"https://lite-api.jup.ag/tokens/v2/search?query={urllib.parse.quote(mint)}")
-    arr = _json(body) if st == 200 else None
-    if isinstance(arr, list):
-        j = next((x for x in arr if isinstance(x, dict) and x.get("id") == mint), None)
-        if j:
-            s1 = j.get("stats1h") or {}
-            a = j.get("audit") or {}
-            jup = {"twitter": j.get("twitter"), "website": j.get("website"), "telegram": j.get("telegram"), "dev": j.get("dev"), "holders": j.get("holderCount"),
-                   "launchpad": j.get("launchpad"), "graduated_at": j.get("graduatedAt"), "created_at": j.get("createdAt"),
-                   "organic": j.get("organicScore"), "organic_label": j.get("organicScoreLabel"), "icon": j.get("icon"),
-                   "holder_change_1h": s1.get("holderChange"), "organic_buyers_1h": s1.get("numOrganicBuyers"), "traders_1h": s1.get("numTraders"),
-                   "audit": {"suspicious": bool(a.get("isSus")), "dev_pct": a.get("devBalancePercentage"), "top_holders_pct": a.get("topHoldersPercentage"),
-                             "dev_mints": a.get("devMints"), "dev_migrations": a.get("devMigrations")}}
-    elif st != 200:
-        failed["jupiter"] = f"HTTP {st}" if st else "unreachable"
-    st, body = HTTP(f"https://api.dexscreener.com/tokens/v1/solana/{urllib.parse.quote(mint)}")
-    arr = _json(body) if st == 200 else None
-    if isinstance(arr, list) and arr:
-        best = max((p for p in arr if isinstance(p, dict)), key=lambda p: ((p.get("liquidity") or {}).get("usd") or 0), default=None)
-        info = (best or {}).get("info") or {}
-        if info:
-            dex = {"websites": info.get("websites") or [], "socials": info.get("socials") or [], "boosts": ((best or {}).get("boosts") or {}).get("active"),
-                   "url": best.get("url")}
-    elif st != 200:
-        failed["dexscreener"] = f"HTTP {st}" if st else "unreachable"
+    if pre is not None:
+        if mint in pre["jup"]:
+            jup = _jup_view(pre["jup"][mint])
+        elif not pre["ok"]["jup"]:
+            failed["jupiter"] = pre["failed"].get("jupiter", "unreachable")
+        if mint in pre["dex"]:
+            dex = _dex_view(pre["dex"][mint])
+        elif not pre["ok"]["dex"]:
+            failed["dexscreener"] = pre["failed"].get("dexscreener", "unreachable")
+    else:
+        st, body = _retry_get(f"https://lite-api.jup.ag/tokens/v2/search?query={urllib.parse.quote(mint)}")
+        arr = _json(body) if st == 200 else None
+        if isinstance(arr, list):
+            j = next((x for x in arr if isinstance(x, dict) and x.get("id") == mint), None)
+            jup = _jup_view(j) if j else None
+        else:
+            failed["jupiter"] = f"HTTP {st}" if st else "unreachable"
+        st, body = _retry_get(f"https://api.dexscreener.com/tokens/v1/solana/{urllib.parse.quote(mint)}")
+        arr = _json(body) if st == 200 else None
+        if isinstance(arr, list):
+            dex = _dex_view(arr)
+        else:
+            failed["dexscreener"] = f"HTTP {st}" if st else "unreachable"
     links = _links(jup, dex, e)
     tweets = []
     for u in links["twitter"]:
@@ -244,7 +296,7 @@ def gather(t: dict, now: datetime | None = None) -> dict:
         if not m or len(tweets) >= 2:
             continue
         norm = f"https://x.com/{m.group(1)}/status/{m.group(2)}"
-        st, body = HTTP(f"https://publish.x.com/oembed?omit_script=1&url={urllib.parse.quote(norm, safe='')}")
+        st, body = _retry_get(f"https://publish.x.com/oembed?omit_script=1&url={urllib.parse.quote(norm, safe='')}")
         tw = parse_oembed(_json(body), norm) if st == 200 else None
         if tw:
             tweets.append(tw)
@@ -295,9 +347,10 @@ def collect(store, rows: list[dict], now: datetime | None = None, max_n: int | N
             stats["cached"] += 1
     c0 = CALLS["n"]
     if todo:
+        pre = prefetch([r["token"] for r in todo])
         def work(r):
             try:
-                return r, gather({"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "enrich": r.get("enrich") or {}}, now)
+                return r, gather({"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "enrich": r.get("enrich") or {}}, now, pre)
             except Exception:
                 return r, None
         with ThreadPoolExecutor(max_workers=workers) as ex:

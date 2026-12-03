@@ -90,6 +90,39 @@ def test_links_in_the_wrong_field_are_reclassified_and_explorers_dropped():
     assert l["twitter"] == ["https://x.com/dev/status/2128047275910033741"] and l["telegram"] == ["https://t.me/grp"] and l["website"] == ["https://good.example.com"]
 
 
+def test_batch_prefetch_uses_one_call_per_30_coins_retries_a_429_and_reports_failures():
+    mints = [f"M{i:02d}" + "x" * 30 for i in range(45)]
+    calls = []
+    old, slp = lore.HTTP, lore.time.sleep
+    lore.time.sleep = lambda s: None
+    seen429 = {"n": 0}
+
+    def http(url, **k):
+        calls.append(url)
+        ms = url.split("query=")[-1].split(",") if "jup.ag" in url else url.rsplit("/", 1)[-1].split(",")
+        if "jup.ag" in url:
+            if not seen429["n"]:
+                seen429["n"] = 1
+                return 429, ""                                                 # first call is rate limited, the retry works
+            return 200, json.dumps([{"id": m, "twitter": None} for m in ms])
+        return 200, json.dumps([{"baseToken": {"address": m}, "liquidity": {"usd": 1}, "info": {"websites": [{"url": "https://x.example.org"}], "socials": []}} for m in ms])
+    lore.HTTP = http
+    try:
+        pre = lore.prefetch(mints)
+        assert len(pre["jup"]) == 45 and len(pre["dex"]) == 45 and pre["ok"] == {"jup": True, "dex": True}
+        assert sum("jup.ag" in u for u in calls) == 3 and sum("dexscreener" in u for u in calls) == 2                   # 429 retry + 2 chunks; 2 chunks
+        rec = lore.gather({"token": mints[0], "symbol": "A", "name": "A", "enrich": {}}, NOW, pre)
+        n = len(calls)
+        assert rec["jup"] is not None and rec["dex"]["websites"] and len(calls) == n
+        lore.HTTP = lambda url, **k: (429, "")
+        bad = lore.prefetch(mints[:3])
+        assert bad["ok"] == {"jup": False, "dex": False} and bad["failed"]["jupiter"] == "HTTP 429"
+        rec = lore.gather({"token": mints[0], "symbol": "A", "name": "A", "enrich": {}}, NOW, bad)
+        assert rec["failed"] == {"jupiter": "HTTP 429", "dexscreener": "HTTP 429"} and lore.needs_refresh(rec, NOW + timedelta(minutes=40))
+    finally:
+        lore.HTTP, lore.time.sleep = old, slp
+
+
 def test_a_failing_source_is_recorded_and_never_raises():
     old = lore.HTTP
     lore.HTTP = lambda url, **k: (503, "")
