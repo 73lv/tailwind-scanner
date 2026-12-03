@@ -223,8 +223,12 @@ def _copy_note(sym: str, vm: dict, peers: list[dict]) -> str | None:
         o = vm["og"]
         return f"It is a vamp of ${o['symbol']}" + (f" ({mc.fmt(o['cap'])})" if o.get("cap") else "") + "; the original is linked in the sources, so check the CA before buying."
     if vm and vm.get("role") == "og":
-        names = ", ".join(f"${c['symbol']}" for c in vm["copies"][:3])
-        return f"It is the OG: the vamps {names} came after it, so use only this CA."
+        uniq = list(dict.fromkeys(f"${c['symbol']}" for c in vm["copies"]))
+        names = ", ".join(uniq[:3])
+        n = len(vm["copies"])
+        if n > 3:
+            return f"It is the OG: {n} vamps, including {names}, came after it, so use only this CA."
+        return f"It is the OG: the vamp{'s' if n != 1 else ''} {names} came after it, so use only this CA."
     ps = [p for p in peers if p.get("name") or p.get("symbol")][:4]
     if not ps:
         return None

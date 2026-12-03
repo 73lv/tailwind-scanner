@@ -221,6 +221,13 @@ def test_dashboard_page_shows_the_blocks_the_top_narrative_and_no_relative_times
     assert "x.ago" not in html and "just now" not in html                                                       # sources carry no relative time either
 
 
+def test_og_note_lists_each_vamp_ticker_once():
+    vm = {"role": "og", "og": None, "copies": [{"symbol": "ABC"}, {"symbol": "ABC"}, {"symbol": "XYZ"}, {"symbol": "ABC"}], "basis": []}
+    n = writeup._copy_note("X", vm, [])
+    assert n == "It is the OG: 4 vamps, including $ABC, $XYZ, came after it, so use only this CA."
+    assert writeup._copy_note("X", {**vm, "copies": [{"symbol": "ABC"}]}, []) == "It is the OG: the vamp $ABC came after it, so use only this CA."
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):
