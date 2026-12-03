@@ -229,6 +229,19 @@ def _dex_view(arr) -> dict | None:
             "chg": {"m5": pc.get("m5"), "h1": pc.get("h1")}, "vol_h1": vol.get("h1")}
 
 
+def _gt_pool_view(body) -> dict | None:
+    """GeckoTerminal pool -> the same shape as _dex_view (fallback when DexScreener is rate-limited). Never claims a DexScreener profile."""
+    d = ((_json(body) if body else None) or {}).get("data") or {}
+    a = d.get("attributes") or {}
+    if not a:
+        return None
+    f = lambda v: float(v) if v not in (None, "") else None
+    pc, tx, vol = a.get("price_change_percentage") or {}, ((a.get("transactions") or {}).get("h1") or {}), a.get("volume_usd") or {}
+    return {"profile": False, "websites": [], "socials": [], "boosts": None, "url": f"https://www.geckoterminal.com/solana/pools/{a.get('address')}" if a.get("address") else None,
+            "dex_id": (((d.get("relationships") or {}).get("dex") or {}).get("data") or {}).get("id"), "txns": {"buys": tx.get("buys"), "sells": tx.get("sells")},
+            "chg": {"m5": f(pc.get("m5")), "h1": f(pc.get("h1"))}, "vol_h1": f(vol.get("h1"))}
+
+
 def _retry_get(url: str):
     st, body = HTTP(url)
     if st == 429:                                  # rate limited: one polite retry
@@ -294,6 +307,9 @@ def gather(t: dict, now: datetime | None = None, pre: dict | None = None) -> dic
             dex = _dex_view(arr)
         else:
             failed["dexscreener"] = f"HTTP {st}" if st else "unreachable"
+    if dex is None and t.get("pool"):
+        st, body = _retry_get(f"https://api.geckoterminal.com/api/v2/networks/solana/pools/{urllib.parse.quote(t['pool'])}")
+        dex = _gt_pool_view(body) if st == 200 else None
     links = _links(jup, dex, e)
     tweets = []
     for u in links["twitter"]:
@@ -708,7 +724,8 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         parts.append(f"vamp of ${o['symbol']} ({', '.join(vm['basis'])})")
     elif vm["role"] == "og":
         n_ = len(vm["copies"])
-        names_ = ", ".join(f"${c['symbol']}" for c in vm["copies"][:3])
+        _u = list(dict.fromkeys(f"${c['symbol']}" for c in vm["copies"]))
+        names_ = ", ".join(_u[:3])
         vamp_line = f"OG, with {n_} vamp{'s' if n_ != 1 else ''} after it ({names_})."
         parts.append(f"OG: {n_} vamp(s) launched after it")
     vm = {**vm, "line": vamp_line, "badge": {"vamp": "Vamp", "og": "OG"}.get(vm["role"]), "copies_n": len(vm["copies"])}

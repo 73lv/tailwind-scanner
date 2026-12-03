@@ -41,7 +41,7 @@ def why_same(me: dict, o: dict) -> list[str]:
         out.append("same name")
     elif r >= 0.85 and len(norm(me.get("name"))) >= 5:
         out.append("near-identical name")
-    if same_sym and (r >= 0.5 or shared):
+    if same_sym and (r >= 0.7 or shared):
         out.append("same ticker")
     if set(me.get("tweets") or ()) & set(o.get("tweets") or ()):
         out.append("same cited post")
@@ -81,7 +81,7 @@ def detect(me: dict, scan_peers: list[dict] | None, searched: list[dict] | None)
         basis = why_same(me, p)
         if not basis or not p.get("created"):
             continue
-        present = (p.get("cap") or 0) >= MIN_CAP or (p.get("liq") or 0) >= MIN_LIQ
+        present = (p["cap"] >= MIN_CAP) if p.get("cap") is not None else (p.get("liq") or 0) >= MIN_LIQ
         cluster.append({**p, "basis": basis, "present": present})
     none = {"role": None, "og": None, "copies": [], "basis": []}
     if not cluster or not mine:

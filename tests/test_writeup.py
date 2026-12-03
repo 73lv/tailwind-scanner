@@ -176,6 +176,33 @@ def test_overview_has_the_top_narrative_and_rows_carry_the_first_line():
         assert not w.startswith("Early") and "meme coin" not in w
 
 
+def test_generic_words_are_not_metas_and_a_catalyst_must_contain_the_keyword():
+    reset()
+    cs = [comp(i, f"N{i}", kws=("right", "around"), cat="2027 is right around the corner") for i in (1, 2, 3, 4)]
+    assert writeup.clusters(cs) == {} and writeup.top_meta(cs) is None
+    cs = [comp(1, "A", cat=None), comp(2, "B", cat="Gold rallies"), comp(3, "C", cat="Gold rallies")]
+    assert writeup.clusters(cs)["quantum"]["cat"] is None                                                      # a headline about something else is not this meta's catalyst
+
+
+def test_flat_moves_are_omitted_and_an_avoid_call_reads_naturally():
+    reset()
+    lead = view(rec_patch={"dex": {**DEXV, "chg": {"m5": 0.1, "h1": -0.2}}})["writeup"]["lead"]
+    assert "Down 0%" not in lead and "Up 0%" not in lead and "0% in 1 hour" not in lead
+    th = view(conviction="AVOID")["writeup"]["thesis"]
+    assert "The call is avoid" in th and "Conviction is avoid" not in th
+
+
+def test_geckoterminal_pool_fills_venue_moves_and_trades_when_dexscreener_is_rate_limited():
+    body = json.dumps({"data": {"attributes": {"address": "POOL1", "price_change_percentage": {"m5": "11.1", "h1": "-14.6"}, "transactions": {"h1": {"buys": 2989, "sells": 2394}},
+                                               "volume_usd": {"h1": "144751.1"}}, "relationships": {"dex": {"data": {"id": "pumpswap"}}}}})
+    v = lore._gt_pool_view(body)
+    assert v["dex_id"] == "pumpswap" and v["txns"] == {"buys": 2989, "sells": 2394} and v["chg"] == {"m5": 11.1, "h1": -14.6} and v["vol_h1"] == 144751.1 and v["profile"] is False
+    assert lore._gt_pool_view("{}") is None and lore._gt_pool_view("") is None
+    reset()
+    L = view(rec_patch={"dex": v})["writeup"]["lead"]
+    assert "on PumpSwap." in L and "Up 11% in 5 minutes and down 15% in 1 hour, 2,989 buys vs 2,394 sells." in L
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):

@@ -16,6 +16,7 @@ BACKDROP: dict = {}           # {'btc': pct24h, 'sol': pct24h}, set by the calle
 STOP = set("""coin coins token tokens meme memes memecoin memecoins solana sol pump pumpfun fun official the and for with this that from your have will just into about
  more than what when they their there been were would could should only over some very like also than then them here after before good best new now one two inu cat dog ai
  crypto cryptocurrency bitcoin btc market price live news breaking today people world first time year years week days next last
+ right around corner work works worked finished started starting getting ups downs everything nothing something anything while still never always every other those these being make made makes build building built community project projects launch launched launching join welcome together future home love life power money free much many most well even back going come coming take look need want know think feel see seen way ways keep made let lets make real true big small hold holding holders buy buying sell selling moon trade trading chart charts team dev devs
  http https www com org net app io xyz site page twitter status telegram discord github medium""".split())
 VENUES = {"pumpswap": "PumpSwap", "pumpfun": "pump.fun", "raydium": "Raydium", "meteora": "Meteora", "orca": "Orca", "fluxbeam": "FluxBeam", "lifinity": "Lifinity",
           "moonshot": "Moonshot", "heaven": "Heaven", "bonk": "Bonk", "letsbonk": "LetsBONK.fun"}
@@ -50,6 +51,8 @@ def clusters(comps: list[dict]) -> dict:
             df.setdefault(k, []).append(c)
     out = {}
     for k, mem in df.items():
+        if k in STOP:
+            continue
         if len(k) < 5 and k not in ("gold", "iran", "fart", "pepe", "doge"):
             continue
         # a word glued into another coin's name ('Quantumglow') counts too
@@ -57,7 +60,7 @@ def clusters(comps: list[dict]) -> dict:
         mem = mem + extra
         if len(mem) < 3 or len(mem) > max(8, n * 0.5):
             continue
-        cat = next((c for c in sorted(mem, key=lambda c: -(c.get("cap") or 0)) if c.get("cat") and k in c["cat"].lower()), None) or next((c for c in mem if c.get("cat")), None)
+        cat = next((c for c in sorted(mem, key=lambda c: -(c.get("cap") or 0)) if c.get("cat") and k in c["cat"].lower()), None)
         lead = max(mem, key=lambda c: (c.get("vol_h1") or 0, c.get("cap") or 0))
         out[k] = {"kw": k, "members": mem, "n": len(mem), "cat": cat["cat"] if cat else None, "lead": lead}
     _CACHE["key"], _CACHE["val"] = key, out
@@ -163,6 +166,8 @@ def lead(name: str, t: dict, dex: dict | None, jup: dict | None, rug: dict | Non
     ch = (dex or {}).get("chg") or {}
     m5 = ch.get("m5") if ch.get("m5") is not None else t.get("chg_m5")
     h1 = ch.get("h1") if ch.get("h1") is not None else t.get("chg_h1")
+    m5 = m5 if m5 is not None and abs(m5) >= 0.5 else None             # "down 0%" says nothing
+    h1 = h1 if h1 is not None and abs(h1) >= 0.5 else None
     mv = []
     if m5 is not None:
         mv.append(f"{'Up' if m5 >= 0 else 'Down'} {abs(m5):.0f}% in 5 minutes")
@@ -256,7 +261,8 @@ def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict,
             why.append("the story is fresh and sourced")
         if t.get("liq") and t["liq"] < 25000:
             why.append("liquidity is thin")
-        out.append(f"Conviction is {conv}" + (": " + " and ".join(why[:2]) + "." if why else "."))
+        head = f"Conviction is {conv}" if conv in ("high", "medium", "low") else f"The call is {conv}"
+        out.append(head + (": " + " and ".join(why[:2]) + "." if why else "."))
     dies = []
     if meta:
         dies.append(f"the {meta['kw']} meta fades")
