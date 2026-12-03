@@ -39,3 +39,5 @@ SQLite for snapshots + paper trades · optional LLM summary via any API. API key
 | 13 Dec | Polish, README (setup, .env.example, API-use + Solana-use sections, 2-4 screenshots), build-in-public posts tagging @coingecko_api @superteam. |
 | 14 Dec | Record <=3 min demo video (script: docs/DEMO_SCRIPT.md); secrets scan of repo; dry run from clean clone. |
 | 15 Dec | Submit by early afternoon (buffer before 23:59 UTC). Needs: repo URL, video, live link, project name (Tailwind), CoinGecko-API role, Solana usage, X handles. |
+
+**Added 3 Dec (requested by Adam):** per-token THESIS + NARRATIVE (narrative context, bull/bear, confirm/invalidate, conviction) in the drawer, signals table, `--explain`, MD report and JSON.

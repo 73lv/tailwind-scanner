@@ -20,6 +20,7 @@ from scanner.store import Store
 from scanner.paper import Ledger
 from scanner import backtest
 from scanner.explain import explain_signal, explain_narrative, signal_view
+from scanner.thesis import build_thesis, thesis_view, thesis_text
 
 PROJECT = "Tailwind"
 ATTRIBUTION = "Data by Coingecko API"
@@ -75,6 +76,7 @@ def run(args, store: Store, quiet=False):
         n["summary"] = explain_narrative(n)
     for r in pool:
         r["summary"] = explain_signal(signal_view(r))
+        r["thesis"] = build_thesis(thesis_view(r), narr)
     only_cg = set(client.sources_used) <= {"coingecko-pro", "coingecko-demo"}
     log(f"\n{len(rows)} unique tokens collected, {dropped} dropped (liquidity < {money(args.min_liq)}), "
         f"{client.calls} API calls ({enrich_calls} enrichment), sources: {client.sources_used}")
@@ -112,6 +114,10 @@ def run(args, store: Store, quiet=False):
             log(f" • {n['summary']}")
         for r in pool[:5]:
             log(f" • {r['summary']}")
+        log("\nTHESIS AND NARRATIVE (top signals; deterministic, built only from the fields above and CoinGecko token info)")
+        for r in pool[:args.explain_n]:
+            log(thesis_text(r["thesis"]) + "\n")
+        log("  " + build_thesis(thesis_view(pool[0]), narr)["disclaimer"] if pool else "")
     log("\nStages: EARLY=young, accelerating, buyers in control; BUILDING=healthy momentum; REVIVAL=old pool re-igniting; MATURE=old/flat; EXTENDED=already ran; FADING=momentum dying.")
     log("Top10 = share held by top-10 non-LP holders. Δ = score change vs the lookback scan (default 30 min).")
     log(f"Not financial advice. Paper-trade first. {ATTRIBUTION} (https://www.coingecko.com/en/api).")
@@ -155,6 +161,18 @@ def write_md(path, out, pool, narr, cats, now, args):
         dv = (r.get("velocity") or {}).get("score_delta")
         L.append(f"| {i} | [{r['symbol']}]({r['url']}) | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
                  f"{money(r['liq'])} | {money(r['vol']['h1'])} | {m['vol_accel_15m_vs_1h']} | {m['buy_ratio_15m']*100:.0f}% | {t10} | {', '.join(s['flags'])} |")
+    L += ["", "## Thesis and narrative (top signals)"]
+    for r in pool[:min(args.top, 5)]:
+        th = r["thesis"]; p = th["profile"]
+        L += ["", f"### {r['symbol']} · {th['conviction']}", f"*{th['headline']}*", "",
+              "**What it is:** " + (p.get("description") or "no description in CoinGecko token info")
+              + (" · " + ", ".join(p["websites"]) if p.get("websites") else "") + (f" · X @{p['twitter']}" if p.get("twitter") else "")
+              + (f" · Telegram @{p['telegram']}" if p.get("telegram") else "") + (f" · categories: {', '.join(p['categories'])}" if p.get("categories") else "")
+              + (f" · *not available: {', '.join(p['missing'])}*" if p.get("missing") else ""),
+              "", "**Narrative:** " + th["narrative"]["text"], "", f"**Conviction:** {th['conviction']} ({'; '.join(th['conviction_basis'])})", ""]
+        for title, k in (("Bull case", "bull"), ("Bear case / risks", "bear"), ("Confirms", "confirm"), ("Invalidates", "invalidate")):
+            L += [f"**{title}**"] + [f"- {x}" for x in th[k]] + [""]
+    L += ["_Thesis: deterministic, from real scan fields only. Not financial advice. Paper trade first._"]
     L += ["", "## In plain words"] + [f"- {n['summary']}" for n in narr[:3]] + [f"- {r['summary']}" for r in pool[:5]]
     L += ["", f"_{ATTRIBUTION}. Not financial advice. Paper trade first._", ""]
     open(path, "w").write("\n".join(L))
@@ -251,6 +269,7 @@ if __name__ == "__main__":
     ap.add_argument("--json"); ap.add_argument("--md")
     ap.add_argument("--watch", type=int, default=0, help="scan every N seconds (e.g. 300) and store history")
     ap.add_argument("--history", nargs="?", const="-", help="show stored history stats / narrative history matching NAME")
+    ap.add_argument("--explain-n", type=int, default=3, help="how many top signals get the full thesis with --explain (default 3)")
     ap.add_argument("--explain", action="store_true", help="print plain-language summaries of the top narratives and signals")
     ap.add_argument("--backtest", action="store_true", help="backtest stored signals with CoinGecko pool OHLCV")
     ap.add_argument("--ledger", action="store_true", help="show the paper-trade ledger (marks open trades)")

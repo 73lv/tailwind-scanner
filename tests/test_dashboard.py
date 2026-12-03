@@ -31,6 +31,10 @@ def test_overview_and_token_detail():
         assert o["categories"][0]["name"] == "Dog" and o["watcher"]["running"] is False
         t = token_detail(st, None, "T" * 32)                     # no client -> no OHLCV, but no crash
         assert t["symbol"] == "DOGX" and t["ohlcv"] == [] and len(t["history"]) == 2 and t["narratives"][0]["narrative"] == "Dogs"
+        th = t["thesis"]                                          # thesis + narrative context reach the API
+        assert th["symbol"] == "DOGX" and th["narrative"]["primary"]["name"] == "Dogs" and th["narrative"]["primary"]["label"] == "RISING"
+        assert th["bull"] and th["bear"] and th["confirm"] and th["invalidate"] and "Not financial advice" in th["disclaimer"]
+        assert o["signals"][0]["thesis"]["headline"].startswith(o["signals"][0]["thesis"]["conviction"]) and "summary" in o["signals"][0]
         assert token_detail(st, None, "Z" * 32)["error"]
         assert overview(Store(os.path.join(d, "empty.db")), d)["empty"] is True
 

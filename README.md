@@ -5,13 +5,13 @@ It watches CoinGecko's onchain data for Solana, scores every token with a transp
 (AI, animal meta, politics, tokenized stocks, CoinGecko categories...), and shows which themes are *accelerating* compared with 30 minutes ago, so a
 trader can spot a narrative **before it peaks**. Risk is never hidden: each signal carries flags (thin liquidity, bot-like flow, holder
 concentration, mint/freeze authority, already overextended...). Built for paper trading first: a paper-trade ledger with live
-Jupiter quotes, a backtester that measures what the signal actually did after it fired, and a plain-language summary for every signal.
+Jupiter quotes, a backtester that measures what the signal actually did after it fired, and a plain-language summary for every signal, and a **thesis + narrative** for every coin it picks up.
 
 > **Data by Coingecko API.** Not financial advice. Paper trade first.
 
 ![Tailwind overview](docs/screenshots/01-overview.png)
 
-| Narratives, category momentum and ranked signals | Token detail: pool OHLCV candles, score history, holder risk |
+| Narratives, category momentum and ranked signals | Token detail: Thesis (narrative, bull/bear, confirm/invalidate), candles, score history, holder risk |
 |---|---|
 | ![signals](docs/screenshots/02-signals-risk-flags.png) | ![token detail](docs/screenshots/03-token-detail.png) |
 
@@ -35,6 +35,16 @@ Jupiter quotes, a backtester that measures what the signal actually did after it
    it fetches CoinGecko 1-minute pool OHLCV and measures the forward return at +15m / +1h / +4h, hit rate, median and mean (gross and net of 1% costs),
    max drawdown and run-up. Rug-like candles (liquidity pulled) are counted as -100%. Groups with fewer than 10 events are labelled `small sample`.
 
+## Thesis and narrative for every coin
+Click any signal and the drawer opens with a **Thesis** section at the top (the signals table carries a one-line thesis too, and `--explain`, the markdown report and the JSON output include it as `thesis`).
+It is deterministic: templates over real fields only, no LLM and no invented facts. Where a field is missing, the thesis says it is missing.
+- **What it is**: name, symbol, description, website, X / Telegram and CoinGecko categories from CoinGecko token info. Missing pieces are listed as "not available"; malformed handles are not shown as links.
+- **Narrative context**: every narrative the token belongs to (curated themes, CoinGecko categories, shared-word clusters), the strongest one with its **rank** among all narratives, score and **velocity** (RISING / STEADY / COOLING / NEW vs 30 minutes ago, shown only when real history exists), plus **sibling tokens** in that narrative.
+- **Bull case**: narrative heat, stage, volume acceleration, buy pressure, holder spread, liquidity, score momentum, GeckoTerminal trust score, disabled mint/freeze authority. A factor only appears when its number clears a stated threshold.
+- **Bear case / risks**: every risk flag, holder concentration (or "unknown"), mint/freeze status, overextension, thin liquidity, cooling narrative, weak shared-word narrative, very young pool, no website/socials.
+- **What would confirm it / invalidate it**: concrete thresholds anchored to today's numbers (for example liquidity holding above 80% of today's level, or dropping below 60%, 15-minute volume vs its 1-hour pace, buy share, the narrative turning COOLING, score under 40). These are Tailwind rules of thumb, not predictions.
+- **Conviction** (HIGH / MEDIUM / LOW / AVOID): from the score (60+ / 45-59 / under 45), minus one step for severe flags (mint or freeze authority, holder concentration, whale, low liquidity, sell pressure, dev holding) and one more for 3+ severe flags or an already-extended move. It is capped at MEDIUM when holder concentration is unknown, and forced to AVOID for a honeypot, a dumping price or a FADING stage. The basis is printed next to the label.
+
 ## Setup
 Python 3.10+, **no dependencies** (stdlib only). Optional: Chrome/Chromium to regenerate screenshots.
 ```bash
@@ -50,12 +60,12 @@ Helpers: `scripts/watch_start.sh` / `watch_stop.sh` (background watcher, log `da
 Other commands:
 ```bash
 python3 scan.py --top 20 --json out.json --md report.md   # reports (MD includes an "In plain words" section)
-python3 scan.py --explain                                 # plain-language summary per narrative and signal
+python3 scan.py --explain                                 # plain-language summaries + full thesis for the top signals (--explain-n N)
 python3 scan.py --history AI                              # stored narrative history
 python3 scan.py --ledger                                  # mark and print the paper-trade ledger
 python3 scan.py --backtest                                # run the signal backtest (also refreshed by the watcher about hourly)
 ```
-Dashboard API: `GET /api/overview`, `/api/token/<addr>`, `/api/paper`, `/api/jupiter/quote?mint=..&unit=usd|sol&size=..`, `/api/backtest`;
+Dashboard API: `GET /api/overview`, `/api/token/<addr>` (includes `thesis`), `/api/paper`, `/api/jupiter/quote?mint=..&unit=usd|sol&size=..`, `/api/backtest`;
 `POST /api/paper/open`, `/api/paper/<id>/close`, `/api/backtest/run` (JSON only, same-origin check). Add `#t=<token address>` to the URL to open a token.
 
 Tests (stdlib, no network): `python3 tests/run_all.py`
@@ -69,7 +79,7 @@ CoinGecko data is the product: every number on screen comes from these endpoints
 | `networks/solana/pools?sort=h24_volume_usd_desc` | baseline of active pools | all* |
 | `categories` | category momentum (1h / 6h volume change) shown in the dashboard and used for discovery | Analyst+ |
 | `categories/{id}/pools` | Solana pools in the hottest categories (narrative-driven discovery) | Analyst+ |
-| `networks/solana/tokens/{addr}/info` | GT score, mint/freeze authority, honeypot, dev holding, categories, holders | Analyst+ |
+| `networks/solana/tokens/{addr}/info` | GT score, mint/freeze authority, honeypot, dev holding, categories, holders; description, website and socials for the thesis | Analyst+ |
 | `networks/solana/tokens/{addr}/top_holders` | holder concentration excluding LP wallets | Analyst+ |
 | `networks/solana/pools/{addr}/ohlcv/minute` | 5-minute candles for the token detail chart; 1-minute candles (`before_timestamp`) for the backtester | Analyst+ |
 | `simple/networks/solana/token_price/{addrs}` | marks open paper trades to market; SOL price for USD -> SOL sizing | all* |
@@ -99,7 +109,7 @@ Unknown holder data (very new tokens, or supply not yet known) is shown as `-` a
 
 ## Layout
 `scan.py` CLI + watcher · `dashboard.py` + `dashboard/index.html` web UI · `scanner/` (`client.py` API, `collect.py`, `scoring.py`, `narratives.py`, `enrich.py`,
-`categories.py`, `store.py` SQLite history, `dashboard_data.py`, `paper.py` ledger, `jupiter.py`, `backtest.py`, `explain.py`) · `tests/` · `samples/` real output · `docs/screenshots/` · `PLAN.md` build plan.
+`categories.py`, `store.py` SQLite history, `dashboard_data.py`, `paper.py` ledger, `jupiter.py`, `backtest.py`, `explain.py`, `thesis.py` thesis + narrative context) · `tests/` · `samples/` real output · `docs/screenshots/` · `PLAN.md` build plan.
 
 ## Backtest snapshot (honest)
 First real run, 3 Dec 2026, from 18 stored scans over ~80 minutes (01:41-02:58 Lagos, UTC+1), 1-minute CoinGecko OHLCV, net of 1% costs:

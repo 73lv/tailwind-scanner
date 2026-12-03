@@ -1,16 +1,40 @@
 """Analyst-plan enrichment: token info (security, GT score, categories, holder distribution) and top holders
 (holder concentration excluding LP/burn wallets). Results are cached in SQLite to stay call-efficient."""
 from __future__ import annotations
+import re
 
 # CoinGecko category ids too generic to be useful as a narrative
 GENERIC_CATEGORIES = {"pump-fun", "solana-meme", "meme", "memecoin", "solana-ecosystem", "pumpfun", "bonk-fun"}
 
 
-SCHEMA_V = 2     # bump to invalidate cached enrichment when summarise() semantics change
+SCHEMA_V = 3     # bump to invalidate cached enrichment when summarise() semantics change
 
 
 def _yes(v) -> bool:
     return str(v).lower() in ("yes", "true", "1")
+
+
+_HANDLE = re.compile(r"^@?[A-Za-z0-9_]{1,30}$")
+
+
+def _text(x, cap):
+    x = " ".join(str(x or "").split())
+    return (x[:cap - 1].rstrip() + "…") if len(x) > cap else x
+
+
+def profile(a: dict) -> dict:
+    """Public profile fields from token info (description, website, socials). Untrusted text: capped and cleaned,
+    only http(s) links kept, handles validated; the dashboard escapes everything."""
+    sites = [w for w in (a.get("websites") or []) if isinstance(w, str) and w.lower().startswith(("http://", "https://"))][:2]
+    tw, tg = a.get("twitter_handle"), a.get("telegram_handle")
+    out = {"description": _text(a.get("description"), 400) or None, "websites": [_text(w, 120) for w in sites],
+           "twitter": tw.lstrip("@") if isinstance(tw, str) and _HANDLE.match(tw) else None,
+           "telegram": tg.lstrip("@") if isinstance(tg, str) and _HANDLE.match(tg) else None,
+           "discord_url": a.get("discord_url") if isinstance(a.get("discord_url"), str) and a["discord_url"].startswith("http") else None,
+           "gt_verified": a.get("gt_verified"), "coingecko_coin_id": a.get("coingecko_coin_id")}
+    if tw and not out["twitter"]:
+        out["twitter_malformed"] = True
+    return out
 
 
 def summarise(info: dict | None, holders: dict | None) -> dict:
@@ -34,6 +58,7 @@ def summarise(info: dict | None, holders: dict | None) -> dict:
             "top10_pct_incl_lp": float(dist["top_10"]) if dist.get("top_10") else None,
             "categories": a.get("categories") or [], "category_ids": a.get("gt_category_ids") or [],
             "has_socials": bool(a.get("websites") or a.get("twitter_handle") or a.get("telegram_handle")),
+            **profile(a),
             "launchpad_done": (a.get("launchpad_details") or {}).get("completed"),
         })
     hs = attrs(holders).get("holders") or []

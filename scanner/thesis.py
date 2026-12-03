@@ -1,0 +1,254 @@
+"""Per-token THESIS and NARRATIVE context, built deterministically from real scan fields only
+(no LLM, no external calls, nothing invented). Every sentence quotes a number or a flag from the scan or from
+CoinGecko token info; when a field is missing the thesis says it is missing."""
+from __future__ import annotations
+from .explain import FLAG_TEXT, SEVERE, money, age
+from .narratives import THEMES
+
+DISCLAIMER = "Not financial advice. Paper trade first. A thesis is a checklist built from the data, not a prediction."
+CONV_SEVERE = ["MINT_AUTH", "FREEZE_AUTH", "HOLDER_CONC", "WHALE>10%", "LOW_LIQ", "SELL_PRESSURE", "DEV_HOLD>10%"]
+LEVELS = ["LOW", "MEDIUM", "HIGH"]
+
+
+def _pct(x):
+    return f"{x*100:.0f}%"
+
+
+def _kind(name: str) -> int:
+    """Narrative preference: curated theme (0) > CoinGecko category (1) > shared-word cluster (2)."""
+    return 0 if name in THEMES else (1 if name.startswith("CG: ") else 2)
+
+
+def match_narratives(t: dict, narratives: list[dict]) -> list[dict]:
+    """Narratives (from a list sorted by score) that contain this token, each with its 1-based rank."""
+    themes, tok = set(t.get("themes") or []), t.get("token")
+    out = []
+    for i, n in enumerate(narratives or [], 1):
+        name = n["narrative"]
+        parts = [p.strip() for p in name.split(" / ")]
+        hit = (any(x.get("token") == tok for x in n.get("tokens") or []) or name in themes
+               or any(p in themes or (p + " cluster") in themes for p in parts))
+        if hit:
+            out.append({**n, "rank": i, "of": len(narratives)})
+    return out
+
+
+def _vel_text(v) -> tuple[str | None, str]:
+    """(label, sentence) for a narrative velocity dict; None label when there is no history yet."""
+    if not v:
+        return None, "narrative velocity is still collecting history"
+    if v.get("new"):
+        return "NEW", "it was not on the board 30 minutes ago"
+    vp = v.get("vol_pct")
+    return v["label"], f"{v['label'].lower()} ({v['score_delta']:+.0f} pts" + (f", volume {vp:+.0f}%" if vp is not None else "") + " vs 30 minutes ago)"
+
+
+def profile_view(t: dict) -> dict:
+    e = t.get("enrich") or {}
+    missing = []
+    if not e:
+        return {"name": t.get("name"), "symbol": t.get("symbol"), "description": None, "websites": [], "twitter": None, "telegram": None,
+                "discord": None, "categories": [], "gt_score": None, "gt_verified": None, "token_info": False,
+                "missing": ["token info (this token was not enriched in the scan)"]}
+    stale = e.get("_v", 1) < 3
+    if stale:
+        missing.append("profile fields (stored before profile data was collected)")
+    else:
+        if not e.get("description"):
+            missing.append("description")
+        if not e.get("websites"):
+            missing.append("website")
+        if not (e.get("twitter") or e.get("telegram") or e.get("discord_url")):
+            missing.append("socials")
+        if e.get("twitter_malformed"):
+            missing.append("valid X handle (CoinGecko lists a malformed one)")
+    cats = list(t.get("cg_categories") or [])
+    return {"name": t.get("name"), "symbol": t.get("symbol"), "description": e.get("description"), "websites": e.get("websites") or [],
+            "twitter": e.get("twitter"), "telegram": e.get("telegram"), "discord": e.get("discord_url"), "categories": cats,
+            "gt_score": e.get("gt_score"), "gt_verified": e.get("gt_verified"), "token_info": True, "missing": missing}
+
+
+def narrative_view(t: dict, narratives: list[dict]) -> dict:
+    ms = match_narratives(t, narratives)
+    if not ms:
+        return {"primary": None, "others": [], "siblings": [], "text": "Not part of any detected narrative in this scan (no sibling tokens found)."}
+    ms_sorted = sorted(ms, key=lambda n: (_kind(n["narrative"]), -n["score"]))
+    p = ms_sorted[0]
+    label, vtxt = _vel_text(p.get("velocity"))
+    sibs = [{"token": x.get("token"), "symbol": x["symbol"] + (f" (other mint …{x['token'][-4:]})" if x["symbol"] == t.get("symbol") and x.get("token") else ""),
+             "score": x["score"], "stage": x["stage"]}
+            for x in sorted(p.get("tokens") or [], key=lambda x: -x["score"]) if x.get("token") != t.get("token")][:4]
+    prim = {"name": p["narrative"], "rank": p["rank"], "of": p["of"], "score": p["score"], "members": p["members"],
+            "vol_h1": p["vol_h1"], "vol_accel": p["vol_accel"], "early_share": p.get("early_share"), "velocity": p.get("velocity"),
+            "label": label, "kind": ["curated theme", "CoinGecko category", "shared-word cluster"][_kind(p["narrative"])]}
+    others = [{"name": n["narrative"], "rank": n["rank"], "score": n["score"], "label": (_vel_text(n.get("velocity"))[0])} for n in ms_sorted[1:6]]
+    txt = (f"Strongest narrative: {p['narrative']} ({prim['kind']}), ranked #{p['rank']} of {p['of']} by score ({p['score']:.0f}), "
+           f"{p['members']} tokens, {money(p['vol_h1'])} volume in the last hour; {vtxt}.")
+    if sibs:
+        txt += " Siblings: " + ", ".join(f"{s['symbol']} ({s['score']:.0f}, {s['stage'].lower()})" for s in sibs) + "."
+    else:
+        txt += " No other tokens from this narrative are in the top list."
+    if others:
+        txt += " Also in: " + ", ".join(o["name"] for o in others) + "."
+    return {"primary": prim, "others": others, "siblings": sibs, "text": txt}
+
+
+def thesis_view(r: dict) -> dict:
+    """Adapt a scanner row (scan.py) to the flat shape build_thesis expects."""
+    return {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "score": r["sig"]["score"], "stage": r["sig"]["stage"],
+            "age_h": r["age_h"], "liq": r["liq"], "vol_h1": r["vol"]["h1"], "chg_h1": r["chg"]["h1"], "flags": r["sig"]["flags"],
+            "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {}, "themes": r.get("themes") or [],
+            "cg_categories": r.get("cg_categories") or [], "velocity": r.get("velocity")}
+
+
+def conviction(t: dict) -> tuple[str, list[str]]:
+    flags, e = t.get("flags") or [], t.get("enrich") or {}
+    score, stage = t["score"], t["stage"]
+    if "HONEYPOT" in flags:
+        return "AVOID", ["flagged as a possible honeypot"]
+    if "DUMPING" in flags:
+        return "AVOID", ["price fell 30%+ in the last hour"]
+    if stage == "FADING":
+        return "AVOID", ["stage is FADING (momentum dying)"]
+    lvl = 2 if score >= 60 else (1 if score >= 45 else 0)
+    basis = [f"score {score:.1f} ({'60 or more' if lvl == 2 else '45-59' if lvl == 1 else 'under 45'})"]
+    sev = [f for f in flags if f in CONV_SEVERE]
+    if sev:
+        lvl -= 1
+        basis.append("-1 for " + ", ".join(sev[:3]))
+    if len(sev) >= 3 or stage == "EXTENDED" or "OVEREXTENDED" in flags:
+        lvl -= 1
+        basis.append("-1 for " + ("3+ severe flags" if len(sev) >= 3 else "already extended"))
+    if e.get("top10_pct_ex_lp") is None and lvl > 1:
+        lvl = 1
+        basis.append("capped at MEDIUM because holder concentration is unknown")
+    return LEVELS[max(lvl, 0)], basis
+
+
+def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
+    """t: token, symbol, name, score, stage, age_h, liq, vol_h1, chg_h1, flags, metrics, enrich, themes, cg_categories, velocity.
+    narratives: this scan's narratives sorted by score (each with velocity and tokens), or None."""
+    m, e, flags = t.get("metrics") or {}, t.get("enrich") or {}, t.get("flags") or []
+    age_h = t.get("age_h") or 0
+    va = m.get("vol_accel_15m_vs_1h") if age_h >= 0.25 else None   # pace ratio is meaningless for a pool under 15 min old
+    b15, liq, sym = m.get("buy_ratio_15m"), t.get("liq"), t["symbol"]
+    prof, nv = profile_view(t), narrative_view(t, narratives or [])
+    prim = nv["primary"]
+    conv, basis = conviction(t)
+    tv = t.get("velocity")
+    t10 = e.get("top10_pct_ex_lp")
+
+    bull, bear, confirm, inval = [], [], [], []
+    # ---- bull case -----------------------------------------------------
+    if prim:
+        pl = prim["label"]
+        if pl == "RISING" or (prim["rank"] <= 3 and pl != "COOLING"):
+            bull.append(f"Narrative heat: {prim['name']} is #{prim['rank']} of {prim['of']} (score {prim['score']:.0f})"
+                        + ((" and just appeared on the board" if pl == "NEW" else f" and {pl.lower()}") if pl else "") + f", with {prim['members']} tokens and {money(prim['vol_h1'])} volume in the last hour.")
+    if t["stage"] in ("EARLY", "BUILDING"):
+        bull.append(f"Stage is {t['stage']}: " + ("young pool, accelerating, buyers in control." if t["stage"] == "EARLY" else "momentum is healthy."))
+    if va is not None and va >= 1.3:
+        bull.append(f"Volume acceleration: the last 15 minutes trade at {va:.1f}x the 1-hour volume pace.")
+    if b15 is not None and b15 >= 0.55:
+        bull.append(f"Buy pressure: {_pct(b15)} of the last 15 minutes of trades are buys.")
+    if t10 is not None and t10 <= 25:
+        bull.append(f"Holder spread: the top-10 non-LP holders own only {t10:.0f}%.")
+    if liq is not None and liq >= 25_000:
+        bull.append(f"Liquidity: {money(liq)}" + (" (deep enough for small paper-size entries)." if liq >= 50_000 else "."))
+    if tv and not tv.get("new") and (tv.get("score_delta") or 0) >= 3:
+        bull.append(f"Momentum in the score: {tv['score_delta']:+.0f} points versus 30 minutes ago.")
+    if e.get("gt_score") is not None and e["gt_score"] >= 60:
+        bull.append(f"GeckoTerminal trust score is {e['gt_score']:.0f}/100.")
+    if str(e.get("mint_authority")).lower() == "no" and str(e.get("freeze_authority")).lower() == "no":
+        bull.append("Mint and freeze authority are both disabled.")
+    if not bull:
+        bull.append("No strong bull factor stands out in the data right now.")
+
+    # ---- bear case / risks ---------------------------------------------
+    for f in sorted(flags, key=lambda f: SEVERE.index(f) if f in SEVERE else 99):
+        bear.append(f"{f}: {FLAG_TEXT.get(f, f)}.")
+    if t10 is not None and t10 > 25 and not any(f.startswith("HOLDER") for f in flags):
+        bear.append(f"Top-10 non-LP holders own {t10:.0f}%.")
+    if t10 is None and e:
+        bear.append("Holder concentration is unknown (CoinGecko has no holder percentages for this token yet).")
+    if not e:
+        bear.append("No CoinGecko token info for this token in the scan: authorities, holders and profile are unchecked.")
+    elif any(str(e.get(k)).lower() not in ("yes", "no") for k in ("mint_authority", "freeze_authority")):
+        bear.append("Mint or freeze authority status is unknown.")
+    if prim and prim["label"] == "COOLING":
+        bear.append(f"Its narrative ({prim['name']}) is cooling versus 30 minutes ago.")
+    if prim and prim["kind"] == "shared-word cluster":
+        bear.append(f"Its strongest narrative is only a word shared in token names ({prim['name']}), which is a weak theme.")
+    if not prim:
+        bear.append("No narrative tailwind: no sibling tokens were detected.")
+    if t["stage"] in ("EXTENDED", "FADING"):
+        bear.append(f"Stage is {t['stage']}: " + ("it has already run, so late entries carry poor risk/reward." if t["stage"] == "EXTENDED" else "momentum is dying."))
+    if (t.get("chg_h1") or 0) >= 100 and "OVEREXTENDED" not in flags:
+        bear.append(f"Price is already {t['chg_h1']:+.0f}% over 1 hour.")
+    if prof["token_info"] and e.get("_v", 1) >= 3 and not prof["websites"] and not (prof["twitter"] or prof["telegram"] or prof["discord"]):
+        bear.append("No website or social links are listed in CoinGecko token info.")
+    if age_h < 1 and "BRAND_NEW" not in flags:
+        bear.append(f"The pool is only {age(age_h)} old, so there is little history.")
+    bear.append("Onchain tokens like this can go to zero regardless of the score.")
+
+    # ---- confirm / invalidate (thresholds are Tailwind rules of thumb, anchored to today's numbers) ----
+    if va is not None:
+        confirm.append(f"15-minute volume stays at or above the 1-hour pace (now {va:.1f}x).")
+    if b15 is not None:
+        confirm.append(f"Buy share of recent trades stays above 50% (now {_pct(b15)}).")
+    if liq:
+        confirm.append(f"Liquidity holds above {money(liq*0.8)} (now {money(liq)}).")
+    if prim:
+        if prim["label"] == "COOLING":
+            confirm.append(f"{prim['name']} stops cooling: its score stops falling versus 30 minutes ago (now cooling).")
+        else:
+            confirm.append(f"{prim['name']} stays on the board and is not cooling" + (f" (now {prim['label'].lower()})." if prim["label"] else "."))
+    confirm.append(f"Score holds at {max(round(t['score'] - 10), 40)} or more (now {t['score']:.0f}).")
+    if t10 is None and e:
+        confirm.append("Holder data appears and the top-10 non-LP share is under 25%.")
+
+    if liq:
+        inval.append(f"Liquidity drops below {money(liq*0.6)} (60% of today's {money(liq)}), or is pulled in one scan.")
+    if va is not None:
+        inval.append(f"15-minute volume falls below half of its 1-hour pace (now {va:.1f}x).")
+    inval.append("Buy share drops under 45% and stays there for two scans.")
+    if prim:
+        inval.append(f"{prim['name']} " + ("keeps cooling" if prim["label"] == "COOLING" else "turns COOLING") + " (score down 5+ points in 30 minutes) or drops off the board.")
+    inval.append("Price falls 30%+ in an hour (the DUMPING flag), or a HONEYPOT / mint-authority flag appears.")
+    inval.append("Score falls below 40.")
+
+    # ---- one-liner -----------------------------------------------------
+    bits = [conv, t["stage"]]
+    if prim:
+        bits.append(f"{prim['name']} #{prim['rank']}/{prim['of']}" + (f" {prim['label']}" if prim["label"] else ""))
+    mom = []
+    if va is not None:
+        mom.append(f"{va:.1f}x vol pace")
+    if b15 is not None:
+        mom.append(f"{_pct(b15)} buys")
+    if mom:
+        bits.append(", ".join(mom))
+    bits.append("risks: " + ", ".join(flags[:2]) if flags else "no flags")
+
+    return {"token": t.get("token"), "symbol": sym, "headline": " · ".join(bits), "conviction": conv, "conviction_basis": basis,
+            "profile": prof, "narrative": nv, "bull": bull, "bear": bear, "confirm": confirm, "invalidate": inval,
+            "inputs": {"score": t["score"], "stage": t["stage"], "age_h": age_h, "liq": liq, "vol_accel_15m_vs_1h": va, "buy_ratio_15m": b15,
+                       "top10_pct_ex_lp": t10, "flags": flags},
+            "disclaimer": DISCLAIMER}
+
+
+def thesis_text(th: dict) -> str:
+    """Plain-text block (CLI --explain and the markdown report)."""
+    p = th["profile"]
+    L = [f"{th['symbol']}: {th['headline']}", f"  What it is: {p.get('name') or th['symbol']}"
+         + (f" - {p['description']}" if p.get("description") else " - no description in CoinGecko token info")
+         + (f" | {', '.join(p['websites'])}" if p.get("websites") else "")
+         + (f" | X @{p['twitter']}" if p.get("twitter") else "") + (f" | Telegram @{p['telegram']}" if p.get("telegram") else "")
+         + (f" | categories: {', '.join(p['categories'])}" if p.get("categories") else "")
+         + (f" | not available: {', '.join(p['missing'])}" if p.get("missing") else ""),
+         "  Narrative: " + th["narrative"]["text"],
+         f"  Conviction: {th['conviction']} ({'; '.join(th['conviction_basis'])})"]
+    for title, k in (("Bull case", "bull"), ("Bear case / risks", "bear"), ("Confirms", "confirm"), ("Invalidates", "invalidate")):
+        L.append(f"  {title}:")
+        L += [f"    - {x}" for x in th[k]]
+    return "\n".join(L)

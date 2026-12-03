@@ -76,9 +76,9 @@ def test_store_velocity_and_cache():
         # no history -> velocity None, never fabricated
         n_x = dict(n_old); st2 = Store(os.path.join(d, "empty.db")); st2.narrative_velocity(now, [n_x], 30)
         assert n_x["velocity"] is None
-        st.cache_put("tok", {"a": 1, "_v": 2}); assert st.cache_get("tok", 60) == {"a": 1, "_v": 2}
+        st.cache_put("tok", {"a": 1, "_v": 3}); assert st.cache_get("tok", 60) == {"a": 1, "_v": 3}
         st.cache_put("old", {"a": 1}); assert st.cache_get("old", 60) is None            # pre-v2 cache entries are ignored
-        st.cache_put("p", {"_partial": True, "_v": 2}); st.db.execute("UPDATE token_cache SET fetched=fetched-700 WHERE token='p'")
+        st.cache_put("p", {"_partial": True, "_v": 3}); st.db.execute("UPDATE token_cache SET fetched=fetched-700 WHERE token='p'")
         assert st.cache_get("p", 60) is None                                  # partial entries expire after 10 min
         assert st.stats()["scans"] == 1
 

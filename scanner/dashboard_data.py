@@ -4,6 +4,8 @@ from __future__ import annotations
 import json, os, time
 from .jupiter import swap_link
 from .explain import explain_signal, explain_narrative
+from .thesis import build_thesis
+from .enrich import profile
 from datetime import datetime, timezone
 
 _OHLCV_CACHE: dict[str, tuple[float, list]] = {}
@@ -26,6 +28,15 @@ def watcher_status(data_dir: str) -> dict:
         return {"running": False, "pid": None}
 
 
+def _scan_narratives(db, sid) -> list[dict]:
+    """Every narrative of a scan (sorted by score), with its member tokens; velocity is added by the caller."""
+    return [{"narrative": name, "score": score, "members": members, "vol_h1": vol, "vol_accel": accel,
+             "early_share": early, "top": _j(topj, []), "tokens": _j(mj, [])}
+            for name, score, members, vol, accel, early, topj, mj in db.execute(
+                "SELECT name, score, members, vol_h1, vol_accel, early_share, top, members_json FROM narratives "
+                "WHERE scan_id=? ORDER BY score DESC", (sid,))]
+
+
 def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     db = store.db
     sc = db.execute("SELECT id, ts, mode, tokens, api_calls FROM scans ORDER BY id DESC LIMIT 1").fetchone()
@@ -34,13 +45,9 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     sid, ts, mode, ntok, calls = sc
     now = datetime.fromisoformat(ts)
 
-    narr = []
-    for name, score, members, vol, accel, early, topj, mj in db.execute(
-            "SELECT name, score, members, vol_h1, vol_accel, early_share, top, members_json FROM narratives "
-            "WHERE scan_id=? ORDER BY score DESC LIMIT ?", (sid, top_narr)):
-        narr.append({"narrative": name, "score": score, "members": members, "vol_h1": vol, "vol_accel": accel,
-                     "early_share": early, "top": _j(topj, []), "tokens": _j(mj, [])})
-    hist = store.narrative_velocity(now, narr, lookback_min=lookback)
+    allnarr = _scan_narratives(db, sid)
+    hist = store.narrative_velocity(now, allnarr, lookback_min=lookback)
+    narr = allnarr[:top_narr]
 
     sigs = []
     for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
@@ -50,13 +57,15 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
                      "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
                      "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"),
-                     "chg": d.get("chg", {}), "fdv": d.get("fdv")})
+                     "chg": d.get("chg", {}), "fdv": d.get("fdv"), "cg_categories": d.get("cg_categories", [])})
     # token velocity
     rows = [{"token": s["token"], "sig": {"score": s["score"]}} for s in sigs]
     store.token_velocity(now, rows, lookback_min=lookback)
     for s, r in zip(sigs, rows):
         s["velocity"] = r["velocity"]
         s["summary"] = explain_signal(s)
+        th = build_thesis(s, allnarr)                 # full thesis is served by /api/token/<addr>; the table gets the one-liner
+        s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
     for n in narr:
         n["summary"] = explain_narrative(n)
 
@@ -85,17 +94,32 @@ def token_detail(store, client, token: str) -> dict:
     enrich = _j(cached[0], {}) if cached else {}
     if enrich.get("_v", 1) < 2:                      # stale cache from older semantics -> use what the scan stored
         enrich = d.get("enrich", {})
-    latest = db.execute("SELECT MAX(id) FROM scans").fetchone()[0]
-    in_narr = []
-    for name, score, mj in db.execute("SELECT name, score, members_json FROM narratives WHERE scan_id=?", (latest,)):
-        if any(t.get("token") == token for t in _j(mj, [])):
-            in_narr.append({"narrative": name, "score": score})
+    sid, flags = r[0], [f for f in (r[9] or "").split(",") if f]
+    ts = db.execute("SELECT ts FROM scans WHERE id=?", (sid,)).fetchone()[0]
+    now = datetime.fromisoformat(ts)
+    allnarr = _scan_narratives(db, sid)
+    store.narrative_velocity(now, allnarr)
+    in_narr = [{"narrative": n["narrative"], "score": n["score"]} for n in allnarr
+               if any(t.get("token") == token for t in n["tokens"])]
+    trow = [{"token": token, "sig": {"score": r[4]}}]
+    store.token_velocity(now, trow)
+    if enrich and enrich.get("_v", 1) < 3 and client is not None and getattr(client, "mode", "") != "coingecko-keyless":
+        try:                                           # stored before profile fields existed: fetch the profile live (1 call)
+            resp = client.token_info(token)
+            a = (resp or {}).get("data")
+            a = a[0] if isinstance(a, list) and a else a
+            a = a.get("attributes", {}) if isinstance(a, dict) else {}
+            if a:
+                enrich = {**enrich, **profile(a), "_v": 3}
+        except Exception:
+            pass
+    tv = {"token": token, "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
+          "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
+          "themes": d.get("themes", []), "cg_categories": d.get("cg_categories", []), "velocity": trow[0]["velocity"]}
     return {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
-            "vol_h1": r[7], "price": r[8], "flags": [f for f in (r[9] or "").split(",") if f], "age_h": r[11],
+            "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11],
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
-            "summary": explain_signal({"symbol": r[2], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
-                                       "chg_h1": (d.get("chg") or {}).get("h1"), "flags": [f for f in (r[9] or "").split(",") if f],
-                                       "metrics": d.get("metrics", {}), "enrich": enrich, "velocity": None}),
+            "summary": explain_signal(tv), "thesis": build_thesis(tv, allnarr),
             "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}
 
 

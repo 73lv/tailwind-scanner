@@ -42,7 +42,7 @@ class Store:
         if not r:
             return None
         data = json.loads(r[1])
-        if data.get("_v", 1) < 2:                     # written by older summarise() semantics
+        if data.get("_v", 1) < 3:                     # written by older summarise() semantics
             return None
         if data.get("_partial"):                      # incomplete (e.g. no holder data yet): retry after 10 min
             ttl_min = min(ttl_min, 10)
