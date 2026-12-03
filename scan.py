@@ -14,7 +14,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.collect import collect
 from scanner.scoring import score_pool
 from scanner.narratives import detect, score_narratives
-from scanner.themes import category_theme, ALL_THEMES
+from scanner.themes import category_theme, ALL_THEMES, assign as assign_themes
 from scanner import alerts
 from scanner.categories import fetch_categories, discovery_ids
 from scanner.enrich import enrich_rows
@@ -84,22 +84,13 @@ def run(args, store: Store, quiet=False):
         enrich_calls = enrich_rows(client, store, pool, top_n=args.enrich_top, log=log)      # spent on picks first
         pool.sort(key=mcap.rank_key, reverse=True)
 
-    narr = score_narratives(detect(pool))
+    assign_themes(pool)                                 # keyword + CoinGecko-category theme for every coin (Viral is decided later, from the story evidence)
     H = hints.current()                                 # optional read-only narrative feed (NARRATIVE_HINTS_PATH); None when unset
-    boosted = hints.boost_themes(narr, pool, H)         # active metas heat their themes (+5)
-    hist = store.narrative_velocity(now, narr, lookback_min=args.lookback)
-    store.token_velocity(now, pool, lookback_min=args.lookback)
-
-    for n in narr:
-        n["summary"] = explain_narrative(n)
     if keyed and not args.no_confirm:                   # off-chain confirmation: news / trending / social (cached, rate-limited, every source optional)
         confirm.confirm_rows(store, client, [r for r in pool if mcap.is_pick(r)], log=log)      # only picks are worth the source calls
     if H:
         for r in pool:
             hints.apply(r, H, now)                      # attaches r['hint']; a counted strong hint becomes one 'Narrative watch' confirmation source
-        hp = [r for r in pool if r.get("hint")]
-        log(f"  narrative hints ({os.path.basename(H.path or '')}): {len([r for r in hp if r['hint']['level'] == 'strong'])} strong (exact address), "
-            f"{len([r for r in hp if r['hint']['level'] == 'weak'])} weak (name / active meta), {len(H.metas)} active metas, {boosted} theme(s) heated")
     lore_stats = {}
     if not args.no_lore:                                # the coin-specific story: X post it cites, website, Jupiter / DexScreener profile (cached 6 h, top N only, no CoinGecko credits)
         order = {"low": 0, "mid": 1, "high": 2}                 # Low cap first (the main list), then Mid, then High; best score first inside a tier; unknown market cap is skipped
@@ -109,6 +100,23 @@ def run(args, store: Store, quiet=False):
     for r in pool:
         by_sym.setdefault(r["symbol"].upper(), []).append(r)
     comps = [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme")} for r in pool]
+    nvir = 0
+    for r in pool:                                      # Viral is decided from the story evidence (fresh catalyst + trending signals), not from the name
+        v = lore.assess(thesis_view(r), r.get("lore"), r.get("confirmation"), now, comps, copycats=len(by_sym[r["symbol"].upper()]) - 1)["viral"]
+        nvir += lore.apply_viral(r, v)
+    if nvir:
+        log(f"  viral: {nvir} coin(s) moved to the Viral theme (fresh catalyst + trending signals)")
+    comps = [{"symbol": r["symbol"], "cap": r.get("cap_usd"), "theme": r.get("theme")} for r in pool]
+    narr = score_narratives(detect(pool))
+    boosted = hints.boost_themes(narr, pool, H)         # active metas heat their themes (+5)
+    hist = store.narrative_velocity(now, narr, lookback_min=args.lookback)
+    store.token_velocity(now, pool, lookback_min=args.lookback)
+    for n in narr:
+        n["summary"] = explain_narrative(n)
+    if H:
+        hp = [r for r in pool if r.get("hint")]
+        log(f"  narrative hints ({os.path.basename(H.path or '')}): {len([r for r in hp if r['hint']['level'] == 'strong'])} strong (exact address), "
+            f"{len([r for r in hp if r['hint']['level'] == 'weak'])} weak (name / active meta), {len(H.metas)} active metas, {boosted} theme(s) heated")
     tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in narr}
     for r in pool:
         r["summary"] = explain_signal(signal_view(r))

@@ -14,7 +14,7 @@ def theme(name, sym="X", ids=None):
 
 
 def test_small_fixed_theme_list():
-    assert THEME_ORDER == ["Animal", "Tech / AI", "Politics / Celebrity", "Gaming", "Finance / DeFi"] and len(ALL_THEMES) == 6 and ALL_THEMES[-1] == OTHER
+    assert THEME_ORDER == ["Animal", "Tech / AI", "Politics / Celebrity", "Gaming", "Finance / DeFi", "Viral"] and len(ALL_THEMES) == 7 and ALL_THEMES[-1] == OTHER
     assert not {"Holiday / Seasonal", "Culture / Memes", "Gaming / Anime"} & set(ALL_THEMES)      # removed / renamed in v4
 
 

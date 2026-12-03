@@ -155,7 +155,7 @@ def lore_card(lv: dict | None) -> dict | None:
     th = lv.get("thesis") or {}
     return {"strength": lv["strength"], "label": lv["label"], "story": lv.get("story") or [], "play": th.get("play"), "why": (th.get("why") or [])[:2],
             "next": (th.get("next") or [])[:2], "kills": [k for k in (th.get("kills") or []) if not k.startswith(("Liquidity", "Price falls"))][:2],
-            "sources": [{"kind": x["kind"], "label": x["label"], "title": x["title"], "url": x["url"]} for x in (lv.get("sources") or []) if x.get("url")][:4]}
+            "sources": [{"kind": x["kind"], "label": x["label"], "title": x["title"], "url": x["url"]} for x in (lv.get("sources") or []) if x.get("url")][:5]}
 
 
 def make_card(v: dict, cfg: Config | None = None) -> dict:
@@ -251,11 +251,17 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L += [f"<b>Why:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
     elif trigger == "followup_confirmed":
         L += [f"<b>After {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
-    elif lv and lv.get("story"):                     # the coin-specific narrative: what it is, why now, who is driving it (from real, linked sources)
+    elif lv and lv.get("story"):                     # the coin-specific narrative: story first, then the play, why, what confirms it, what kills it; sources go last
         L.append(f"📖 <b>{_esc(lv['label'])}</b>")
         L += [f"<i>{_esc(_cut(x, 230))}</i>" for x in lv["story"][:3]]
         if lv.get("play") and lv["strength"] != "NONE":
             L.append(f"🎯 <b>Play:</b> {_esc(_cut(lv['play'], 200))}")
+            if lv.get("why"):
+                L.append(f"📈 <b>Why it can run:</b> {_esc(_cut(lv['why'][0], 160))}")
+            if lv.get("next"):
+                L.append(f"✅ <b>Confirms:</b> {_esc(_cut(lv['next'][0], 120))}")
+            if lv.get("kills"):
+                L.append(f"☠️ <b>Kills it:</b> {_esc(_cut(lv['kills'][0], 150))}")
     elif story:
         L.append(f"<i>{story}</i>")
     if cf["status"] == "CONFIRMED" and cf.get("names") and trigger not in ("followup_invalidated",):
@@ -264,8 +270,6 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
           + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]
     if trigger not in ("followup_invalidated", "followup_confirmed"):
         L.append(f"⚠️ <b>Risk:</b> {_esc(c.get('risk1') or c['bear1'])}")
-        if lv and lv.get("kills"):
-            L.append(f"☠️ <b>Kills it:</b> {_esc(_cut(lv['kills'][0], 150))}")
         if c.get("exit1"):
             L.append(f"🚪 <b>Exit:</b> {_esc(c['exit1'])}")
     L += ["", f"<code>{_esc(c['ca'])}</code>", f"<i>{DISCLAIMER} {ATTRIB}.</i>"]
@@ -274,8 +278,8 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
     rows = [[b for b in btn if b["url"]]]
     if lv and lv.get("sources") and trigger not in ("followup_invalidated", "followup_confirmed"):     # clickable proof for the narrative
         ic = {"post": "𝕏 ", "news": "📰 ", "trending": "📈 ", "site": "🌐 ", "watch": "👁 "}
-        rows.insert(0, [{"text": (ic.get(x["kind"], "🔗 ") + {"post": "post", "site": "website", "link": x["label"].split(" (")[0]}.get(x["kind"], x["label"].split(" (")[0]))[:26], "url": x["url"]}
-                        for x in lv["sources"][:3]])
+        rows.append([{"text": (ic.get(x["kind"], "🔗 ") + {"post": "post", "site": "website", "link": x["label"].split(" (")[0]}.get(x["kind"], x["label"].split(" (")[0]))[:26], "url": x["url"]}
+                        for x in lv["sources"][:4]])
     elif cf.get("links"):
         rows.append([{"text": ("📰 " if l.get("news") else "🔗 ") + l["text"][:24], "url": l["url"]} for l in cf["links"]])
     return {"text": "\n".join(L), "parse_mode": "HTML", "buttons": rows}

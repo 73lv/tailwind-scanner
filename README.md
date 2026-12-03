@@ -101,9 +101,10 @@ launchpad / generic categories (`pump-fun`, `*-launchpad`, `solana-meme`, ...) c
 | **Politics / Celebrity** | trump, maga, biden, elon, election, president, mrbeast, kanye, epstein...; categories `donald-trump`, `us-presidential-election-*`, `celebrity`, `influencer` |
 | **Gaming** | game, gaming, gamefi, pixel, pokemon, mario, minecraft, roblox, esport, gta...; categories `gaming`, `gamefi`, `pokemon-themed`, `metaverse` (anime-only names stay unthemed) |
 | **Finance / DeFi** | defi, swap, yield, stake, perp, rwa, stock, stonk, xstock, securities, treasury, gold, kamino, jupiter...; categories `defi`, `commodities`, `stock-paired-tokens`, `prestocks`, `wall-street-bets` |
+| **Viral** | decided from the story evidence, never the name: a fresh catalyst (an X post or news headline under 48h old, or a Narrative-watch ping) **plus** trending signals (CoinGecko trending, 2+ fresh headlines, news about what the name references, a DexScreener boost, holders +50% in an hour, high organic trading, 2+ copycats of the same thing). An unthemed coin moves to Viral with one signal, a coin with a keyword theme needs two. |
 | **Other / Unthemed** | nothing matched. It is a bucket, never ranked as a narrative |
 
-Holiday / Seasonal and Culture / Memes were removed (their coins re-classify into one of the five themes or the unthemed bucket) and Gaming / Anime became **Gaming**; stored scans and alert history are re-mapped on first run. The full word lists live in `scanner/themes.py` (`WORDS`, `CAT_RX`). History: older scans stored name/word-cluster narratives, so the first run remaps every stored scan to themes from its stored signals
+Holiday / Seasonal and Culture / Memes were removed (their coins re-classify into one of the themes or the unthemed bucket) and Gaming / Anime became **Gaming**; stored scans and alert history are re-mapped on first run. The full word lists live in `scanner/themes.py` (`WORDS`, `CAT_RX`). History: older scans stored name/word-cluster narratives, so the first run remaps every stored scan to themes from its stored signals
 (original rows are kept in table `narratives_v1`), which keeps velocity comparisons valid. Bump `themes.VERSION` to re-map after editing the lists.
 
 ## The edge: a real narrative and thesis for every coin
@@ -115,6 +116,7 @@ In memecoins the story is the edge, so Tailwind reads the evidence for each coin
 - **Narrative strength**: **Strong** (fresh catalyst + 2 independent sources), **Emerging** (a catalyst exists), **Thin** (links but no catalyst), **No clear story**. Scored from catalyst freshness, independent sources, social presence and ties to a live trend; the dashboard's "Why this rating" lists every point.
 - **Used heavily**: rank +25 / +12 / -3 / -30; conviction is capped (no story = Weak, thin = Watch) and a strong story lifts it; coins with no story are hidden by default (tick *Show coins with no story*), never "hot", and never alerted.
 - **Meme-native thesis**: the one-line play ("$X is riding @author's post, launched 6 min after it"), why it can run (organic attention, timing, holders, real comparables from the same scan), what must happen next (market cap, volume and holder levels, follow-through) and what kills it (liquidity and price levels, dev dump or serial launcher, story fade, copycats).
+- Every contract address has a one-tap **Copy** button (dashboard rows and coin detail; always copies the full address, Clipboard API with a textarea fallback for http / older browsers, a "Copied" toast) and sits in a tap-to-copy code span in Telegram alerts.
 - Clickable source links sit under every coin on the dashboard and as buttons on the Telegram alert.
 
 ## Coin narrative: the story of each coin (and how it is confirmed)

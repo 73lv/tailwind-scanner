@@ -11,7 +11,9 @@ import re
 
 VERSION = 4          # bump when keywords or mappings change: stored narrative history is then re-computed from stored signals
 OTHER = "Other / Unthemed"
-THEME_ORDER = ["Animal", "Tech / AI", "Politics / Celebrity", "Gaming", "Finance / DeFi"]
+KEYWORD_THEMES = ["Animal", "Tech / AI", "Politics / Celebrity", "Gaming", "Finance / DeFi"]      # decided from the name and CoinGecko categories
+VIRAL = "Viral"                                                                                      # decided from the story evidence (scanner/lore.py), never from the name
+THEME_ORDER = KEYWORD_THEMES + [VIRAL]
 REMOVED = {"Holiday / Seasonal", "Culture / Memes"}      # dropped in v4: their coins re-classify into a remaining theme or OTHER
 RENAMED = {"Gaming / Anime": "Gaming"}
 ALL_THEMES = THEME_ORDER + [OTHER]
@@ -22,6 +24,7 @@ INFO = {
     "Politics / Celebrity": "politicians, elections, celebrities and influencers",
     "Gaming": "games, GameFi, esports and gaming characters (anime-only names are unthemed)",
     "Finance / DeFi": "DeFi, tokenized stocks / commodities, RWA, perps, staking, yield",
+    VIRAL: "coins born from a viral moment: a viral post or video, a meme going around, breaking news, a celebrity moment, an internet trend (needs a fresh catalyst plus trending signals)",
     OTHER: "no keyword or mapped category matched, so it is shown without a narrative",
 }
 
@@ -76,7 +79,7 @@ def category_theme(cat_id: str | None, name: str | None = None) -> str | None:
     for k in (_slug(cat_id), _slug(name)):
         if not k or IGNORED_CATEGORY.search(k):
             continue
-        for t in THEME_ORDER:
+        for t in KEYWORD_THEMES:
             if CAT_RX[t].search(k):
                 return t
     return None
@@ -87,7 +90,7 @@ def classify(name: str | None, symbol: str | None, category_ids=None, category_n
     text = f"{name or ''} {symbol or ''}"
     pts: dict[str, int] = {}
     ev: dict[str, list[str]] = {}
-    for t in THEME_ORDER:
+    for t in KEYWORD_THEMES:
         hits = sorted({m.group(0).lower() for m in NAME_RX[t].finditer(text)})
         if hits:
             pts[t] = 2 * len(hits) + 2 * sum(1 for h in hits if " " in h)        # a matched phrase ('doge gov') counts double
@@ -100,7 +103,7 @@ def classify(name: str | None, symbol: str | None, category_ids=None, category_n
             ev.setdefault(t, []).append(f"CoinGecko category {names[i] if i < len(names) else ids[i]}")
     if not pts:
         return {"theme": OTHER, "scores": {}, "evidence": []}
-    best = max(THEME_ORDER, key=lambda t: (pts.get(t, 0), -THEME_ORDER.index(t)))
+    best = max(KEYWORD_THEMES, key=lambda t: (pts.get(t, 0), -KEYWORD_THEMES.index(t)))
     return {"theme": best, "scores": pts, "evidence": ev[best]}
 
 

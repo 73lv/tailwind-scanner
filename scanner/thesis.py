@@ -99,7 +99,7 @@ def thesis_view(r: dict) -> dict:
             "cg_categories": r.get("cg_categories") or [], "velocity": r.get("velocity"),
             "confirmation": r.get("confirmation"), "hint": r.get("hint"), "price": r.get("price_usd"), "fdv": r.get("fdv"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"),
             "cap_status": r.get("cap_status"), "sources": r.get("sources"), "n_pools": r.get("n_pools"),
-            "narr_strength": r.get("narr_strength")}
+            "narr_strength": r.get("narr_strength"), "pool": r.get("pool")}
 
 
 def conviction(t: dict) -> tuple[str, list[str]]:

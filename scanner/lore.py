@@ -23,6 +23,7 @@ import html, ipaddress, json, os, re, socket, threading, time, urllib.parse, url
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from . import mcap as mc
+from .themes import OTHER, VIRAL
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
 VERSION = 1
@@ -445,10 +446,11 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     site_title = (site or {}).get("title")
     if desc and len(desc) >= 40:
         pts += 10; parts.append("it has a written description (+10)")
-        sources.append({"kind": "profile", "label": "Token description (GeckoTerminal)", "title": _q(desc, 140), "url": None, "ago": None})
+        sources.append({"kind": "profile", "label": "GeckoTerminal", "title": "token page and chart (the description counts as evidence only)",
+                        "url": f"https://www.geckoterminal.com/solana/pools/{t['pool']}" if t.get("pool") else None, "ago": None})
     if site and (site_desc or (site_title and re.search(re.escape(sym) + "|" + re.escape(name.split()[0]) if name else sym, site_title, re.I))):
         indep.add("site"); pts += 9; parts.append(f"its website says what it is ({site['host']}) (+9)")
-        sources.append({"kind": "site", "label": f"Website {site['host']}", "title": _q(site_desc or site_title, 140), "url": site["url"], "ago": None})
+        sources.append({"kind": "site", "label": f"Website {site['host']}", "title": "the project's own site (evidence only)", "url": site["url"], "ago": None})
     elif links["website"]:
         pts += 4; parts.append("it lists a website (+4)")
         u = links["website"][0]
@@ -478,22 +480,59 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     if hint_risk and strength in ("STRONG", "EMERGING"):
         strength = "THIN"
 
+    # ---- Viral: born from a trending moment. Needs a fresh catalyst AND trending signals; a name keyword never decides it ---------
+    def _age(x):
+        d_ = _dt(x.get("ts"))
+        return (now - d_).total_seconds() / 3600 if d_ else None
+    cat_fresh = []
+    if tw and tw["age_h"] is not None and tw["age_h"] <= 48:
+        cat_fresh.append(f"a post by {tw['author']} {tw['ago']}")
+    if nw and nw["age_h"] is not None and nw["age_h"] <= 48:
+        cat_fresh.append(f"a {nw.get('source') or 'news'} headline {nw.get('ago') or ''}".strip())
+    watch_on = bool(h and h.get("level") == "strong" and h.get("confirms") and not hint_risk and not h.get("faded"))
+    if watch_on:
+        cat_fresh.append("a Narrative watch ping")
+    trend = []
+    if "trending" in indep:
+        trend.append("CoinGecko trending")
+    n_fresh = len([n_ for n_ in news if n_["age_h"] is not None and n_["age_h"] <= 48])
+    if n_fresh >= 2:
+        trend.append(f"{n_fresh} fresh headlines")
+    if any((_age(c_) or 99) <= 24 for c_ in ctx_news):
+        trend.append("news in the last 24h about what the name references")
+    if dex.get("boosts"):
+        trend.append("DexScreener boost (paid, so only a weak signal)")
+    hc_ = jup.get("holder_change_1h")
+    if hc_ is not None and 50 <= hc_ <= 500 and (t.get("age_h") or 0) >= 2:
+        trend.append(f"holders +{hc_:.0f}% in an hour")
+    if jup.get("organic_label") == "high":
+        trend.append("high organic trading (Jupiter)")
+    if copycats >= 2:
+        trend.append(f"{copycats} copycats launched on the same thing")
+    if watch_on:
+        trend.append("tracked by Narrative watch")
+    is_viral = bool(cat_fresh and trend and not hint_risk and strength != "NONE")
+    viral = {"is": is_viral, "signals": trend if is_viral else [], "catalyst": cat_fresh[:2] if is_viral else [],
+             "reason": ("Viral moment: " + " and ".join(cat_fresh[:2]) + ", plus " + ", ".join(trend[:3])) if is_viral else ""}
+    if is_viral:
+        parts.append("viral moment: " + viral["reason"].removeprefix("Viral moment: "))
+
     # ---- the narrative sentences ------------------------------------------------------------------------------------------
     cg = None
     from .coinstory import concept_of
     cw = concept_of(name, sym)
     what = catalyst = drivers = None
-    if desc and len(desc) >= 40:
-        what = "Its token page says: " + _q(_first_sentence(desc, 180), 190)
-    elif site_desc:
-        what = f"Its website ({site['host']}) says: {_q(site_desc, 170)}"
-    elif h and h.get("story") and not hint_risk and h.get("level") == "strong":
-        what = f"Narrative watch: {_first_sentence(h['story'], 170)}"
-    if not what:
-        lp = (jup.get("launchpad") or "").replace(".fun", ".fun")
-        what = (f"A {lp} meme coin" if lp else "A Solana meme coin") + f" named {name}" + (f", {_age_txt(t.get('age_h'))} old" if t.get("age_h") is not None else "") + "."
-        if cw and not tw:
-            what += f" The name points to {cw['phrase']} (a guess from the name: the project has not said)."
+    # The 'what' is written in our own words from facts (name, age, launchpad, theme, a concept read from the name / the project's own text).
+    # Token-page and website descriptions are evidence only: they count for the rating and sit in the sources, they are never pasted into the narrative.
+    ref = cw or concept_of(" ".join(x for x in (desc, site_desc) if x), sym)
+    lp = jup.get("launchpad")
+    th_ = t.get("theme")
+    what = (f"{name} is a {_age_txt(t['age_h'])}-old " if t.get("age_h") is not None else f"{name} is a ") + (f"{lp} " if lp else "") + "meme coin"
+    if ref:
+        what += f" that reads as a nod to {ref['phrase']}"
+    if th_ and not re.match(r"other|unthemed", th_, re.I):
+        what += f", trading in the {th_} theme"
+    what += "."
     if tw:
         if fresh_tw:
             catalyst = f"Why now: it cites a post by {tw['author']} from {tw['ago']}: {_q(tw['text'], 170)}"
@@ -502,7 +541,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     elif nw:
         catalyst = f"Why now: {_q(nw['title'], 150)} ({nw.get('source') or 'news'}, {nw.get('ago') or 'recent'})."
     elif h and h.get("story") and not hint_risk and not h.get("faded") and h.get("level") == "strong":
-        catalyst = f"Why now: {_first_sentence(h['story'], 170)} (Narrative watch)."
+        catalyst = f"Why now: {_first_sentence(h['story'], 170)}"
     elif h and h.get("story") and not hint_risk and not h.get("faded") and h.get("level") == "weak":
         catalyst = f"Possible tie, by name only and unconfirmed: {_first_sentence(h['story'], 150)}"
     elif ctx_news:
@@ -547,9 +586,11 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     # ---- the thesis -------------------------------------------------------------------------------------------------------
     cap, liq, v1 = t.get("cap_usd"), t.get("liq"), t.get("vol_h1")
     th = _thesis(t, rec, jup, tw, fresh_tw, nw, h, hint_risk, strength, cw, comps or [], copycats, cap, liq, v1, now, tweets)
+    if is_viral:
+        th["why"] = [viral["reason"] + "."] + th["why"]
     return {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
             "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
-            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend}
+            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "viral": viral}
 
 
 def _comps(t: dict, comps: list[dict], cap) -> list[dict]:
@@ -639,3 +680,16 @@ def _thesis(t, rec, jup, tw, fresh_tw, nw, h, hint_risk, strength, cw, comps, co
     if copycats:
         kills.append(f"Copycats split the attention ({copycats} with the same name in today's scan).")
     return {"play": play, "why": why[:5], "next": nxt[:4], "kills": kills[:5], "comps": cs}
+
+
+def apply_viral(r: dict, v: dict | None) -> int:
+    """Move a coin to the Viral theme when its story evidence says so. A coin with a keyword theme only moves with 2+ trending signals; an unthemed
+    coin moves with one. Works on scanner rows and dashboard rows alike. -> 1 when the theme changed."""
+    if not v or not v.get("is") or r.get("theme") == VIRAL:
+        return 0
+    cur = r.get("theme")
+    if cur not in (None, OTHER) and len(v.get("signals") or []) < 2:
+        return 0
+    r["keyword_theme"] = cur
+    r["theme"], r["themes"], r["theme_evidence"] = VIRAL, [VIRAL], [v["reason"]]
+    return 1

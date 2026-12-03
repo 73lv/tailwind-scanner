@@ -133,6 +133,18 @@ def test_links_and_a_description_without_a_catalyst_are_thin():
     assert "no confirmed catalyst" in a["thesis"]["play"]
 
 
+def test_narrative_is_in_our_own_words_and_never_pastes_a_token_page_or_site_description():
+    rec, _ = gathered()
+    desc = "The pump.fun launchpad secured by Winternitz signatures. Quantum safe memes for everyone, forever."
+    a = lore.assess(T(enrich={"description": desc}, theme="Tech / AI"), rec, None, NOW)
+    text = " ".join(a["story"] + [a["thesis"]["play"]] + a["thesis"]["why"] + a["thesis"]["next"] + a["thesis"]["kills"])
+    for bad in ("Winternitz", "Quantum safe memes", "The cat that survives Q-day", "Token page", "token page", "Website:", "According to", "site says", "page says"):
+        assert bad not in text, bad
+    assert a["story"][0].startswith("Post-Quantum Cat is a 9h-old pump.fun meme coin") and not a["story"][0].startswith(("Its ", "Website"))
+    assert a["thesis"]["play"].startswith("$PQC is riding")                                    # the play opens the thesis
+    assert [s["kind"] for s in a["sources"]].count("profile") == 1 and all(s["title"] != desc for s in a["sources"])      # descriptions are evidence only
+
+
 def test_nothing_found_says_no_clear_story_and_sinks():
     a = lore.assess(T(), None, None, NOW)
     assert a["strength"] == "NONE" and not a["has_story"] and a["story"][0].startswith("No clear story found")
@@ -142,7 +154,7 @@ def test_nothing_found_says_no_clear_story_and_sinks():
     none = plain.rank_score(50, "BUILDING", "MEDIUM", "UNCONFIRMED", "under", 0.0, "NONE")
     assert good - none == 55 and not plain.hot_now(80, "EARLY", "MEDIUM", "NONE") and plain.hot_now(80, "EARLY", "MEDIUM", "THIN")
     nm = lore.assess(T(name="Santa Claus", symbol="XMAS"), None, None, NOW)
-    assert nm["strength"] == "NONE" and any("guess" in x for x in nm["story"])                       # a name guess is labelled, and does not make a story
+    assert nm["strength"] == "NONE" and any("nod to" in x for x in nm["story"]) and not any("page says" in x or "site says" in x for x in nm["story"])                       # a name guess is labelled, and does not make a story
 
 
 def test_hints_only_count_when_they_name_the_coin():
@@ -166,7 +178,7 @@ def test_thesis_has_a_play_why_next_and_kill_levels_from_real_numbers():
     assert any("$90K" in x for x in th["next"]) and any("$30K" in x for x in th["kills"]) and any("$36K" in x for x in th["kills"])
     assert any("12 tokens" in x for x in th["kills"])                                                 # serial launcher, from the Jupiter audit
     assert any("organic" in x for x in th["why"]) and any("holders" in x for x in th["why"])
-    assert len(th["why"]) <= 5 and len(th["next"]) <= 4 and len(th["kills"]) <= 5
+    assert len(th["why"]) <= 6 and len(th["next"]) <= 4 and len(th["kills"]) <= 5
 
 
 def test_story_caps_conviction():
@@ -230,9 +242,12 @@ def test_telegram_alert_shows_the_narrative_the_play_and_clickable_sources():
          "vol": {"h1": 20000.0, "h6": 40000.0}, "metrics": {}, "enrich": {"holder_count": 900}, "thesis": th, "narrative": None, "lore": lv, "cap_usd": 60000.0, "cap_kind": "MCap", "cap_status": "early"}
     card = alerts.make_card(v)
     m = alerts.telegram_message(card, "new_cross")
-    assert "📖 <b>" in m["text"] and "Watcher Guru" in m["text"] and "🎯 <b>Play:</b>" in m["text"] and "☠️ <b>Kills it:</b>" in m["text"]
-    first = m["buttons"][0]
-    assert first[0]["url"] == TURL and first[0]["text"].startswith("𝕏") and all(b["url"].startswith("http") for b in first)
+    assert "📖 <b>" in m["text"] and "Watcher Guru" in m["text"] and "🎯 <b>Play:</b>" in m["text"] and "☠️ <b>Kills it:</b>" in m["text"] and "📈 <b>Why it can run:</b>" in m["text"] and "✅ <b>Confirms:</b>" in m["text"]
+    t = m["text"]
+    assert t.index("📖") < t.index("🎯") < t.index("📈") < t.index("✅") < t.index("☠️") < t.index("<code>")          # story, play, why, confirms, kills, then the CA
+    assert "says" not in t.split("🎯")[0].replace("No clear story found: no description, no post, no news and no feed hint says", "") and "Token page" not in t
+    first = m["buttons"][-1]                                                                           # the sources are the last button row
+    assert m["buttons"][0][0]["text"] == "Chart" and first[0]["url"] == TURL and first[0]["text"].startswith("𝕏") and all(b["url"].startswith("http") for b in first)
     assert len(m["text"]) < 3500 and card["lore"]["sources"][0]["url"] == TURL
 
 

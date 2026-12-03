@@ -178,6 +178,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         hn.apply(s, H, now)                               # optional narrative feed: s['hint'], and a counted strong hint becomes a 'Narrative watch' source
         conf = s["confirmation"]
         lv = _lore_for(store, s, conf, now, comps, len(_copycats(db, sid, s["symbol"], s["token"])), tlab.get(s.get("theme")))
+        lore_mod.apply_viral(s, lv["viral"])                          # Viral theme: fresh catalyst + trending signals
         s["narr_strength"], s["lore_view"] = lv["strength"], lv       # the story is the edge: it caps conviction, feeds the rank and hides coins with no story
         s["confirmation"] = {"status": (conf or {}).get("status") or "UNKNOWN", "count": (conf or {}).get("count", 0)}
         th = build_thesis({**s, "confirmation": conf}, allnarr)   # full thesis + narrative are served by /api/token/<addr>; the table gets the one-liners
@@ -258,7 +259,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
         except Exception:
             conf = None
     cap_v, cap_k = mc.of_detail(d)
-    tv = {"token": token, "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
+    tv = {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
           "price": r[8], "fdv": d.get("fdv"), "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": mc.status(cap_v), "cap_tier": mc.tier(cap_v), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,
           "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
           "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "image": d.get("image"), "velocity": trow[0]["velocity"]}
@@ -276,6 +277,8 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in allnarr}
     lv = _lore_for(store, tv, conf, now, comps, len(_copycats(db, sid, r[2], token)), tlab.get(c["theme"]), rec=rec or {})
     tv["narr_strength"] = lv["strength"]
+    if lore_mod.apply_viral(tv, lv["viral"]):
+        c = {**c, "theme": tv["theme"], "evidence": tv["theme_evidence"]}
     nv_, th_ = _story(store, tv, allnarr, sid, now, conf), build_thesis(tv, allnarr)
     lv["thesis"]["conviction"] = th_["conviction"]
     lv["thesis"]["conviction_basis"] = th_["conviction_basis"]

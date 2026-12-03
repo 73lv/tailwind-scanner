@@ -77,9 +77,12 @@ a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius
 .UNCONFIRMED,.UNKNOWN,.STEADY,.MATURE{background:var(--grey-bg);color:var(--mut)}.dry{background:rgba(124,77,255,.14);color:#7c4dff}
 .star{background:none;border:0;color:var(--mut);opacity:.6;font-size:20px;cursor:pointer;padding:0;line-height:1}.star.on{color:#f5b301;opacity:1}.star:hover{color:#f5b301;opacity:1}
 .ca{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.cpy{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:30px;min-width:30px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cpy.done{background:var(--g)!important;color:var(--gt)!important;border-color:var(--g)!important}.cpy.fail{border-color:var(--bad)!important;color:var(--bad)!important}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--txt);color:var(--bg,#fff);padding:9px 16px;border-radius:99px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:90vw;text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
 .ca button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:1px 8px;font-size:11px;cursor:pointer}.ca button:hover{border-color:var(--g)}
 .cafull{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:var(--txt);background:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:10px 0;display:flex;gap:8px;align-items:center}
-.cafull button{flex:none;background:var(--g);color:var(--gt);border:0;border-radius:6px;padding:3px 10px;font-weight:700;font-size:11px;cursor:pointer}
+.cafull .addr{user-select:all;-webkit-user-select:all}.cafull button{flex:none;background:var(--g);color:var(--gt);border:0;border-radius:8px;padding:6px 12px;font-weight:700;font-size:11px;cursor:pointer}
 .btn{background:var(--g);color:var(--gt);border:0;border-radius:9px;padding:8px 14px;font-weight:700;cursor:pointer}.btn:hover{background:var(--g2)}.btn.sec{background:var(--panel);color:var(--txt);border:1px solid var(--line);margin:0;padding:8px 14px;border-radius:9px}.btn.sec:hover{background:var(--hov)}.btn:disabled{opacity:.5;cursor:wait}
 .more{display:block;width:100%;margin:14px 0 0;padding:10px;border:1px dashed var(--line);border-radius:var(--r);background:none;color:var(--mut);cursor:pointer}.more:hover{color:var(--txt);border-color:var(--g)}
 .empty{padding:44px 20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:var(--r);background:var(--panel2)}
@@ -204,11 +207,17 @@ function toggleStar(ev){ev.stopPropagation();const b=ev.currentTarget,ca=b.datas
 
 /* ---------- copy CA ---------- */
 function shortCA(c){return c&&c.length>12?c.slice(0,4)+"…"+c.slice(-4):(c||"")}
-async function copyCA(ev,ca){ev.stopPropagation();const b=ev.currentTarget;let ok=true;
-  try{await navigator.clipboard.writeText(ca)}catch(e){const t=document.createElement("textarea");t.value=ca;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(x){ok=false}t.remove()}
-  const o=b.textContent;b.textContent=ok?"copied":"copy failed";setTimeout(()=>b.textContent=o,1200)}
-const caShort=ca=>ca?`<span class="ca" title="${esc(ca)}">${esc(shortCA(ca))}<button onclick="copyCA(event,'${esc(ca)}')">copy</button></span>`:"";
-const caFull=ca=>ca?`<div class="cafull"><span><span class="mut">Contract address (CA)</span><br><span>${esc(ca)}</span></span><button onclick="copyCA(event,'${esc(ca)}')">copy</button></div>`:"";
+function legacyCopy(text){const t=document.createElement("textarea");t.value=text;t.setAttribute("readonly","");t.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";   /* 16px: iOS does not zoom or refuse */
+  document.body.appendChild(t);t.focus({preventScroll:true});t.select();try{t.setSelectionRange(0,text.length)}catch(e){}let ok=false;try{ok=document.execCommand("copy")}catch(e){}t.remove();return ok}
+async function copyText(text){if(navigator.clipboard&&window.isSecureContext){try{await navigator.clipboard.writeText(text);return true}catch(e){}}return legacyCopy(text)}   /* HTTPS clipboard API, else the old textarea route (http, older browsers, in-app browsers) */
+let _toast;function toast(msg){let t=$("#toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.appendChild(t)}t.textContent=msg;t.classList.add("on");clearTimeout(_toast);_toast=setTimeout(()=>t.classList.remove("on"),1800)}
+/* always copies the FULL address from data-ca, never the shortened text on screen */
+async function copyCA(ev){ev.stopPropagation();ev.preventDefault();const b=ev.currentTarget,ca=b.dataset.ca,ok=await copyText(ca);const o=b.dataset.lab||b.innerHTML;b.dataset.lab=o;
+  b.classList.remove("done","fail");b.classList.add(ok?"done":"fail");b.innerHTML=ok?"✓ Copied":"✕ Failed";toast(ok?`Copied ${shortCA(ca)}`:"Could not copy. Press and hold the address to copy it.");
+  clearTimeout(b._t);b._t=setTimeout(()=>{b.innerHTML=o;b.classList.remove("done","fail")},1400)}
+const CPY=ca=>`<button class="cpy" data-ca="${esc(ca)}" onclick="copyCA(event)" aria-label="Copy contract address" title="Copy the full contract address">⧉ Copy</button>`;
+const caShort=ca=>ca?`<span class="ca" title="${esc(ca)}">${esc(shortCA(ca))}${CPY(ca)}</span>`:"";
+const caFull=ca=>ca?`<div class="cafull"><span><span class="mut">Contract address (CA)</span><br><span class="addr">${esc(ca)}</span></span>${CPY(ca)}</div>`:"";
 
 /* ---------- loading ---------- */
 async function load(){
@@ -240,7 +249,7 @@ function heatStrip(){if(!ROT)return `<div class="mut">Loading…</div>`;if(ROT.e
     <div class="strip" style="grid-template-columns:repeat(${N},1fr)">${t.deltas.map((d,i)=>`<i style="background:${col(d)}" title="${esc(t.name)} · ${lagos(ROT.ts[i])} Lagos · score ${t.scores[i]==null?"-":t.scores[i].toFixed(1)}"></i>`).join("")}</div>
     <div>${t.label?`<span class="badge ${t.label}">${THW[t.label]||t.label}</span>`:`<span class="mut" style="font-size:12px">collecting</span>`}</div></div>`});
   return h+`<div class="legend"><span>${lagos(ROT.ts[0])}</span><span class="sp"></span><i style="background:rgba(239,68,68,.9)"></i>cooling<i style="background:var(--flat)"></i>flat<i style="background:rgba(34,197,94,.9)"></i>heating up<span class="sp"></span><span>${lagos(ROT.ts[N-1])} Lagos</span></div></div>`}
-const THEME_LIST=["Animal","Tech / AI","Finance / DeFi","Gaming","Politics / Celebrity"];   /* static: always selectable, even before the first scan */
+const THEME_LIST=["Animal","Tech / AI","Finance / DeFi","Gaming","Politics / Celebrity","Viral"];   /* static: always selectable, even before the first scan */
 function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).filter(t=>!THEME_LIST.includes(t))];if(S.theme&&!th.includes(S.theme))th.push(S.theme);const nw=Object.keys(WL()).length,cp=(DATA&&DATA.cap)||{};
   $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
    `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]||0})</option>`).join("")}</select>`;
@@ -298,18 +307,18 @@ function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Bo
 function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.ago?" · "+esc(x.ago):""}${x.paid?" · paid, not proof":""}</span></li>`}
 function narrativeBlock(d){const L=d.lore,k=d.card||{},p=d.plain||{story:[],why:[]};
   if(!L)return `<div class="sec story"><h3>The story</h3>${ul(p.story)}</div><div class="sec why"><h3>Why it could run</h3>${ul(p.why)}</div><div class="sec exit"><h3>When to get out</h3>${ul(p.exit)}</div>`;
-  const T=L.thesis||{},srcs=(L.sources||[]),links=profLinks((d.thesis||{}).profile);
+  const T=L.thesis||{};
   const li=a=>(a||[]).length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<div class="mut" style="font-size:13.5px">Nothing found.</div>`;
-  const srow=x=>{const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(x.title)} ↗</a>`:esc(x.title)}${x.ago?` <span class="mut">· ${esc(x.ago)}</span>`:""}</li>`};
+  /* order: narrative, the play, why it can run, what must happen next, what kills it, conviction. Sources come last (loreSources). */
   return `<div class="sec nr"><h3>Narrative <span class="badge ST-${esc(L.strength)}" style="margin-left:6px;text-transform:none;letter-spacing:0">${esc(L.label)}</span></h3>
-   ${(L.story||[]).map(x=>`<div class="nl">${esc(x)}</div>`).join("")}
-   ${srcs.length?`<h4>Sources (click to check)</h4><ul>${srcs.map(srow).join("")}</ul>`:`<div class="mut" style="font-size:13px;margin-top:6px">No sources found: nothing was invented to fill the gap.</div>`}
-   ${links.length?`<div style="margin-top:6px;font-size:13.5px">${links.join(" · ")}</div>`:""}
-   ${Object.keys(L.failed||{}).length?`<div class="mut" style="font-size:12px;margin-top:6px">Could not reach: ${Object.entries(L.failed).map(([k,v])=>esc(k.replace("_"," ")+" ("+v+")")).join(", ")}. It is retried on the next scans, so the rating can improve.</div>`:""}
-   <details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why this rating (${L.points} points)</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details></div>
+   ${(L.story||[]).map(x=>`<div class="nl">${esc(x)}</div>`).join("")}</div>
   <div class="sec th"><h3>Thesis</h3><div class="play">${esc(T.play||"")}</div>
    <h4>Why it can run</h4>${li(T.why)}<h4>What must happen next</h4>${li(T.next)}<h4>What kills it</h4>${li(T.kills)}
    <h4>Conviction</h4><div style="font-size:14px"><b>${esc(k.conviction||"")}</b> <span class="mut">· ${esc((((d.thesis||{}).conviction_basis)||[]).join("; "))}</span></div></div>`}
+function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
+  return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>
+   ${Object.keys(L.failed||{}).length?`<div class="mut" style="font-size:12px;margin-bottom:6px">Could not reach: ${Object.entries(L.failed).map(([k,v])=>esc(k.replace("_"," ")+" ("+v+")")).join(", ")}. It is retried on the next scans, so the rating can improve.</div>`:""}
+   <details style="margin:4px 0 8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why the story is rated ${esc(L.label.toLowerCase())} (${L.points} points)</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details>`}
 async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open"); $("#dbody").innerHTML=`<div class="empty">Loading…</div>`;
   let d;try{d=await (await fetch("/api/token/"+tok)).json()}catch(e){d={error:"Could not load this coin."}}
   if(d.error){$("#dbody").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return}
@@ -327,7 +336,7 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   ${d.cap_kind==="FDV"?`<div class="mut" style="font-size:12px;margin-top:4px">Shown as FDV: no market cap yet from CoinGecko. For pump.fun coins nearly all supply circulates, so FDV is close to market cap.</div>`:""}
   ${narrativeBlock(d)}
   <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
-  <div class="sec"><h3>Everything checked</h3>${outside||`<div class="mut" style="font-size:14px">${esc(p.sources_note||"")}</div>`}${outside?`<div class="mut" style="font-size:12px">${esc(p.sources_note||"")}</div>`:""}${ctx}${unav?`<div class="mut" style="font-size:11.5px;margin-top:6px">Could not reach: ${esc(unav)}.</div>`:""}
+  <div class="sec"><h3>Sources</h3>${loreSources(d)}${outside||`<div class="mut" style="font-size:14px">${esc(p.sources_note||"")}</div>`}${outside?`<div class="mut" style="font-size:12px">${esc(p.sources_note||"")}</div>`:""}${ctx}${unav?`<div class="mut" style="font-size:11.5px;margin-top:6px">Could not reach: ${esc(unav)}.</div>`:""}
    <div style="margin-top:8px;font-size:13.5px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">Chart ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></div></div>
   <details class="md"><summary>More data</summary>
    <div class="mut" style="font-size:13px;margin:4px 0 8px">${esc(d.summary||"")}</div>
