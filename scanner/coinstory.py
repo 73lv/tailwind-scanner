@@ -139,6 +139,17 @@ def build_story(t: dict, history: list[dict] | None = None, copycats: list[dict]
             what.update(source="inferred", inferred=True)
             what["text"] += " " + note
         inferred.append(note)
+    hint = t.get("hint")
+    hs = (hint or {}).get("story") if (hint or {}).get("type") != "META" or (hint or {}).get("level") == "weak" else None
+    if hint and hs:
+        ago = f", {hint['age_h']:.0f}h ago" if hint.get("age_h") is not None and hint["age_h"] >= 1 else ""
+        what["hint"] = {"label": hint["label"], "story": hs, "level": hint["level"], "risk": hint.get("risk", False)}
+        if not desc and hint["level"] == "strong":
+            what.update(source="hint", inferred=False, text=f"{hs} (per Narrative watch{ago}; not from CoinGecko)")
+            if "project description" in missing:
+                missing.remove("project description")
+        elif not desc:
+            what["text"] += f" {hs}."
     ini = _initials(name)
     if len(sym) >= 2 and len(name.split()) >= 2 and sym.upper() == ini:
         what["ticker_note"] = f"The ticker {sym} matches the initials of “{name}” (inferred from the name)."
@@ -174,6 +185,8 @@ def build_story(t: dict, history: list[dict] | None = None, copycats: list[dict]
         att.append({"kind": "holders", "text": txt + ". CoinGecko refreshes holder counts about hourly."})
     else:
         missing.append("holder count")
+    if hint and hint.get("risk_text") and hint["level"] == "strong":
+        att.insert(0, {"kind": "hint", "risk": True, "text": hint["risk_text"]})
     npl = t.get("n_pools")
     if npl and npl > 1:
         att.append({"kind": "pools", "text": f"{npl} pools for this token were on the board this scan (liquidity is spread across venues)."})
@@ -188,6 +201,13 @@ def build_story(t: dict, history: list[dict] | None = None, copycats: list[dict]
 
     # ---- WHY NOW -----------------------------------------------------------------------------------------------------
     why = []
+    if hint and hint.get("confirms") and hint.get("story"):
+        ago = f", {hint['age_h']:.0f}h ago" if hint.get("age_h") is not None and hint["age_h"] >= 1 else ""
+        why.append({"kind": "hint", "text": f"Narrative watch ({hint['label'].lower()}{ago}): {hint['story']}", "url": (hint.get("urls") or [None])[0]})
+    elif hint and hint["level"] == "weak" and hint.get("story"):
+        why.append({"kind": "hint", "text": hint["story"]})
+    if hint and hint.get("metas") and hint["type"] != "META":
+        why.append({"kind": "hint", "text": f"Matches an active meta: {hint['metas'][0][:90]}"})
     ah = t.get("age_h")
     if ah is not None and ah < 48:
         why.append({"kind": "launch", "text": f"Launched {age(ah)} ago" + (" (still inside its first hour)" if ah < 1 else "")})
@@ -276,7 +296,7 @@ def build_story(t: dict, history: list[dict] | None = None, copycats: list[dict]
 
     # ---- PARAGRAPH + HOOK --------------------------------------------------------------------------------------------
     s1 = f"{name} ({sym}): " + (_first_sentence(desc, 200) if desc else what["text"].replace("No project description on CoinGecko.", "No project description on CoinGecko.").strip())
-    facts = [w["text"] for w in why if w["kind"] in ("launch", "surge", "holders", "liquidity") and w["kind"] != "news"][:3]
+    facts = [w["text"] for w in why if w["kind"] in ("hint", "launch", "surge", "holders", "liquidity")][:3]
     s2 = "Why now: " + "; ".join(facts[:3]) + "." if facts else ""
     s3 = conf_line
     s4 = (f"Since first seen: price {arc['price_change_pct']:+.0f}%" + (f", stages {_stage_chain(stages)}" if len(stages) > 1 else "") + ".") if arc.get("first_seen") and arc.get("price_change_pct") is not None else ""
@@ -284,6 +304,8 @@ def build_story(t: dict, history: list[dict] | None = None, copycats: list[dict]
 
     if desc:
         wshort = _first_sentence(desc, 70, False)
+    elif what["source"] == "hint":
+        wshort = _cut(what["hint"]["story"], 70) + " (Narrative watch)"
     elif cw:
         wshort = f"{cw['phrase']} (inferred from the name)"
     else:

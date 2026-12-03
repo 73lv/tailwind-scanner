@@ -90,9 +90,9 @@ def test_cooling_alone_and_unthemed():
     th = build_thesis(tok(), n)
     assert any("is cooling" in b for b in th["bear"]) and not any("Narrative heat" in b for b in th["bull"])
     assert any("stops cooling" in c for c in th["confirm"]) and any("keeps cooling" in c for c in th["invalidate"])
-    alone = [{"narrative": "Holiday / Seasonal", "score": 60, "members": 1, "vol_h1": 1e6, "vol_accel": 1, "early_share": 1, "velocity": {"new": True},
+    alone = [{"narrative": "Gaming", "score": 60, "members": 1, "vol_h1": 1e6, "vol_accel": 1, "early_share": 1, "velocity": {"new": True},
               "tokens": [{"token": "TOK1", "symbol": "CLAU", "score": 66, "stage": "EARLY"}]}]
-    th = build_thesis(tok(theme="Holiday / Seasonal", theme_evidence=["name word “santa”"]), alone)
+    th = build_thesis(tok(theme="Gaming", theme_evidence=["name word “santa”"]), alone)
     assert any("No sibling tokens" in b for b in th["bear"]) and th["theme_context"]["primary"]["label"] == "NEW"
     assert "only token in this theme" in th["theme_context"]["text"]
     un = build_thesis(tok(theme="Other / Unthemed", theme_evidence=[]), narr())

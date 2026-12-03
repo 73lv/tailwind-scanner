@@ -24,7 +24,7 @@ def test_story_line_is_short_real_and_honest():
     l = plain.story_line(nv(), {"chg_h1": 46.0, "age_h": 0.5})
     assert len(l) <= 120 and l.startswith("Cat Claudia is a cat meme coin on Solana") and "up 46% in the last hour" in l
     none = plain.story_line(nv(what={"source": "none"}), {"chg_h1": 2.0, "age_h": 3.0})
-    assert none.startswith("No project description yet") and "launched 3.0h ago" in none or "launched" in none
+    assert none.startswith("New coin, no description yet") and "launched 3.0 hours ago" in none
     guess = plain.story_line(nv(what={"source": "inferred", "concept": {"phrase": "a Santa / Christmas character"}}), {"chg_h1": None, "age_h": 200})
     assert "guessed from the name" in guess and "trading steadily" in guess
     news = nv(confirmation={"status": "PARTIAL", "sources": [{"kind": "news", "title": "Cat Claudia memecoin jumps on Solana after a very long headline that goes on", "source": "Reuters"}]})

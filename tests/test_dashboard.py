@@ -12,7 +12,7 @@ def seeded(d):
     st = Store(os.path.join(d, "t.db"))
     now = datetime.now(timezone.utc)
     for mins, bump in ((31, 0), (0, 6)):
-        r = pool(token="T" * 32, symbol="DOGX", name="Doge X", pool="P" * 32, price_usd=0.5, url="u")
+        r = pool(token="T" * 32, symbol="DOGX", name="Doge X", pool="P" * 32, price_usd=0.5, url="u", fdv=40_000.0)
         r["sig"] = score_pool(r); r["sig"]["score"] += bump
         n = {"narrative": "Animal", "score": 40 + bump * 2, "members": 2, "vol_h1": 1e5 * (1 + bump), "vol_accel": 1.2,
              "early_share": .5, "top": [("DOGX", 50, "EARLY")], "tokens": [{"token": "T" * 32, "symbol": "DOGX", "score": 50, "stage": "EARLY"}]}
@@ -91,7 +91,7 @@ def test_http_server_routes_and_no_secrets():
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         html = urllib.request.urlopen(base + "/").read().decode()
-        assert "Data by Coingecko API" in html and "Not financial advice" in html
+        assert "Powered by CoinGecko API" in html and "Not financial advice" in html
         assert json.load(urllib.request.urlopen(base + "/api/overview"))["scan"]["mode"] == "coingecko-pro"
         rot = json.load(urllib.request.urlopen(base + "/api/rotation"))
         assert rot["themes"][0]["name"] == "Animal" and rot["lookback_min"] == 30

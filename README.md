@@ -9,27 +9,33 @@
 **The insight.** Memecoins move in *narratives*: animals, AI, politics, holidays. Narratives rotate in waves, and the **theme heats up before its biggest coins do**. Detecting the rotation early beats chasing individual coins, and a coin only deserves attention if its narrative is accelerating *and* its risk checks out.
 
 **What Tailwind does**
-- **Sees the rotation.** Every 5 minutes it groups Solana tokens into 7 broad themes (one primary theme per coin) and shows which theme is **heating or cooling** against 30 minutes ago, in a one-line headline and a slim themes strip.
+- **Sees the rotation.** Every 5 minutes it groups Solana tokens into 5 broad themes (one primary theme per coin) and shows which theme is **heating or cooling** against 30 minutes ago, in a one-line headline and a slim themes strip.
 - **Tells each coin's own story.** Every pick gets a coin narrative (what it is, why now, who is paying attention, its arc so far) **checked against news and social sources**, a transparent 0-100 score, a conviction label in plain words (Strong / Watch / Weak / Avoid; never Strong when unconfirmed), a thesis with bull case, bear case and exactly what would **confirm or invalidate** it, the full token contract address, and every risk flag in plain words. No LLM, no invented facts.
 - **Alerts and proves itself.** Optional alerts (Telegram first; Discord, webhook, X) fire when a coin crosses the bar, upgrades, or its theme turns RISING, and follow up when the thesis is invalidated or confirmed. A paper-trade ledger with live Jupiter quotes and an honest backtester show what the signal actually did. Dry-run by default, no wallet, no signing.
 
 **How it uses the CoinGecko API.** CoinGecko is the product, not a decoration: onchain `trending_pools`, `new_pools` and `pools` find candidates; `categories` and `categories/{id}/pools` drive narrative discovery and the category momentum panel; `tokens/{addr}/info` and `top_holders` power the risk checks and the thesis; pool `ohlcv` draws the candles and feeds the backtest; `simple/token_price` marks paper trades; `/key` reports plan and credits. Every API call is served by CoinGecko and each scan says so ([endpoint table below](#how-coingecko-api-is-used)).
 
-> **Data by Coingecko API.** Not financial advice. Paper trade first.
+> **Powered by CoinGecko API.** Not financial advice. Paper trade first.
 
 ## The dashboard (no build step, Python stdlib only)
-**One screen, answer in 5 seconds.** A slim header (logo, live dot, one sentence such as *"Tech / AI is heating up · 4 coins to watch"*), a row of chips (**All, Hot now, Confirmed, New, ☆ Watchlist** plus a theme dropdown) and a list of **coin cards**, best first. No tabs.
+**One screen, answer in 5 seconds.** A CoinGecko-style layout (white by default, a dark-mode toggle, signature green accent, our own Tailwind logo): a slim header (logo, live dot, one sentence such as *"Tech / AI is heating up · 4 coins to watch"*, **Get alerts**), rounded filter pills (**All, Hot now, Confirmed, New, ☆ Watchlist** plus a theme dropdown), the **market-cap tiers** (Low / Mid / High) and a list of **coin rows**, best first. No tabs.
 
-- **Each card** shows the ticker and name, a conviction badge in plain words (**Strong / Watch / Weak / Avoid**), a confirmed badge (**✅ Confirmed / ◐ Partial / — Unconfirmed**), the **one-line story of that coin right under the ticker** (max ~120 chars, only real data), three numbers (1h price, liquidity, holders), the short contract address with a copy button, a star, and a small theme tag.
+- **Each row** shows rank, logo (the token image from the API, or an initial), ticker and name, price, 1h change, market cap (or FDV, labelled), liquidity, a mini price line over the last scans, a conviction badge in plain words (**Strong / Watch / Weak / Avoid**), a confirmed badge (**✅ Confirmed / ◐ Partial / — Unconfirmed**), the **one-line story of that coin right under the ticker** (max ~120 chars, only real data), three numbers (1h price, liquidity, holders), the short contract address with a copy button, a star, and a small theme tag.
 - **Tap a card** for the detail panel: **The story, Why it could run, Risks, When to get out, Sources** (short bullets), then a collapsed **More data** (all numbers, chart, Jupiter quote and paper trade).
 - **Themes** are a slim collapsible strip at the top (theme name plus a heating / cooling arrow; expand it for the rotation heat strip). Tap a theme to filter. There is no Narratives tab or page: the narrative lives under each coin.
 - **Alerts preview** and **Paper trades** are footer links that open a side sheet.
 - Internal codes become plain words in the UI and alerts (HIGH→Strong, MEDIUM→Watch, LOW→Weak, AVOID→Avoid; BUILDING→Gaining momentum, EXTENDED→Already pumped, FADING→Losing steam, EARLY→Just starting, MATURE→Settled). The JSON / API fields keep the codes and add a `card` and `plain` object.
-- Deep links through the URL hash: `#chip=hot`, `#theme=Tech%20%2F%20AI`, `#t=<token mint>` (opens a coin), `#v=alerts`, `#v=paper`. Mobile friendly, auto-refresh every 30 s.
+- Deep links through the URL hash: `#chip=hot`, `#theme=Tech%20%2F%20AI`, `#t=<token mint>` (opens a coin), `#v=alerts`, `#v=paper`, `#v=getalerts`. Dark mode: the moon button (remembered), or `?theme=dark`. Mobile friendly, auto-refresh every 30 s.
 
 | Home | Coin detail | Alert preview | Mobile |
 |---|---|---|---|
 | ![home](docs/screenshots/01-home.png) | ![detail](docs/screenshots/02-coin-detail.png) | ![alerts](docs/screenshots/03-alert-preview.png) | ![mobile](docs/screenshots/04-mobile.png) |
+
+| Dark mode | Get alerts on Telegram |
+|---|---|
+| ![dark](docs/screenshots/05-dark-mode.png) | ![get alerts](docs/screenshots/06-get-alerts.png) |
+
+_Tailwind is an independent project. It is built on the CoinGecko API and is not an official CoinGecko product; the page footer carries a "Powered by CoinGecko API" badge linking to https://www.coingecko.com/en/api._
 
 ## What it does
 1. **Collects** Solana pools: trending (5m/1h/6h/24h), new pools, top by volume, plus pools from the hottest CoinGecko onchain *categories*.
@@ -47,8 +53,43 @@
    it fetches CoinGecko 1-minute pool OHLCV and measures the forward return at +15m / +1h / +4h, hit rate, median and mean (gross and net of 1% costs),
    max drawdown and run-up. Rug-like candles (liquidity pulled) are counted as -100%. Groups with fewer than 10 events are labelled `small sample`.
 
+## Market-cap tiers
+Every coin shows its **market cap** (CoinGecko's `market_cap_usd`; when a fresh pool has none yet the **FDV** is used and labelled "FDV", never invented, and "?" when neither exists; for pump.fun style coins nearly all supply circulates, so FDV is about the market cap).
+
+| Tier | Range | Notes |
+|---|---|---|
+| **Low cap** (default) | $10K - $100K | the early-narrative sweet spot; **🌱 Early** under $50K gets a rank boost |
+| **Mid cap** | $100K - $500K | shown as "Mid cap" |
+| **High cap** | $500K+ | |
+| under $10K | not listed | stored in SQLite, never listed or alerted (mostly dust and rugs) |
+
+The tier chips on the page are multi-select and remembered in the browser. Themes and the heat strip still count every coin of the scan. Env: `MIN_MCAP_USD=10000`, `MAX_MCAP_USD=100000` (Low max), `TIER_MID_MAX_USD=500000`, `EARLY_MCAP_USD=50000`. Shared alert channels stay Low-tier (`ALERTS_TIERS=low`); Telegram subscribers choose their own tiers. Discovery is widened for this (5 `new_pools` pages, trending page 2, min liquidity $5K), which finds about 15 to 20 coins per scan in the Low tier.
+
+## Narrative hints (optional)
+`scanner/hints.py` can read a JSON feed of narrative hints (`NARRATIVE_HINTS_PATH`; format in `docs/hints-format.md`, sample in `docs/hints-template.json`). The file is **read-only** for Tailwind and re-read whenever it changes. A **strong** match (the coin's exact contract address appears in a hint) counts as one independent "Narrative watch" confirmation source; a **weak** match (the ticker or name as a whole word inside an active meta, with theme agreement and a coin-age check) is context only and never counted. Hints fade after 24 to 48 hours. A hint that says the thesis broke, or that the coin was skipped for risk, shows as a risk and lowers conviction. "Active metas" from the feed boost their theme and show as a line under the themes strip. Without a feed nothing changes. On the public deployment the feed is not set.
+
+## Telegram subscriptions
+One Tailwind bot (`TELEGRAM_BOT_TOKEN`, created with @BotFather) can serve many people. On the site, **Get alerts** lets a visitor pick tiers and press **Connect Telegram**, which opens `t.me/<bot>?start=<one-time code>`; the code carries the chosen tiers (single use, expires in an hour). In Telegram: `/start`, `/tiers`, `/themes`, `/minconviction`, `/pause`, `/resume`, `/status`, `/stop`. Subscribers live in SQLite (chat id + choices only). Each subscriber gets the same short alert format with buttons (Chart, Jupiter, Tailwind page) filtered by their tiers, themes and minimum conviction, with a per-chat hourly cap (`TELEGRAM_MAX_PER_CHAT_HOUR`), dedupe, spacing between sends and 429 `retry_after` handling; a chat that blocks the bot is deactivated. Long-polling by default, optional webhook (`PUBLIC_URL` + `TELEGRAM_WEBHOOK=1`).
+
+- With no token the site says **"Telegram alerts coming soon"** and nothing runs.
+- Subscriber alerts are rendered **dry-run** (visible under Alerts preview) until `TELEGRAM_LIVE=1`.
+- The subscription bot runs only on a public deployment (`TAILWIND_PUBLIC=1`) or with `TELEGRAM_SUBSCRIPTIONS=1`, so a token that merely sits in a developer shell is never polled.
+
+## Deploy (public web app)
+One process does everything: the dashboard, the scanner (embedded thread, `TAILWIND_EMBEDDED_WATCHER=1`) and the Telegram bot. Public mode (`TAILWIND_PUBLIC=1`) is **read-only**: the watchlist lives in the visitor's browser, paper trading is hidden, POST endpoints return 403, visitors can only trigger a cached chart candle fetch (5-minute cache, counted against the budget), there is a per-IP rate limit (429 + Retry-After), the API key and environment are never exposed, and alerts stay dry-run. **API credit guard:** scan interval is never below 5 minutes and `TAILWIND_DAILY_CALL_BUDGET` (default 15000 calls per UTC day) pauses scanning when used up. `GET /healthz` reports state for health checks.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/73lv/tailwind-scanner)
+
+- **Render** (free web service): the button above, or create a Web Service from this repo with the Python runtime, start command `python3 dashboard.py`, health check `/healthz` (all in `render.yaml`). Set `COINGECKO_API_KEY` (and `COINGECKO_PLAN=pro`) as environment variables in the Render dashboard, never in the repo. The free plan has no disk: history lives in `./data` and **resets on every redeploy or restart**, and a free service sleeps after about 15 minutes without visits (the embedded scanner sleeps with it and catches up when someone visits). Add a disk on a paid plan and set `TAILWIND_DB=/data/tailwind.db` to keep history.
+- **Railway / Fly.io / any container**: `Dockerfile` (stdlib only, runs as a non-root user, binds `0.0.0.0:$PORT`, database in `/data`; mount a volume there). Railway reads the `Procfile` / Dockerfile; for Fly set `internal_port` to your `PORT` (8787 by default).
+- Env knobs: `COINGECKO_API_KEY`, `COINGECKO_PLAN`, `TAILWIND_PUBLIC`, `TAILWIND_EMBEDDED_WATCHER`, `TAILWIND_SCAN_INTERVAL` (min 300), `TAILWIND_DAILY_CALL_BUDGET`, `TAILWIND_DB`, `PORT`, `PUBLIC_URL`, `ALERTS_ENABLED` / `ALERTS_DRY_RUN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_LIVE`, optional `NARRATIVE_HINTS_PATH`. See `.env.example`.
+- Local check: `TAILWIND_PUBLIC=1 TAILWIND_EMBEDDED_WATCHER=1 TAILWIND_DB=/tmp/t.db PORT=8899 python3 dashboard.py`.
+
+## Holder counts
+Several coins can show nearly identical holder counts (for example 2,033 to 2,035). That is real data, not a bug: a shared cohort of wallets (snipers and bundled wallets) buys many rugged coins from the same launcher, so their holder counts match. The holder count is shown as reported by CoinGecko and never adjusted.
+
 ## Narrative themes (one primary theme per coin)
-Overlapping labels like "cat, dog, animal, cat coin" are collapsed into 7 broad themes plus an unthemed bucket. Each coin gets **one** primary theme from its name/symbol
+Overlapping labels like "cat, dog, animal, cat coin" are collapsed into 5 broad themes plus an unthemed bucket. Each coin gets **one** primary theme from its name/symbol
 and its CoinGecko categories (+2 points per distinct name keyword, +3 per mapped CoinGecko category; highest wins; ties go to the earlier theme in this table, so any cat or dog coin lands on Animal).
 Theme stats (rank, score, velocity, siblings) are computed at theme level. Raw CoinGecko categories are kept only as a small detail line in the token drawer, and
 launchpad / generic categories (`pump-fun`, `*-launchpad`, `solana-meme`, ...) carry no theme.
@@ -58,13 +99,11 @@ launchpad / generic categories (`pump-fun`, `*-launchpad`, `solana-meme`, ...) c
 | **Animal** | cat, dog, doge, inu, shiba, pepe, frog, bonk, wif, bear, bull, ape, goat, penguin, hippo... and compounds like `gigacat`; categories `animal`, `cat`, `dog`, `doge`, `inu`, `pepe`, `goat`, `chicken`... |
 | **Tech / AI** | ai, agent, gpt, grok, claude, anthropic, llm, depin, infra, compute, privacy, zk, oracle...; categories `ai`, `ai-agents`, `depin`, `data`, `technology`... |
 | **Politics / Celebrity** | trump, maga, biden, elon, election, president, mrbeast, kanye, epstein...; categories `donald-trump`, `us-presidential-election-*`, `celebrity`, `influencer` |
-| **Holiday / Seasonal** | santa, xmas, christmas, new year, halloween, easter, snow, elf...; categories `christmas`, `holiday`, `halloween`... (so a name word like "santa" lands here, not in its own narrative) |
-| **Gaming / Anime** | game, gaming, gamefi, anime, pokemon, mario, minecraft, gta...; categories `gaming`, `gamefi`, `pokemon-themed`, `metaverse` |
+| **Gaming** | game, gaming, gamefi, pixel, pokemon, mario, minecraft, roblox, esport, gta...; categories `gaming`, `gamefi`, `pokemon-themed`, `metaverse` (anime-only names stay unthemed) |
 | **Finance / DeFi** | defi, swap, yield, stake, perp, rwa, stock, stonk, xstock, securities, treasury, gold, kamino, jupiter...; categories `defi`, `commodities`, `stock-paired-tokens`, `prestocks`, `wall-street-bets` |
-| **Culture / Memes** | meme, wojak, chad, npc, troll, tiktok, pizza, god, karma, moon, space, alien...; categories `wojak`, `religion`, `emoji`, `astrology`, `space-themed` |
 | **Other / Unthemed** | nothing matched. It is a bucket, never ranked as a narrative |
 
-The full word lists live in `scanner/themes.py` (`WORDS`, `CAT_RX`). History: older scans stored name/word-cluster narratives, so the first run remaps every stored scan to themes from its stored signals
+Holiday / Seasonal and Culture / Memes were removed (their coins re-classify into one of the five themes or the unthemed bucket) and Gaming / Anime became **Gaming**; stored scans and alert history are re-mapped on first run. The full word lists live in `scanner/themes.py` (`WORDS`, `CAT_RX`). History: older scans stored name/word-cluster narratives, so the first run remaps every stored scan to themes from its stored signals
 (original rows are kept in table `narratives_v1`), which keeps velocity comparisons valid. Bump `themes.VERSION` to re-map after editing the lists.
 
 ## Coin narrative: the story of each coin (and how it is confirmed)

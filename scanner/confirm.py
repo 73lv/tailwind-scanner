@@ -25,9 +25,9 @@ from email.utils import parsedate_to_datetime
 from .themes import category_theme
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
-PROVIDERS = ["coingecko_trending", "coingecko_news", "google_news", "cryptopanic", "dexscreener", "reddit", "x"]
+PROVIDERS = ["coingecko_trending", "coingecko_news", "google_news", "cryptopanic", "dexscreener", "reddit", "x", "narrative_watch"]
 PROVIDER_LABEL = {"coingecko_trending": "CoinGecko trending", "coingecko_news": "CoinGecko news", "google_news": "Google News",
-                  "cryptopanic": "CryptoPanic", "dexscreener": "DexScreener", "reddit": "Reddit", "x": "X"}
+                  "cryptopanic": "CryptoPanic", "dexscreener": "DexScreener", "reddit": "Reddit", "x": "X", "narrative_watch": "Narrative watch"}
 GAP = {"news.google.com": 1.2, "api.dexscreener.com": 0.3, "www.reddit.com": 2.0, "cryptopanic.com": 1.0, "api.x.com": 1.0,
        "pro-api.coingecko.com": 0.2, "api.coingecko.com": 1.0}
 TTL = {"coin": 45 * 60, "lists": 10 * 60, "fail": 30 * 60}

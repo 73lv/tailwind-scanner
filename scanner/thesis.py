@@ -4,6 +4,7 @@ CoinGecko token info; when a field is missing the thesis says it is missing."""
 from __future__ import annotations
 from .explain import FLAG_TEXT, SEVERE, money, age
 from .themes import classify, OTHER, INFO
+from . import mcap as mc
 
 DISCLAIMER = "Not financial advice. Paper trade first. A thesis is a checklist built from the data, not a prediction."
 CONV_SEVERE = ["MINT_AUTH", "FREEZE_AUTH", "HOLDER_CONC", "WHALE>10%", "LOW_LIQ", "SELL_PRESSURE", "DEV_HOLD>10%"]
@@ -96,7 +97,8 @@ def thesis_view(r: dict) -> dict:
             "age_h": r["age_h"], "liq": r["liq"], "vol_h1": r["vol"]["h1"], "chg_h1": r["chg"]["h1"], "flags": r["sig"]["flags"],
             "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {}, "theme": r.get("theme"), "theme_evidence": r.get("theme_evidence") or [],
             "cg_categories": r.get("cg_categories") or [], "velocity": r.get("velocity"),
-            "confirmation": r.get("confirmation"), "price": r.get("price_usd"), "fdv": r.get("fdv"), "sources": r.get("sources"), "n_pools": r.get("n_pools")}
+            "confirmation": r.get("confirmation"), "hint": r.get("hint"), "price": r.get("price_usd"), "fdv": r.get("fdv"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"),
+            "cap_status": r.get("cap_status"), "sources": r.get("sources"), "n_pools": r.get("n_pools")}
 
 
 def conviction(t: dict) -> tuple[str, list[str]]:
@@ -127,6 +129,16 @@ def conviction(t: dict) -> tuple[str, list[str]]:
     elif cstat in ("CONFIRMED", "PARTIAL"):
         k = (t.get("confirmation") or {}).get("count", 0)
         basis.append(f"off-chain: {cstat.lower()} by {k} source{'s' if k != 1 else ''}")
+    h = t.get("hint")
+    if h and h.get("level") == "strong" and h.get("risk") and not h.get("faded"):
+        if h["type"] == "THESIS_BROKEN":
+            lvl = min(lvl, 0)
+            basis.append("capped at LOW: Narrative watch says the thesis broke")
+        else:
+            lvl -= 1
+            basis.append(f"-1: Narrative watch flagged a risk ({h['label'].lower()})")
+    elif h and h.get("confirms"):
+        basis.append(f"Narrative watch: {h['label'].lower()}" + (f" {h['age_h']:.0f}h ago" if h.get("age_h") is not None else ""))
     return LEVELS[max(lvl, 0)], basis
 
 
@@ -150,6 +162,20 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
         if pl == "RISING" or (prim["rank"] <= 3 and pl != "COOLING"):
             bull.append(f"Narrative heat: {prim['name']} is #{prim['rank']} of {prim['of']} (score {prim['score']:.0f})"
                         + ((" and just appeared on the board" if pl == "NEW" else f" and {pl.lower()}") if pl else "") + f", with {prim['members']} tokens and {money(prim['vol_h1'])} volume in the last hour.")
+    h = t.get("hint")
+    if h and h["level"] == "strong" and h.get("confirms"):
+        bull.append(f"Narrative watch ({h['label'].lower()}" + (f", {h['age_h']:.0f}h ago" if h.get("age_h") is not None else "") + f"): {h['story']}")
+    elif h and h["level"] == "weak" and h["type"] == "META" and h.get("story"):
+        bull.append(h["story"] + ".")
+    if h and h.get("metas"):
+        bull.append(f"Matches an active meta tracked by Narrative watch: {h['metas'][0][:90]}")
+    cap, ck = t.get("cap_usd"), t.get("cap_kind")
+    cst = t.get("cap_status") or (mc.status(cap) if "cap_usd" in t else None)
+    mx, ea = mc.caps()
+    if cst == "early":
+        bull.append(f"Early: {mc.label(ck)} is only {mc.fmt(cap)}, under the {mc.fmt(ea)} sweet spot, so there is room to run before it is big.")
+    elif cst == "under":
+        bull.append(f"Size: {mc.label(ck)} is {mc.fmt(cap)}, under the {mc.fmt(mx)} cap for early picks.")
     if t["stage"] in ("EARLY", "BUILDING"):
         bull.append(f"Stage is {t['stage']}: " + ("young pool, accelerating, buyers in control." if t["stage"] == "EARLY" else "momentum is healthy."))
     if va is not None and va >= 1.3:
@@ -180,6 +206,12 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
         bear.append("No CoinGecko token info for this token in the scan: authorities, holders and profile are unchecked.")
     elif any(str(e.get(k)).lower() not in ("yes", "no") for k in ("mint_authority", "freeze_authority")):
         bear.append("Mint or freeze authority status is unknown.")
+    if h and h["level"] == "strong" and h.get("risk_text"):
+        bear.append(h["risk_text"])
+    if cst == "above":
+        bear.append(f"Not early: {mc.label(ck)} {mc.fmt(cap)} is above the {mc.fmt(mx)} cap Tailwind uses for early picks.")
+    elif cst == "unknown":
+        bear.append("Market cap is unknown (CoinGecko has no market cap or FDV for this pool), so its size cannot be checked.")
     if prim and prim["label"] == "COOLING":
         bear.append(f"Its narrative ({prim['name']}) is cooling versus 30 minutes ago.")
     if prim and not nv["siblings"]:
@@ -238,6 +270,7 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
     bits.append("risks: " + ", ".join(flags[:2]) if flags else "no flags")
 
     return {"token": t.get("token"), "ca": t.get("token"), "symbol": sym, "headline": " · ".join(bits), "conviction": conv, "conviction_basis": basis,
+            "market_cap": {"usd": cap, "kind": ck, "label": mc.label(ck) if ck else None, "status": cst, "max": None if mx == float("inf") else mx, "early": ea},
             "profile": prof, "theme_context": nv, "bull": bull, "bear": bear, "confirm": confirm, "invalidate": inval,
             "inputs": {"score": t["score"], "stage": t["stage"], "age_h": age_h, "liq": liq, "vol_accel_15m_vs_1h": va, "buy_ratio_15m": b15,
                        "top10_pct_ex_lp": t10, "flags": flags},
@@ -247,7 +280,10 @@ def build_thesis(t: dict, narratives: list[dict] | None = None) -> dict:
 def thesis_text(th: dict) -> str:
     """Plain-text block (CLI --explain and the markdown report)."""
     p = th["profile"]
-    L = [f"{th['symbol']}: {th['headline']}", f"  CA (token mint): {th.get('ca') or 'unknown'}", f"  What it is: {p.get('name') or th['symbol']}"
+    mk = th.get("market_cap") or {}
+    L = [f"{th['symbol']}: {th['headline']}", f"  CA (token mint): {th.get('ca') or 'unknown'}",
+         f"  {mk.get('label') or 'Market cap'}: {mc.fmt(mk.get('usd'))}" + (" (FDV: supply x price; for pump.fun-style coins about the market cap)" if mk.get("kind") == "FDV" else "")
+         + (f" · {mk['status']} cap" if mk.get("status") in ("early", "under", "above") else ""), f"  What it is: {p.get('name') or th['symbol']}"
          + (f" - {p['description']}" if p.get("description") else " - no description in CoinGecko token info")
          + (f" | {', '.join(p['websites'])}" if p.get("websites") else "")
          + (f" | X @{p['twitter']}" if p.get("twitter") else "") + (f" | Telegram @{p['telegram']}" if p.get("telegram") else "")

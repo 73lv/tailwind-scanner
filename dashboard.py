@@ -1,36 +1,79 @@
 #!/usr/bin/env python3
-"""Tailwind dashboard - local web UI over the SQLite history store (stdlib only).
+"""Tailwind dashboard - web UI over the SQLite history store (stdlib only).
 
-    python3 dashboard.py [--port 8787] [--host 127.0.0.1]
+    python3 dashboard.py [--port 8787] [--host 127.0.0.1]        local, full features
+    PORT=10000 TAILWIND_PUBLIC=1 TAILWIND_EMBEDDED_WATCHER=1 python3 dashboard.py     public deployment (binds 0.0.0.0:$PORT)
 
-Reads data/tailwind.db (filled by `scan.py --watch 300`). Token sparklines come from CoinGecko pool OHLCV,
-fetched server-side with COINGECKO_API_KEY (the key is never sent to the browser). Data by Coingecko API.
+Reads the SQLite DB (filled by `scan.py --watch 300` or by the embedded scan loop). Chart candles come from CoinGecko pool OHLCV, fetched
+server-side with COINGECKO_API_KEY (the key is never sent to the browser). TAILWIND_PUBLIC=1 makes it safe for visitors: read-only, per-IP
+rate limits, no on-demand API calls except cached chart candles, daily call budget. Data by Coingecko API.
 """
 from __future__ import annotations
-import argparse, json, os, re, sys
+import argparse, json, os, re, sys, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
-from scanner.dashboard_data import overview, token_detail, rotation
+from scanner.dashboard_data import overview, token_detail, rotation, top_pick
 from scanner.paper import Ledger
-from scanner import jupiter, backtest, alerts
+from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 INDEX = os.path.join(HERE, "dashboard", "index.html")
+LIMITER = guard.RateLimiter()
+
+
+def public() -> bool:
+    """TAILWIND_PUBLIC=1: read-only for visitors, per-IP rate limits, no on-demand API calls (cached chart candles only)."""
+    return (os.environ.get("TAILWIND_PUBLIC") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def db_path() -> str:
+    """TAILWIND_DB, else /data/tailwind.db when a writable /data disk exists, else ./data/tailwind.db."""
+    p = (os.environ.get("TAILWIND_DB") or "").strip()
+    if p:
+        return p
+    if os.path.isdir("/data") and os.access("/data", os.W_OK):
+        return "/data/tailwind.db"
+    return os.path.join(DATA, "tailwind.db")
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "Tailwind/0.1"
 
-    def _send(self, code, body: bytes, ctype="application/json"):
+    def _send(self, code, body: bytes, ctype="application/json", headers=None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
+
+    def _ip(self) -> str:
+        """Client IP; behind a proxy (public mode) the first X-Forwarded-For hop."""
+        if public():
+            xf = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            if xf:
+                return xf[:64]
+        return self.client_address[0]
+
+    def _limit(self, bucket: str, limit: int, window: float = 60.0) -> bool:
+        """Per-IP sliding window (public mode only). Sends 429 with Retry-After and returns False when over the limit."""
+        if not public():
+            return True
+        ok, wait = LIMITER.allow(self._ip(), bucket, limit, window)
+        if not ok:
+            self._send(429, json.dumps({"error": "too many requests", "retry_after": wait}).encode(), headers={"Retry-After": str(wait)})
+        return ok
+
+    def _store(self) -> Store:
+        return Store(self.server.db_path)
 
     def _json(self, obj, code=200):
         self._send(code, json.dumps(obj, default=str).encode())
@@ -39,20 +82,31 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         try:
+            if u.path == "/healthz":                             # always cheap, never needs the API
+                return self._json(self._health())
             if u.path in ("/", "/index.html"):
                 return self._send(200, open(INDEX, "rb").read(), "text/html; charset=utf-8")
+            if u.path.startswith("/api/") and not self._limit("api", 240):
+                return
+            if u.path == "/api/app":
+                return self._json(self._app_info())
+            if u.path == "/api/tg/status":
+                return self._json(self._tg_status())
             if u.path == "/api/overview":
                 store = Store(self.server.db_path)
                 try:
                     return self._json(overview(store, DATA, lookback=int(q.get("lookback", ["30"])[0]),
-                                               top=int(q.get("top", ["25"])[0])))
+                                               top=min(int(q.get("top", ["25"])[0]), 120),
+                                               tiers=mcap.parse_tiers(q.get("tiers", ["low"])[0])))
                 finally:
                     store.db.close()
             m = re.fullmatch(r"/api/token/([A-Za-z0-9]{20,60})", u.path)
             if m:
+                if not self._limit("token", 40):
+                    return
                 store = Store(self.server.db_path)
                 try:
-                    return self._json(token_detail(store, self.server.client, m.group(1)))
+                    return self._json(token_detail(store, self.server.client, m.group(1), live=not public()))
                 finally:
                     store.db.close()
             if u.path == "/api/rotation":
@@ -67,14 +121,14 @@ class Handler(BaseHTTPRequestHandler):
                     cfg = alerts.Config()
                     sample = None
                     try:                                            # preview of the next alert, rendered from the live top signal (never stored or sent)
-                        cands = [r[0] for r in store.db.execute("SELECT token FROM signals WHERE scan_id=(SELECT MAX(id) FROM scans) AND stage NOT IN ('EXTENDED','FADING') ORDER BY score DESC LIMIT 8")]
+                        cands = top_pick(store)                         # only coins at or under MAX_MCAP_USD, best first
                         top = None                                      # prefer a coin that has off-chain confirmation, so the preview shows the full format
                         for t_ in cands:
                             if ((store.conf_get(t_) or {}).get("status")) in ("CONFIRMED", "PARTIAL"):
                                 top = (t_,); break
                         top = top or ((cands[0],) if cands else None)
                         if top:
-                            td = token_detail(store, self.server.client, top[0])
+                            td = token_detail(store, self.server.client, top[0], live=not public())
                             card = alerts.make_card(alerts.detail_view(td), cfg)
                             sample = {"title": "PREVIEW · what the next alert looks like", "symbol": card["symbol"], "ca": card["ca"],
                                       "rendered": alerts.render_all(card, "new_cross", None, alerts.CHANNELS, cfg)}
@@ -84,6 +138,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "attribution": "Data by Coingecko API"})
                 finally:
                     store.db.close()
+            if u.path in ("/api/paper", "/api/jupiter/quote") and public() and u.path == "/api/paper":
+                return self._json({"error": "paper trading is per-browser on the public site"}, 404)
             if u.path == "/api/paper":
                 store = Store(self.server.db_path)
                 try:
@@ -100,11 +156,15 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     store.db.close()
             if u.path == "/api/jupiter/quote":
+                if not self._limit("jup", 20):
+                    return
                 mint = q.get("mint", [""])[0]
                 if not re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", mint):
                     return self._json({"error": "bad mint"}, 400)
                 unit, size = q.get("unit", ["sol"])[0], float(q.get("size", ["0.5"])[0])
                 sol = size
+                if unit == "usd" and public():
+                    unit, size, sol = "sol", min(size, 100.0), min(size, 100.0)     # public site: no on-demand CoinGecko price call
                 if unit == "usd":                                   # convert with CoinGecko's live SOL price
                     px = self.server.client.token_prices([jupiter.SOL_MINT]).get(jupiter.SOL_MINT) if self.server.client else None
                     if not px:
@@ -112,11 +172,40 @@ class Handler(BaseHTTPRequestHandler):
                     sol = size / px
                 res = jupiter.quote(mint, min(max(sol, 0.001), 10_000))
                 return self._json({**res, "size_sol": round(sol, 4), "swap_link": jupiter.swap_link(mint)})
-            if u.path == "/healthz":
-                return self._json({"ok": True})
             return self._json({"error": "not found"}, 404)
         except Exception as e:                                   # never leak internals or secrets
             return self._json({"error": type(e).__name__}, 500)
+
+    def _health(self) -> dict:
+        h = {"ok": True, "public": public(), "watcher": "embedded" if embedded.STATE.get("running") else "external"}
+        try:
+            store = self._store()
+            try:
+                r = store.db.execute("SELECT COUNT(*), MAX(ts) FROM scans").fetchone()
+                h["scans"], h["last_scan"] = r[0], r[1]
+                h["budget"] = guard.status(store.db)
+            finally:
+                store.db.close()
+        except Exception:
+            h["db"] = "error"
+        return h
+
+    def _tg_status(self) -> dict:
+        """Is the Telegram subscription bot configured? Never returns the token. Without a token the site says 'coming soon'."""
+        token = subscribers.token_if_enabled()
+        if not token:
+            return {"enabled": False}
+        store = self._store()
+        try:
+            return {"enabled": True, "username": subscribers.bot_username(store.db, token), "live": os.environ.get("TELEGRAM_LIVE", "0") in ("1", "true", "yes"),
+                    "tiers": {t: subscribers.TIER_TEXT[t] for t in mcap.TIERS}}
+        finally:
+            store.db.close()
+
+    def _app_info(self) -> dict:
+        lo, mid = mcap.tier_limits()
+        return {"public": public(), "paper_trading": not public(), "tiers": {"low": [mcap.floor(), lo], "mid": [lo, mid], "high": [mid, None]}, "early_below": mcap.caps()[1],
+                "attribution": "Data by Coingecko API", "scan_interval_s": guard.min_interval()}
 
     def _same_origin(self) -> bool:
         """Block cross-site POSTs from other web pages to this local server (CSRF)."""
@@ -128,8 +217,41 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        m = re.fullmatch(r"/tg/webhook/([0-9a-f]{32})", u.path)
+        if m:                                                    # optional webhook mode (TELEGRAM_WEBHOOK=1 + PUBLIC_URL): the secret path is derived from the token
+            token = subscribers.token_if_enabled()
+            if not token or m.group(1) != subscribers.webhook_secret(token):
+                return self._json({"error": "not found"}, 404)
+            try:
+                upd = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 50_000)) or b"{}")
+                store = self._store()
+                try:
+                    subscribers.Bot(token, store.db).handle(upd)
+                finally:
+                    store.db.close()
+            except Exception:
+                pass
+            return self._json({"ok": True})
         if not self._same_origin():
             return self._json({"error": "forbidden"}, 403)
+        if u.path == "/api/tg/link":                             # 'Get alerts on Telegram': a one-time deep link carrying the chosen tiers
+            if not self._limit("tglink", 6, 3600):
+                return
+            token = subscribers.token_if_enabled()
+            if not token:
+                return self._json({"enabled": False}, 200)
+            try:
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 2000)) or b"{}")
+            except Exception:
+                body = {}
+            store = self._store()
+            try:
+                url = subscribers.link_url(store.db, token, mcap.parse_tiers(body.get("tiers") or "low"))
+                return self._json({"enabled": True, "url": url} if url else {"enabled": True, "error": "bot name unavailable"}, 200 if url else 503)
+            finally:
+                store.db.close()
+        if public():
+            return self._json({"error": "read-only on the public site (watchlist and paper trades stay in your browser)"}, 403)
         try:
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(min(n, 10_000)) or b"{}")
@@ -174,17 +296,39 @@ class Handler(BaseHTTPRequestHandler):
             store.db.close()
 
     def log_message(self, fmt, *a):                              # quiet, and never logs query strings
-        sys.stderr.write("[dashboard] %s %s\n" % (self.command, urlparse(self.path).path))
+        path = urlparse(self.path).path
+        sys.stderr.write("[dashboard] %s %s\n" % (self.command, "/tg/webhook/…" if path.startswith("/tg/webhook/") else path))
+
+
+def main(argv=None):
+    load_dotenv(os.path.join(HERE, ".env"))
+    ap = argparse.ArgumentParser(description="Tailwind dashboard. Data by Coingecko API.")
+    ap.add_argument("--host", default=os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8787))
+    ap.add_argument("--db", default=None)
+    a = ap.parse_args(argv)
+    path = a.db or db_path()
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    Store(path).db.close()                                       # ensure schema exists
+    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    srv.daemon_threads = True
+    srv.db_path = path
+    real = CoinGeckoOnchain()
+    srv.client = guard.BudgetedClient(real, path) if public() else real     # visitors can only trigger cached, budget-counted chart candles
+    mode = "PUBLIC read-only" if public() else "local"
+    print(f"Tailwind dashboard ({mode}) on http://{a.host}:{a.port}  (source: {real.mode}, db: {path}) - Data by Coingecko API", flush=True)
+    if os.environ.get("TAILWIND_EMBEDDED_WATCHER", "").lower() in ("1", "true", "yes", "on"):
+        embedded.start(path)
+    tok = subscribers.token_if_enabled()
+    if tok:
+        pub = (os.environ.get("PUBLIC_URL") or "").strip()
+        if pub.startswith("https://") and os.environ.get("TELEGRAM_WEBHOOK", "").lower() in ("1", "true", "yes"):
+            db = Store(path).db
+            print("[telegram] webhook mode:", "set" if subscribers.set_webhook(db, tok, pub) else "FAILED", flush=True)
+        else:
+            subscribers.start_background(path, tok)
+    srv.serve_forever()
 
 
 if __name__ == "__main__":
-    load_dotenv(os.path.join(HERE, ".env"))
-    ap = argparse.ArgumentParser(description="Tailwind dashboard. Data by Coingecko API.")
-    ap.add_argument("--host", default="127.0.0.1"); ap.add_argument("--port", type=int, default=8787)
-    ap.add_argument("--db", default=os.path.join(DATA, "tailwind.db"))
-    a = ap.parse_args()
-    Store(a.db).db.close()                                       # ensure schema exists
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    srv.db_path, srv.client = a.db, CoinGeckoOnchain()
-    print(f"Tailwind dashboard on http://{a.host}:{a.port}  (source: {srv.client.mode}) - Data by Coingecko API", flush=True)
-    srv.serve_forever()
+    main()

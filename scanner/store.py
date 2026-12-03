@@ -70,11 +70,42 @@ class Store:
                 self.db.executemany("INSERT INTO narratives(scan_id,name,score,members,vol_h1,vol_accel,early_share,top,members_json) VALUES(?,?,?,?,?,?,?,?,?)", [
                     (sid, n["narrative"], n["score"], n["members"], n["vol_h1"], n["vol_accel"], n["early_share"],
                      json.dumps(n["top"]), json.dumps(n["tokens"])) for n in narr])
+            self._remap_alert_themes()
             self.db.execute(f"PRAGMA user_version={int(VERSION)}")
             self.db.commit()
         except Exception:
             self.db.rollback()
             raise
+
+    def _remap_alert_themes(self):
+        """v4 theme list: 'Gaming / Anime' became 'Gaming'; 'Holiday / Seasonal' and 'Culture / Memes' were removed. Stored alert rows get the
+        coin's theme re-classified from its latest stored signal (a remaining theme, or Other / Unthemed). Theme-rising PREVIEWS of a removed
+        theme (dry-run, never sent) are deleted; sent ones stay as history. Per-theme alert state follows the rename."""
+        from .themes import classify, REMOVED, RENAMED, OTHER
+        have = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "alerts" not in have:
+            return
+        for old, new in RENAMED.items():
+            self.db.execute("UPDATE alerts SET theme=? WHERE theme=?", (new, old))
+            if "alert_watch" in have:
+                self.db.execute("UPDATE alert_watch SET theme=? WHERE theme=?", (new, old))
+            if "alert_theme" in have:
+                self.db.execute("DELETE FROM alert_theme WHERE theme=? AND EXISTS(SELECT 1 FROM alert_theme WHERE theme=?)", (old, new))
+                self.db.execute("UPDATE alert_theme SET theme=? WHERE theme=?", (new, old))
+        gone = sorted(REMOVED)
+        q = ",".join("?" * len(gone))
+        self.db.execute(f"DELETE FROM alerts WHERE trigger='theme_rising' AND status='dry_run' AND theme IN ({q})", gone)
+        if "alert_theme" in have:
+            self.db.execute(f"DELETE FROM alert_theme WHERE theme IN ({q})", gone)
+        if "alert_watch" in have:
+            self.db.execute(f"UPDATE alert_watch SET theme=? WHERE theme IN ({q})", [OTHER] + gone)
+        for aid, tok in self.db.execute(f"SELECT id, token FROM alerts WHERE theme IN ({q})", gone).fetchall():
+            r = self.db.execute("SELECT name,symbol,detail FROM signals WHERE token=? ORDER BY scan_id DESC LIMIT 1", (tok,)).fetchone()
+            th = OTHER
+            if r:
+                e = (json.loads(r[2]) if r[2] else {}).get("enrich") or {}
+                th = classify(r[0], r[1], e.get("category_ids"), e.get("categories"))["theme"]
+            self.db.execute("UPDATE alerts SET theme=? WHERE id=?", (th, aid))
 
     # ---- enrichment cache -------------------------------------------------
     def cache_get(self, token, ttl_min):
@@ -99,7 +130,7 @@ class Store:
         sid = cur.lastrowid
         def detail(r):
             e = {k: v for k, v in (r.get("enrich") or {}).items() if k != "categories"}
-            return json.dumps({"sub": r["sig"]["sub"], "metrics": r["sig"]["metrics"], "chg": r["chg"], "fdv": r.get("fdv"),
+            return json.dumps({"sub": r["sig"]["sub"], "metrics": r["sig"]["metrics"], "chg": r["chg"], "fdv": r.get("fdv"), "mcap": r.get("mcap"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"), "image": r.get("image"),
                                "txns_h1": r["buys"]["h1"] + r["sells"]["h1"], "traders_h1": r["traders"]["h1"],
                                "url": r.get("url"), "themes": r.get("themes", []), "theme": r.get("theme"),
                                "theme_evidence": r.get("theme_evidence", []), "enrich": e,

@@ -9,19 +9,19 @@ A coin with no evidence goes to 'Other / Unthemed' (not a narrative: it is never
 from __future__ import annotations
 import re
 
-VERSION = 3          # bump when keywords or mappings change: stored narrative history is then re-computed from stored signals
+VERSION = 4          # bump when keywords or mappings change: stored narrative history is then re-computed from stored signals
 OTHER = "Other / Unthemed"
-THEME_ORDER = ["Animal", "Tech / AI", "Politics / Celebrity", "Holiday / Seasonal", "Gaming / Anime", "Finance / DeFi", "Culture / Memes"]
+THEME_ORDER = ["Animal", "Tech / AI", "Politics / Celebrity", "Gaming", "Finance / DeFi"]
+REMOVED = {"Holiday / Seasonal", "Culture / Memes"}      # dropped in v4: their coins re-classify into a remaining theme or OTHER
+RENAMED = {"Gaming / Anime": "Gaming"}
 ALL_THEMES = THEME_ORDER + [OTHER]
 
 INFO = {
     "Animal": "cats, dogs, frogs and every other animal meta (incl. CoinGecko animal / cat / dog / doge / inu / pepe categories)",
     "Tech / AI": "AI, agents, infrastructure, DePIN, privacy and other tech",
     "Politics / Celebrity": "politicians, elections, celebrities and influencers",
-    "Holiday / Seasonal": "Christmas, Halloween, New Year and other seasonal plays",
-    "Gaming / Anime": "games, GameFi, anime and gaming characters",
+    "Gaming": "games, GameFi, esports and gaming characters (anime-only names are unthemed)",
     "Finance / DeFi": "DeFi, tokenized stocks / commodities, RWA, perps, staking, yield",
-    "Culture / Memes": "internet culture, meme slang, food, space / sci-fi, religion and mysticism",
     OTHER: "no keyword or mapped category matched, so it is shown without a narrative",
 }
 
@@ -35,15 +35,9 @@ WORDS = {
         oracle infra infrastructure compute gpu data cloud cyber quantum tech code proof api dev layer protocol blockchain""",
     "Politics / Celebrity": """trump maga biden melania barron potus election vote elon musk doge?gov kamala vance kanye ye drake taylor
         swift snoop diddy messi ronaldo mrbeast kardashian oscar president senator epstein""",
-    "Holiday / Seasonal": """santa xmas christmas noel claus grinch elf reindeer snowman snow winter holiday new?year halloween spooky
-        pumpkin easter valentine thanksgiving cupid""",
-    "Gaming / Anime": """game gaming gamefi pixel anime waifu chibi pokemon mario zelda minecraft roblox fortnite esport arcade gta""",
+    "Gaming": """game gaming gamefi pixel pokemon mario zelda minecraft roblox fortnite esport arcade gta""",
     "Finance / DeFi": """defi swap yield stake staking perp perps dex lending vault rwa stock stocks stonk stonks xstock tesla nvidia tsla
         nvda spy etf treasury gold oil bond bank finance fund capital loan lend securities buffett buffet kamino meteora jupiter raydium orca marinade jito""",
-    "Culture / Memes": """wojak chad gigachad npc troll anon tiktok youtube instagram twitter rug rugged degen wagmi ngmi gm gn based sigma skibidi rizz brainrot meme memes lol fart poop
-        pizza burger taco coffee cheese sushi bacon milk beer wine banana donut egg noodle
-        god jesus allah buddha satan devil angel pray karma zen monk
-        moon mars rocket space alien ufo galaxy cosmic star astro nasa""",
 }
 
 
@@ -66,10 +60,8 @@ CAT_RX = {
     "Animal": r"(^|-)(animal|animals|cat|cats|dog|dogs|doge|inu|shiba|pepe|frog|goat|chicken|bird|fish|whale|monkey|ape|panda|duck|penguin|hamster|capybara|bear|bull)($|-)",
     "Tech / AI": r"(^|-)(ai|agents|ai-agents|artificial-intelligence|depin|infrastructure|technology|tech|data|oracle|privacy|zk|compute|robotics|robot)($|-)",
     "Politics / Celebrity": r"(^|-)(donald-trump|trump|political|politifi|politics|celebrity|influencer|us-presidential-election-\d+|presidential)($|-)",
-    "Holiday / Seasonal": r"(^|-)(christmas|holiday|halloween|easter|valentine|seasonal|new-year)($|-)",
-    "Gaming / Anime": r"(^|-)(gaming|gamefi|game|games|pokemon-themed|metaverse|play-to-earn|esports|anime)($|-)",
+    "Gaming": r"(^|-)(gaming|gamefi|game|games|pokemon-themed|metaverse|play-to-earn|esports)($|-)",
     "Finance / DeFi": r"(^|-)(defi|perpetuals-platforms|commodities|stock-paired-tokens|prestocks|wall-street-bets|tokenized-stocks|rwa|stablecoins|lending|dex|yield|staking|lst)($|-)",
-    "Culture / Memes": r"(^|-)(wojak|religion|emoji|astrology|ascii|space-themed|dark|deep-web|reddit|girl)($|-)",
 }
 CAT_RX = {t: re.compile(r) for t, r in CAT_RX.items()}
 IGNORED_CATEGORY = re.compile(r"(launchpad|^pump-?fun$|^solana-|^meme(coin)?$|^bonk-fun$|^long-|something|someones-thing)")

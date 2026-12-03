@@ -17,11 +17,12 @@ from datetime import datetime, timezone, timedelta
 from .explain import money, age
 from .jupiter import swap_link
 from . import plain
+from . import mcap as mc
 
 DISCLAIMER = "Not financial advice. Paper trade first."
 ATTRIB = "Data by CoinGecko API"
 CONV_RANK = {"AVOID": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3}
-CHANNELS = ["telegram", "discord", "webhook", "x"]
+CHANNELS = ["telegram", "discord", "webhook", "x"]            # shared channels; 'subscribers' (per-user Telegram) is added by Config.render_channels()
 TRIGGERS = ["new_cross", "conviction_up", "theme_rising", "followup"]
 TITLES = {"new_cross": "NEW SIGNAL", "conviction_up": "CONVICTION UP", "theme_rising": "THEME RISING",
           "followup_invalidated": "INVALIDATED", "followup_confirmed": "CONFIRMED"}
@@ -39,6 +40,10 @@ CREATE INDEX IF NOT EXISTS ix_alert_ts ON alerts(id);
 
 def ensure_schema(db) -> None:
     db.executescript(SCHEMA)
+    try:
+        db.execute("ALTER TABLE alerts ADD COLUMN tier TEXT")
+    except Exception:
+        pass
 
 
 class Config:
@@ -57,7 +62,10 @@ class Config:
         self.theme_cooldown_min = ff("ALERTS_THEME_COOLDOWN_MIN", 180.0)
         self.max_per_hour = int(ff("ALERTS_MAX_PER_HOUR", 6))
         self.triggers = {t.strip() for t in (g("ALERTS_TRIGGERS") or ",".join(TRIGGERS)).split(",") if t.strip()}
-        self.dashboard_url = (g("ALERTS_DASHBOARD_URL") or "http://127.0.0.1:8787").rstrip("/")
+        self.dashboard_url = (g("ALERTS_DASHBOARD_URL") or g("PUBLIC_URL") or g("RENDER_EXTERNAL_URL") or "http://127.0.0.1:8787").rstrip("/")
+        self.channel_tiers = mc.parse_tiers(g("ALERTS_TIERS") or "low")          # market-cap tiers the shared channels (chat/Discord/X/webhook) get; subscribers choose their own
+        self.subscribers = bool(g("TELEGRAM_BOT_TOKEN")) and bb("TELEGRAM_SUBSCRIPTIONS", True)   # live sending additionally needs TELEGRAM_LIVE=1
+        self.telegram_live = bb("TELEGRAM_LIVE", False)                          # subscriber alerts really send only when this is on (and a bot token is set)
         self.flags = {"telegram": bb("ALERTS_TELEGRAM_ENABLED", True), "discord": bb("ALERTS_DISCORD_ENABLED", False),
                       "webhook": bb("ALERTS_WEBHOOK_ENABLED", False), "x": bb("ALERTS_X_ENABLED", False)}
         self._secret = {"tg_token": g("TELEGRAM_BOT_TOKEN"), "tg_chat": g("TELEGRAM_CHAT_ID"), "discord": g("DISCORD_WEBHOOK_URL"),
@@ -78,10 +86,11 @@ class Config:
 
     def render_channels(self) -> list[str]:
         """Dry-run renders every channel as a preview; a live run renders only the live ones."""
-        return list(CHANNELS) if self.dry_run else self.live_channels()
+        ch = list(CHANNELS) if self.dry_run else self.live_channels()
+        return ch + (["subscribers"] if self.subscribers else [])               # Telegram subscribers: dry-run until TELEGRAM_LIVE=1
 
     def describe(self) -> dict:
-        return {"enabled": self.enabled, "dry_run": self.dry_run, "min_score": self.min_score, "cooldown_min": self.cooldown_min,
+        return {"enabled": self.enabled, "dry_run": self.dry_run, "tiers": list(self.channel_tiers), "subscribers": self.subscribers, "subscribers_live": self.telegram_live, "min_score": self.min_score, "cooldown_min": self.cooldown_min,
                 "max_per_hour": self.max_per_hour, "triggers": sorted(self.triggers),
                 "channels": {c: {"enabled": self.flags[c], "credentials_set": self.credentials_ok(c)} for c in CHANNELS}}
 
@@ -95,7 +104,8 @@ def row_view(r: dict) -> dict:
     return {"token": r["token"], "symbol": r["symbol"], "name": r.get("name"), "pool": r.get("pool"), "price": r.get("price_usd"),
             "score": r["sig"]["score"], "stage": r["sig"]["stage"], "liq": r["liq"], "age_h": r["age_h"], "flags": r["sig"]["flags"],
             "chg": r.get("chg") or {}, "vol": r.get("vol") or {}, "metrics": r["sig"]["metrics"], "enrich": r.get("enrich") or {},
-            "thesis": r["thesis"], "narrative": r.get("narrative")}
+            "thesis": r["thesis"], "narrative": r.get("narrative"),
+            "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"), "cap_status": r.get("cap_status")}
 
 
 def detail_view(td: dict) -> dict:
@@ -104,7 +114,8 @@ def detail_view(td: dict) -> dict:
     return {"token": td["token"], "symbol": td["symbol"], "name": td.get("name"), "pool": td.get("pool"), "price": td.get("price"),
             "score": td["score"], "stage": td["stage"], "liq": td["liq"], "age_h": td["age_h"], "flags": td["flags"],
             "chg": d.get("chg") or {}, "vol": d.get("vol") or {}, "metrics": d.get("metrics") or {}, "enrich": td.get("enrich") or {},
-            "thesis": td["thesis"], "narrative": td.get("narrative")}
+            "thesis": td["thesis"], "narrative": td.get("narrative"),
+            "cap_usd": td.get("cap_usd"), "cap_kind": td.get("cap_kind"), "cap_status": td.get("cap_status")}
 
 
 def _conf_view(nv: dict | None) -> dict:
@@ -160,6 +171,9 @@ def make_card(v: dict, cfg: Config | None = None) -> dict:
             "headline": th["headline"],
             "story": list((v.get("narrative") or {}).get("short") or []), "hook": (v.get("narrative") or {}).get("hook"),
             "confirmation": _conf_view(v.get("narrative")),
+            "cap_usd": v.get("cap_usd"), "cap_kind": v.get("cap_kind"), "cap_status": v.get("cap_status"), "cap_label": mc.label(v.get("cap_kind")) if v.get("cap_kind") else "MCap",
+            "cap_txt": mc.fmt(v.get("cap_usd")), "early": v.get("cap_status") == "early",
+            "tier": mc.tier(v.get("cap_usd")), "tier_label": mc.tier_label(mc.tier(v.get("cap_usd"))) if v.get("cap_usd") else "",
             "conv_label": plain.CONV.get(th["conviction"], th["conviction"]), "stage_label": plain.STAGE.get(v["stage"], v["stage"]),
             "conf_label": plain.CONF_SHORT.get(((v.get("narrative") or {}).get("confirmation") or {}).get("status") or "UNKNOWN", "— Unconfirmed"),
             "line": plain.story_line(v["narrative"], {"chg_h1": chg.get("h1"), "age_h": v["age_h"]}) if v.get("narrative") else None,
@@ -187,6 +201,9 @@ def _norm(c: dict) -> dict:
     c.setdefault("stage_label", plain.STAGE.get(c.get("stage"), c.get("stage") or ""))
     c.setdefault("conf_label", plain.CONF_SHORT.get(st, "— Unconfirmed"))
     c.setdefault("line", c.get("hook"))
+    c.setdefault("cap_txt", mc.fmt(c.get("cap_usd")))
+    c.setdefault("tier", mc.tier(c.get("cap_usd")))
+    c.setdefault("tier_label", mc.tier_label(c["tier"]) if c.get("cap_usd") else "")
     c.setdefault("risk1", c.get("bear1") or "Coins like this can go to zero.")
     c.setdefault("exit1", f"Liquidity falls below {money(c['invalid_liq'])}" if c.get("invalid_liq") else None)
     return c
@@ -209,6 +226,8 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         head = f"✅ <b>{sym} · Holding up</b> · {c['conv_label']}"
     else:
         head = f"{icon} <b>{sym} · {c['conv_label']}</b> · {badge}"
+    if c.get("early") and trigger not in ("followup_invalidated", "followup_confirmed"):
+        head += " · 🌱 Early"
     L = [head]
     story = _esc(c.get("line") or (c.get("hook") or ""))
     if trigger == "followup_invalidated":
@@ -219,14 +238,15 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L.append(f"<i>{story}</i>")
     if cf["status"] == "CONFIRMED" and cf.get("names") and trigger not in ("followup_invalidated",):
         L[-1] += f"\n✅ Confirmed by {_esc(', '.join(cf['names'][:2]))}"
-    L += ["", f"{_p(c['chg_h1'], 0, True)} 1h · {money(c['liq'])} liquidity · " + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]
+    L += ["", (f"{c['cap_txt']} {c.get('cap_label', 'MCap')}" + (f" ({c['tier_label']})" if c.get("tier_label") else "") + " · " if c.get("cap_usd") else "mcap ? · ") + f"{_p(c['chg_h1'], 0, True)} 1h · {money(c['liq'])} liquidity · "
+          + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]
     if trigger not in ("followup_invalidated", "followup_confirmed"):
         L.append(f"⚠️ <b>Risk:</b> {_esc(c.get('risk1') or c['bear1'])}")
         if c.get("exit1"):
             L.append(f"🚪 <b>Exit:</b> {_esc(c['exit1'])}")
     L += ["", f"<code>{_esc(c['ca'])}</code>", f"<i>{DISCLAIMER} {ATTRIB}.</i>"]
     btn = [{"text": "Chart", "url": c["links"]["chart"]}, {"text": "Jupiter quote", "url": c["links"]["jupiter"]},
-           {"text": "Dashboard", "url": c["links"]["dashboard"]}]
+           {"text": "Tailwind page", "url": c["links"]["dashboard"]}]
     rows = [[b for b in btn if b["url"]]]
     if cf.get("links"):
         rows.append([{"text": ("📰 " if l.get("news") else "🔗 ") + l["text"][:24], "url": l["url"]} for l in cf["links"]])
@@ -263,7 +283,7 @@ def x_text(c: dict, trigger: str, extra: dict | None = None) -> str:
     lead = {"new_cross": "new signal", "conviction_up": f"upgraded {plain.CONV.get(x.get('prev'), '').lower()} to {c['conv_label'].lower()}",
             "followup_invalidated": "invalidated", "followup_confirmed": "confirmed"}.get(trigger, trigger.replace("_", " "))
     th = (c["theme"] or "unthemed").lower() + (f" {c['rank']}/{c['of']}" if c["rank"] else "") + (f" {c['theme_label'].lower()}" if c["theme_label"] else "")
-    mk = f"liq {money(c['liq']).lower()} | vol1h {money(c['vol_h1']).lower()}"
+    mk = (f"{c.get('cap_label', 'mcap').lower()} {mc.fmt(c['cap_usd']).lower()} | " if c.get("cap_usd") else "") + f"liq {money(c['liq']).lower()} | vol1h {money(c['vol_h1']).lower()}"
     if c["buy15"] is not None:
         mk += f" | buys {c['buy15'] * 100:.0f}%"
     if c["top10"] is not None:
@@ -409,25 +429,47 @@ def _store_alert(db, now, trigger, token, symbol, theme, score, conviction, stat
 
 def _dispatch(db, cfg, now, trigger, token, symbol, theme, score, conviction, card, extra=None, reply_alert=None, log=print):
     ch = cfg.render_channels()
+    tier = card.get("tier") if isinstance(card, dict) else None
+    if tier and tier not in cfg.channel_tiers:                  # shared channels only get their tiers; the subscribers channel filters per user
+        ch = [c for c in ch if c == "subscribers"]
     if not ch:
         return None
-    rendered = render_all(card, trigger, extra, ch, cfg)
+    rendered = render_all(card, trigger, extra, [c for c in ch if c != "subscribers"], cfg)
     reply_msg = None
     if reply_alert:
         r = db.execute("SELECT channels FROM alerts WHERE id=?", (reply_alert,)).fetchone()
         reply_msg = (json.loads(r[0]).get("_msg_id") if r else None)
     statuses, msg_id = {}, None
     for c in ch:
+        if c == "subscribers":
+            continue
         if cfg.dry_run:
             statuses[c] = "dry_run"
         else:
             statuses[c], mid = send(c, rendered[c], cfg, reply_msg if c == "telegram" else None)
             if c == "telegram" and mid:
                 msg_id = mid
+    aid_pre = None
     if msg_id:
         statuses["_msg_id"] = msg_id
-    aid = _store_alert(db, now, trigger, token, symbol, theme, score, conviction, {k: v for k, v in statuses.items() if not k.startswith("_")}, rendered, card, reply_alert)
-    if msg_id:
+    aid = _store_alert(db, now, trigger, token, symbol, theme, score, conviction,
+                       {k: v for k, v in statuses.items() if not k.startswith("_")} or {"subscribers": "pending"}, rendered, card, reply_alert)
+    db.execute("UPDATE alerts SET tier=? WHERE id=?", (tier, aid))
+    if "subscribers" in ch:
+        from . import subscribers as subs
+        res = subs.broadcast(db, card, trigger, extra, cfg, alert_id=aid, reply_alert=reply_alert, live=cfg.telegram_live, now=now)
+        statuses["subscribers"] = res["status"]
+        s = json.loads(db.execute("SELECT channels FROM alerts WHERE id=?", (aid,)).fetchone()[0])
+        s["subscribers"] = res["status"]
+        s.pop("pending", None)
+        if res.get("sample"):
+            r2 = json.loads(db.execute("SELECT rendered FROM alerts WHERE id=?", (aid,)).fetchone()[0])
+            r2.setdefault("telegram", res["sample"]); db.execute("UPDATE alerts SET rendered=? WHERE id=?", (json.dumps(r2), aid))
+        vis = {k: v for k, v in s.items()}
+        sts = [v for k, v in vis.items() if k != "_msg_id"]
+        overall = "none" if sts and all(x == "none" for x in sts) else "dry_run" if all(x in ("dry_run", "none", "paused") or str(x).startswith("dry_run") for x in sts) else ("failed" if not any(str(x).startswith("sent") for x in sts) else ("sent" if all(str(x).startswith("sent") or x == "none" for x in sts) else "partial"))
+        db.execute("UPDATE alerts SET channels=?, status=? WHERE id=?", (json.dumps({**s, **({"_msg_id": msg_id} if msg_id else {})}), overall, aid))
+    elif msg_id:
         s = json.loads(db.execute("SELECT channels FROM alerts WHERE id=?", (aid,)).fetchone()[0]); s["_msg_id"] = msg_id
         db.execute("UPDATE alerts SET channels=? WHERE id=?", (json.dumps(s), aid))
     log(f"[alerts] {'DRY-RUN' if cfg.dry_run else 'LIVE'} {trigger} {symbol} #{aid} -> {','.join(ch)}")
@@ -446,10 +488,23 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
         return out
     ensure_schema(db)
     ts = _now_ts(now)
-    sent_last_hour = lambda: db.execute("SELECT COUNT(*) FROM alerts WHERE ts>? AND trigger NOT LIKE 'followup%'", ((now - timedelta(hours=1)).isoformat(),)).fetchone()[0]
+    from . import subscribers as subs
+    tiers_on = set(cfg.channel_tiers) | (subs.wanted_tiers(db) if cfg.subscribers else set())     # tiers someone wants alerts for
+    since = (now - timedelta(hours=1)).isoformat()
+
+    def sent_last_hour(tier=None):
+        """New / upgrade / theme alerts in the last hour (follow-ups are exempt). Rate limit is per tier, so Mid / High do not starve Low."""
+        if tier:
+            return db.execute("SELECT COUNT(*) FROM alerts WHERE ts>? AND trigger NOT LIKE 'followup%' AND (tier=? OR tier IS NULL)", (since, tier)).fetchone()[0]
+        return db.execute("SELECT COUNT(*) FROM alerts WHERE ts>? AND trigger NOT LIKE 'followup%'", (since,)).fetchone()[0]
+
     by_token = {r["token"]: r for r in rows}
     cands = []
     for r in sorted(rows, key=lambda r: -r["sig"]["score"]):
+        rt = r.get("cap_tier") or ("low" if "cap_status" not in r else None)
+        if rt not in tiers_on:                      # alerts only for tiers somebody wants (default Low cap); unknown market cap never alerts
+            out["skipped_tier"] = out.get("skipped_tier", 0) + 1
+            continue
         th, score, tok = r["thesis"], r["sig"]["score"], r["token"]
         st = db.execute("SELECT last_conviction,last_score,last_alert_ts FROM alert_state WHERE token=?", (tok,)).fetchone()
         prev = st[1] if st else _prev_score(db, sid, tok)
@@ -466,7 +521,7 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
             else:
                 cands.append((trig, r, extra))
     for trig, r, extra in cands:
-        if sent_last_hour() >= cfg.max_per_hour:
+        if sent_last_hour(r.get("cap_tier") or "low") >= cfg.max_per_hour:
             out["skipped_rate"] += 1
             continue
         card = make_card(row_view(r), cfg)
@@ -537,7 +592,7 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
                 out["followups"] += 1
     # remember state for every decent coin (drives upgrade + new-cross detection next scan)
     for r in rows:
-        if r["sig"]["score"] >= 40:
+        if r["sig"]["score"] >= 40 and (r.get("cap_tier") or ("low" if "cap_status" not in r else None)) in tiers_on:
             db.execute("INSERT INTO alert_state(token,last_conviction,last_score,last_seen,last_alert_ts) VALUES(?,?,?,?,NULL) "
                        "ON CONFLICT(token) DO UPDATE SET last_conviction=excluded.last_conviction,last_score=excluded.last_score,last_seen=excluded.last_seen",
                        (r["token"], r["thesis"]["conviction"], r["sig"]["score"], now.isoformat()))

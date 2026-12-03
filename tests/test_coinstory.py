@@ -20,7 +20,7 @@ def tok(**kw):
     t = {"token": MINT, "symbol": "S-CLAUDIA", "name": "Santa Claudia", "score": 65.0, "stage": "BUILDING", "age_h": 1.5, "liq": 190_000, "vol_h1": 4_600_000,
          "chg_h1": 45.0, "price": 1.4e-4, "fdv": 130_000, "flags": [], "metrics": {"vol_accel_15m_vs_1h": 1.2, "buy_ratio_15m": 0.68}, "scan_id": 13,
          "enrich": {"_v": 3, "description": DESC, "websites": ["https://santaclaudia.site"], "twitter": "s_claudia", "telegram": "s_claudia", "holder_count": 1418},
-         "theme": "Holiday / Seasonal", "theme_evidence": ["name word “santa”"], "sources": ["trending_5m"], "n_pools": 2,
+         "theme": "Gaming", "theme_evidence": ["name word “santa”"], "sources": ["trending_5m"], "n_pools": 2,
          "confirmation": {"status": "CONFIRMED", "count": 2, "providers": ["google_news", "dexscreener"], "onchain": {"trending": ["5m"], "new_pool": False, "categories": []},
                           "sources": [{"provider": "google_news", "label": "Google News", "kind": "news", "title": "Santa Claudia memecoin jumps on Solana", "url": "https://n.example/a",
                                        "ts": "2026-12-03T02:00:00+00:00", "source": "Reuters", "ago": "2h ago", "paid": False},
@@ -31,12 +31,12 @@ def tok(**kw):
 
 
 def test_story_is_about_the_coin_and_cites_sources():
-    n = build_story(tok(), snaps(), [{"token": "OTHERMINT" + "z" * 20, "symbol": "S-CLAUDIA", "liq": 90_000}], {"name": "Holiday / Seasonal", "rank": 2, "of": 7, "label": "COOLING"}, NOW)
+    n = build_story(tok(), snaps(), [{"token": "OTHERMINT" + "z" * 20, "symbol": "S-CLAUDIA", "liq": 90_000}], {"name": "Gaming", "rank": 2, "of": 7, "label": "COOLING"}, NOW)
     assert n["ca"] == MINT and n["confirmation"]["status"] == "CONFIRMED"
     p = n["paragraph"]
     assert p.startswith("Santa Claudia (S-CLAUDIA): Claudia is a viral AI star. This season") and "Riding news: “Santa Claudia memecoin jumps on Solana” (Reuters, 2h ago)" in p
     assert "Holiday" not in p and "rank" not in p.lower()                                           # the theme is NOT the story
-    assert n["theme"] == {"theme": "Holiday / Seasonal", "rank": 2, "of": 7, "label": "COOLING"} and n["theme_line"] == "Theme: Holiday / Seasonal (#2 of 7, COOLING)"
+    assert n["theme"] == {"theme": "Gaming", "rank": 2, "of": 7, "label": "COOLING"} and n["theme_line"] == "Theme: Gaming (#2 of 7, COOLING)"
     assert n["what"]["source"] == "coingecko" and "per CoinGecko" in n["what"]["text"]
     assert n["what"]["concept"]["inferred"] and "inferred from the name only" in n["what"]["concept"]["note"] and n["inferred"]
     why = " | ".join(w["text"] for w in n["why_now"])

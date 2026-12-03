@@ -41,13 +41,13 @@ def good_routes():
             "token-profiles/latest": (200, json.dumps([{"chainId": "solana", "tokenAddress": MINT}])),
             "token-boosts/latest": (200, "[]"), "token-boosts/top": (200, "[]"),
             "tokens/v1/solana/": (200, json.dumps([{"url": "https://dexscreener.com/solana/p", "info": {"socials": [{"type": "twitter", "url": "u"}], "websites": [{"url": "w"}]}}])),
-            "search/trending": (200, json.dumps({"coins": [{"item": {"id": "other-coin", "name": "Other", "symbol": "OTH", "score": 0}}], "categories": [{"name": "Christmas", "slug": "christmas"}]})),
+            "search/trending": (200, json.dumps({"coins": [{"item": {"id": "other-coin", "name": "Other", "symbol": "OTH", "score": 0}}], "categories": [{"name": "Gaming", "slug": "gaming"}]})),
             "/news?": (200, json.dumps([{"title": "Unrelated market news", "url": "https://cg.example/n", "posted_at": NOW.isoformat(), "source_name": "CG", "related_coin_ids": ["bitcoin"]}])),
             "cryptopanic.com": (403, ""), "reddit.com": (403, "")}
 
 
 def coin(**kw):
-    c = {"token": MINT, "symbol": "S-CLAUDIA", "name": "Santa Claudia", "theme": "Holiday / Seasonal", "coingecko_coin_id": None, "sources": ["trending_5m", "new_p1"],
+    c = {"token": MINT, "symbol": "S-CLAUDIA", "name": "Santa Claudia", "theme": "Gaming", "coingecko_coin_id": None, "sources": ["trending_5m", "new_p1"],
          "concept_query": None, "concept_word": None}
     c.update(kw)
     return c
@@ -83,7 +83,7 @@ def test_confirmed_with_two_independent_sources_and_quoted_headlines():
     assert all(s["title"] != "Santa Claus visits Lapland" for s in r["sources"]) and not any("old story" in s["title"] for s in r["sources"])
     assert {s["kind"] for s in r["sources"]} == {"news", "profile"}
     assert r["failed"]["cryptopanic"].startswith("HTTP 403") and r["failed"]["reddit"] == "HTTP 403" and r["skipped"] == {"x": "not configured"}
-    assert any(c["kind"] == "theme" and "Christmas" in c["title"] for c in r["context"])               # trending category of the same theme = context only
+    assert any(c["kind"] == "theme" and "Gaming" in c["title"] for c in r["context"])               # trending category of the same theme = context only
     assert r["onchain"] == {"trending": ["5m"], "new_pool": True, "categories": []}                    # on-chain lists never count as confirmation
 
 

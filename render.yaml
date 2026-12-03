@@ -1,0 +1,31 @@
+# Render Blueprint: ONE free web service. The dashboard, the scanner (embedded thread) and the Telegram subscription bot all run in it.
+# One-click: https://render.com/deploy?repo=https://github.com/73lv/tailwind-scanner
+services:
+  - type: web
+    name: tailwind-scanner
+    runtime: python
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: python3 --version
+    startCommand: python3 dashboard.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: COINGECKO_API_KEY
+        sync: false                       # paste your CoinGecko API key in the Render dashboard (never commit it)
+      - key: COINGECKO_PLAN
+        value: pro
+      - key: TAILWIND_PUBLIC
+        value: "1"
+      - key: TAILWIND_EMBEDDED_WATCHER
+        value: "1"
+      - key: TAILWIND_SCAN_INTERVAL
+        value: "300"
+      - key: TAILWIND_DAILY_CALL_BUDGET
+        value: "15000"
+      - key: ALERTS_ENABLED
+        value: "true"
+      - key: ALERTS_DRY_RUN
+        value: "true"
+      - key: TELEGRAM_BOT_TOKEN           # optional: set later to switch Telegram alerts on (also set TELEGRAM_LIVE=1 to really send)
+        sync: false

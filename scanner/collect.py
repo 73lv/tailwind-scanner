@@ -20,6 +20,11 @@ def parse_time(s):
         return None
 
 
+def _img(u):
+    """Token logo URL from the API (https only, so the page never loads a plain-http or odd-scheme image)."""
+    return u if isinstance(u, str) and u.startswith("https://") and len(u) < 300 else None
+
+
 def normalise(pool: dict, tokens: dict, source: str, now: datetime) -> dict | None:
     a = pool["attributes"]
     rel = pool.get("relationships", {}).get("base_token", {}).get("data", {}) or {}
@@ -41,6 +46,7 @@ def normalise(pool: dict, tokens: dict, source: str, now: datetime) -> dict | No
         "age_h": age_h, "created": a.get("pool_created_at"),
         "price_usd": f(a.get("base_token_price_usd")),
         "fdv": f(a.get("fdv_usd"), None) if a.get("fdv_usd") else None,
+        "mcap": f(a.get("market_cap_usd"), None) if a.get("market_cap_usd") else None,     # GeckoTerminal market_cap_usd (usually null for fresh pools)
         "liq": f(a.get("reserve_in_usd")),
         "vol": {w: f(vol.get(w)) for w in ("m5", "m15", "m30", "h1", "h6", "h24")},
         "chg": {w: f(pc.get(w)) for w in ("m5", "m15", "m30", "h1", "h6", "h24")},
@@ -51,13 +57,15 @@ def normalise(pool: dict, tokens: dict, source: str, now: datetime) -> dict | No
         "traders": {w: t(w, "unique_traders") for w in ("m15", "h1", "h6", "h24")},
         "sources": [source],
         "url": f"https://www.geckoterminal.com/solana/pools/{a['address']}",
+        "image": _img(tok.get("image_url")),
     }
 
 
-def collect(client, network="solana", trending=("5m", "1h", "6h", "24h"), new_pages=2, top_pages=1,
-            category_ids=(), log=print):
+def collect(client, network="solana", trending=("5m", "1h", "6h", "24h"), new_pages=5, top_pages=1,
+            category_ids=(), log=print, trending_p2=("1h",)):
     now = datetime.now(timezone.utc)
     plan = [(f"trending_{d}", lambda d=d: client.trending_pools(network, d)) for d in trending]
+    plan += [(f"trending_{d}_p2", lambda d=d: client.trending_pools(network, d, 2)) for d in trending_p2]     # sub-$100K coins are plentiful in page 2 / newer pools
     plan += [(f"new_p{p}", lambda p=p: client.new_pools(network, p)) for p in range(1, new_pages + 1)]
     plan += [(f"top_vol_p{p}", lambda p=p: client.top_pools(network, p)) for p in range(1, top_pages + 1)]
     plan += [(f"cat:{c}", lambda c=c: client.category_pools(c)) for c in category_ids]

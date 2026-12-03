@@ -8,6 +8,8 @@ from .thesis import build_thesis, narrative_view
 from .coinstory import build_story, concept_of
 from . import confirm as confirm_mod
 from . import plain
+from . import mcap as mc
+from . import hints as hn
 from .enrich import profile
 from .themes import classify, category_theme, OTHER, INFO
 from datetime import datetime, timezone, timedelta
@@ -23,6 +25,13 @@ def _j(s, default):
 
 
 def watcher_status(data_dir: str) -> dict:
+    try:
+        from . import embedded
+        if embedded.STATE.get("running"):                 # scan loop inside the web process (TAILWIND_EMBEDDED_WATCHER=1)
+            return {"running": True, "pid": os.getpid(), "embedded": True, "last_scan": embedded.STATE.get("last_scan"),
+                    "paused_budget": embedded.STATE.get("paused_budget", False)}
+    except Exception:
+        pass
     pidfile = os.path.join(data_dir, "watch.pid")
     try:
         pid = int(open(pidfile).read().strip())
@@ -85,7 +94,22 @@ def _story(store, tv, allnarr, sid, now, conf):
                        {"name": prim["name"], "rank": prim["rank"], "of": prim["of"], "label": prim["label"]} if prim else None, now)
 
 
-def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
+def top_pick(store, limit=8):
+    """Token mints of the latest scan that are picks (market cap / FDV at or under MAX_MCAP_USD), best first (score + Early boost)."""
+    sid = store.db.execute("SELECT MAX(id) FROM scans").fetchone()[0]
+    out = []
+    for tok, sc, det, stage in store.db.execute("SELECT token,score,detail,stage FROM signals WHERE scan_id=?", (sid,)):
+        v, k = mc.of_detail(_j(det, {}))
+        st = mc.status(v)
+        if st in ("early", "under") and stage not in ("EXTENDED", "FADING"):
+            out.append((sc + mc.boost(st), tok))
+    return [t for _, t in sorted(out, reverse=True)[:limit]]
+
+
+def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low",)) -> dict:
+    """tiers: which market-cap tiers to list ('low' < $100K, 'mid' < $1M, 'high'); default low only. Themes and narratives always count every coin
+    of the scan; only the coin list is filtered."""
+    tiers = mc.parse_tiers(tiers)
     db = store.db
     sc = db.execute("SELECT id, ts, mode, tokens, api_calls FROM scans ORDER BY id DESC LIMIT 1").fetchone()
     if not sc:
@@ -99,25 +123,44 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     narr = real[:top_narr]
     unthemed = next(({"members": n["members"], "vol_h1": n["vol_h1"], "top": n["top"][:3]} for n in allnarr if n["narrative"] == OTHER), None)
 
-    sigs = []
+    mx, ea = mc.caps()
+    lo_max, mid_max = mc.tier_limits()
+    cand, counts = [], {"low": 0, "mid": 0, "high": 0, "unknown": 0, "early": 0, "micro": 0}
     for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
-                        "FROM signals WHERE scan_id=? ORDER BY score DESC LIMIT ?", (sid, top)):
+                        "FROM signals WHERE scan_id=? ORDER BY score DESC", (sid,)):
         d = _j(r[14], {})
+        cv, ck = mc.of_detail(d)
+        cs = mc.status(cv, mx, ea)
+        tr = mc.tier(cv) or "unknown"
+        counts[tr] += 1
+        counts["early"] += cs == "early"
+        cand.append((r, d, cv, ck, cs, tr))
+    shown = sorted([c for c in cand if c[5] in tiers], key=lambda c: -(c[0][4] + mc.boost(c[4])))[:top]
+    picks, over = shown, []
+    sigs = []
+    for r, d, cv, ck, cs, tr in picks + over:
         sigs.append({"token": r[0], "ca": r[0], "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
                      "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
                      "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"), "vol": d.get("vol", {}),
-                     "chg": d.get("chg", {}), "fdv": d.get("fdv"), "cg_categories": d.get("cg_categories", []),
+                     "chg": d.get("chg", {}), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "cap_usd": cv, "cap_kind": ck, "cap_status": cs, "cap_tier": tr,
+                     "cg_categories": d.get("cg_categories", []), "image": d.get("image"),
                      "sources": d.get("sources"), "n_pools": d.get("n_pools")})
         c = classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))     # theme computed on the fly, same rules as the scanner
         sigs[-1]["theme"], sigs[-1]["themes"], sigs[-1]["theme_evidence"] = c["theme"], [c["theme"]], c["evidence"]
+    for s_ in sigs:                                       # tiny price history per coin (one point per scan), for the sparkline on each row
+        pr = [x[0] for x in db.execute("SELECT price FROM signals WHERE token=? AND scan_id<=? AND price IS NOT NULL ORDER BY scan_id DESC LIMIT 24", (s_["token"], sid))][::-1]
+        s_["spark"] = pr if len(pr) >= 3 else []
+    H = hn.current()
     # token velocity
     rows = [{"token": s["token"], "sig": {"score": s["score"]}} for s in sigs]
     store.token_velocity(now, rows, lookback_min=lookback)
     for s, r in zip(sigs, rows):
         s["velocity"] = r["velocity"]
         s["summary"] = explain_signal(s)
-        conf = store.conf_get(s["token"])
+        s["confirmation"] = store.conf_get(s["token"])
+        hn.apply(s, H, now)                               # optional narrative feed: s['hint'], and a counted strong hint becomes a 'Narrative watch' source
+        conf = s["confirmation"]
         s["confirmation"] = {"status": (conf or {}).get("status") or "UNKNOWN", "count": (conf or {}).get("count", 0)}
         th = build_thesis({**s, "confirmation": conf}, allnarr)   # full thesis + narrative are served by /api/token/<addr>; the table gets the one-liners
         s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
@@ -136,11 +179,14 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10) -> dict:
     age_s = (datetime.now(timezone.utc) - now).total_seconds()
     return {"empty": False, "scan": {"id": sid, "ts": ts, "mode": mode, "tokens": ntok, "api_calls": calls, "age_s": round(age_s)},
             "velocity_meta": {**hist, "lookback_min": lookback}, "stats": st, "watcher": watcher_status(data_dir),
+            "cap": {"tiers": list(tiers), "low_max": None if lo_max == float("inf") else lo_max, "mid_max": mid_max, "early": min(ea, lo_max), "low": counts["low"], "mid": counts["mid"],
+                    "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV},
+            "hints": hn.header(H, sigs),
             "headline": plain.headline(sigs, narr), "narratives": narr, "unthemed": unthemed, "signals": sigs, "categories": cats,
             "attribution": "Data by Coingecko API"}
 
 
-def token_detail(store, client, token: str) -> dict:
+def token_detail(store, client, token: str, live: bool = True) -> dict:
     db = store.db
     r = db.execute("SELECT scan_id,pool,symbol,name,score,stage,liq,vol_h1,price,flags,detail,age_h FROM signals "
                    "WHERE token=? ORDER BY scan_id DESC LIMIT 1", (token,)).fetchone()
@@ -163,9 +209,10 @@ def token_detail(store, client, token: str) -> dict:
     in_narr = [{"narrative": n["narrative"], "score": n["score"]} for n in allnarr if n["narrative"] == c["theme"] and c["theme"] != OTHER]
     trow = [{"token": token, "sig": {"score": r[4]}}]
     store.token_velocity(now, trow)
-    if enrich and enrich.get("_v", 1) < 3 and client is not None and getattr(client, "mode", "") != "coingecko-keyless":
+    lc = client if live else None                       # live=False (public site): no on-demand profile / news lookups, only cached data (+ cached candles)
+    if enrich and enrich.get("_v", 1) < 3 and lc is not None and getattr(lc, "mode", "") != "coingecko-keyless":
         try:                                           # stored before profile fields existed: fetch the profile live (1 call)
-            resp = client.token_info(token)
+            resp = lc.token_info(token)
             a = (resp or {}).get("data")
             a = a[0] if isinstance(a, list) and a else a
             a = a.get("attributes", {}) if isinstance(a, dict) else {}
@@ -174,22 +221,25 @@ def token_detail(store, client, token: str) -> dict:
         except Exception:
             pass
     conf = store.conf_get(token)
-    if conf is None and client is not None and os.environ.get("SOURCES_ENABLED", "true").lower() != "false":
+    if conf is None and lc is not None and os.environ.get("SOURCES_ENABLED", "true").lower() != "false":
         try:                                           # never checked yet: one cached, rate-limited lookup so the drawer is not empty
             cw = concept_of(r[3], r[2])
-            conf = confirm_mod.Sources(store, client).check({
+            conf = confirm_mod.Sources(store, lc).check({
                 "token": token, "symbol": r[2], "name": r[3], "theme": c["theme"], "coingecko_coin_id": enrich.get("coingecko_coin_id"),
                 "sources": d.get("sources"), "concept_query": cw and cw["query"], "concept_word": cw and cw["word"]})
             store.conf_put(token, sid, conf)
         except Exception:
             conf = None
+    cap_v, cap_k = mc.of_detail(d)
     tv = {"token": token, "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
-          "price": r[8], "fdv": d.get("fdv"), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,
+          "price": r[8], "fdv": d.get("fdv"), "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": mc.status(cap_v), "cap_tier": mc.tier(cap_v), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,
           "chg_h1": (d.get("chg") or {}).get("h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
-          "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "velocity": trow[0]["velocity"]}
+          "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "image": d.get("image"), "velocity": trow[0]["velocity"]}
+    hn.apply(tv, None, now)                            # optional narrative feed (NARRATIVE_HINTS_PATH)
+    conf = tv["confirmation"]
     nv_, th_ = _story(store, tv, allnarr, sid, now, conf), build_thesis(tv, allnarr)
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
-            "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11],
+            "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
             "summary": explain_signal(tv), "narrative": nv_, "plain": plain.plain_view(nv_, th_, tv), "card": plain.card_fields(tv, nv_, th_["conviction"]), "thesis": th_,
             "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}

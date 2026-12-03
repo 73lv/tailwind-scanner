@@ -4,82 +4,99 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tailwind · what to look at on Solana right now</title>
+<meta name="description" content="Tailwind finds early Solana narratives and the coins riding them, in plain words. Powered by CoinGecko API.">
+<script>try{document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")||localStorage.getItem("tw_theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <style>
-:root{--bg:#09090b;--panel:#101013;--panel2:#16161b;--line:#202027;--txt:#f4f4f5;--mut:#8b8b95;--ind:#6366f1;--ind2:#818cf8;--acc:#22c55e;--acc2:#38bdf8;--warn:#f59e0b;--bad:#ef4444;--r:16px}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+:root{--bg:#fff;--panel:#fff;--panel2:#f6f8fa;--line:#e6e9ee;--txt:#0d1421;--mut:#667085;--g:#8dc63f;--g2:#6fa82b;--gt:#1c2b07;--gsoft:#eef7e0;--ind:#8dc63f;--ind2:#4d7c0f;--acc:#16a34a;--bad:#e15241;--warn:#b7791f;--flat:#e9edf2;--r:14px;--shadow:0 1px 2px rgba(16,24,40,.04);--hov:#f3f5f8;--code:#f1f4f8;--tgbg:#eaf3fb;--tgline:#cfe0ef;--tgtxt:#10243a;--ok-bg:rgba(22,163,74,.12);--blue-bg:rgba(37,99,235,.10);--blue:#2563eb;--warn-bg:rgba(217,119,6,.14);--bad-bg:rgba(225,82,65,.12);--grey-bg:#eef1f5}
+html[data-theme=dark]{--bg:#0d1421;--panel:#131c2c;--panel2:#18233a;--line:#243049;--txt:#f1f4f9;--mut:#8f9bb0;--g:#8dc63f;--g2:#a4d65e;--gt:#122004;--gsoft:#1b2a12;--ind:#8dc63f;--ind2:#a4d65e;--acc:#2fbf71;--bad:#f06a5b;--warn:#f0b03a;--flat:#1f2a3f;--shadow:none;--hov:#182236;--code:#0b111c;--tgbg:#0e1b2a;--tgline:#1f3249;--tgtxt:#e8eef5;--ok-bg:rgba(47,191,113,.16);--blue-bg:rgba(96,165,250,.16);--blue:#8ab4fa;--warn-bg:rgba(240,176,58,.16);--bad-bg:rgba(240,106,91,.16);--grey-bg:#222d44}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font:14.5px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
 a{color:var(--ind2);text-decoration:none}a:hover{text-decoration:underline}
 button{font:inherit;color:inherit}
 .sp{flex:1}.mut{color:var(--mut)}.pos{color:var(--acc)}.neg{color:var(--bad)}
-/* header: logo, live dot, one sentence */
-header{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.logo{font-weight:800;font-size:20px;letter-spacing:.2px}.logo b{color:var(--ind2)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);flex:none}.dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
-#headline{font-size:15px;font-weight:650;color:#e4e4ea;min-width:0}
-.wrap{max-width:900px;margin:0 auto;padding:0 20px}
-/* themes strip (collapsible) */
-.themes{margin:16px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px}
+/* header */
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;letter-spacing:-.3px}.logo b{color:var(--g)}
+.logo svg{width:28px;height:28px;flex:none}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);flex:none}.dot.on{background:var(--g);box-shadow:0 0 0 3px rgba(141,198,63,.25)}
+#headline{font-size:14px;font-weight:600;color:var(--txt);min-width:0;flex:1}
+.hbtn{border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:99px;padding:6px 14px;font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}.hbtn:hover{background:var(--hov)}
+.hbtn.g{background:var(--g);border-color:var(--g);color:var(--gt)}.hbtn.g:hover{background:var(--g2)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+/* themes strip */
+.themes{margin:16px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;box-shadow:var(--shadow)}
 .thead{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
 .thead .lbl{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.06em;text-transform:uppercase;flex:none}
 .tpills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}.tpills::-webkit-scrollbar{display:none}
-.tp{flex:none;border:1px solid var(--line);background:var(--panel2);border-radius:99px;padding:2px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
-.tp:hover{border-color:#34344a}.tp.on{border-color:var(--ind);color:#fff}
+.tp{flex:none;border:1px solid var(--line);background:var(--panel2);border-radius:99px;padding:2px 11px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tp:hover{background:var(--hov)}.tp.on{border-color:var(--g);background:var(--gsoft);font-weight:600}
 .tp .up{color:var(--acc);font-weight:800}.tp .dn{color:var(--bad);font-weight:800}.tp .fl{color:var(--mut);font-weight:800}
 .caret{color:var(--mut);flex:none;transition:transform .15s}.themes.open .caret{transform:rotate(180deg)}
 .tbody{display:none;margin-top:10px}.themes.open .tbody{display:block}
-/* chips */
-.chips{display:flex;gap:8px;padding:16px 0 6px;overflow-x:auto;scrollbar-width:none;align-items:center}.chips::-webkit-scrollbar{display:none}
-.ch{flex:none;border:1px solid var(--line);background:transparent;color:#9a9aa5;border-radius:99px;padding:7px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
-.ch:hover{color:#d4d4dc;border-color:#34343f}.ch.on{background:#1d1d24;color:#fff;font-weight:700;border-color:#2c2c36}
-select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:99px;padding:7px 12px;font:inherit;font-size:14px;flex:none;max-width:200px}
-input{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 9px;font:inherit;width:100%}
-main{padding:6px 0 90px}
-/* coin cards */
-.list{display:grid;gap:12px;margin-top:8px}
-.coin{background:linear-gradient(180deg,#14141a,#101013);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer;min-width:0}
-.coin:hover{border-color:#3a3a52}
-.c1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sym{font-weight:800;font-size:20px;letter-spacing:-.3px}.nmx{color:var(--mut);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
-.line{margin:6px 0 0;font-size:14.5px;line-height:1.45;color:#d8dae3}
+/* category-style pills */
+.chips{display:flex;gap:8px;padding:14px 0 4px;overflow-x:auto;scrollbar-width:none;align-items:center}.chips::-webkit-scrollbar{display:none}
+.chips .lb{flex:none;font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.05em;text-transform:uppercase;padding-right:2px}
+.ch{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--mut);border-radius:99px;padding:6px 14px;font-size:13.5px;cursor:pointer;white-space:nowrap;font-weight:500}
+.ch:hover{background:var(--hov);color:var(--txt)}.ch.on{background:var(--gsoft);color:var(--txt);font-weight:700;border-color:var(--g)}
+.ch small{color:var(--mut);font-weight:500;margin-left:3px}
+select{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:99px;padding:6px 12px;font:inherit;font-size:13.5px;flex:none;max-width:200px}
+input{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 9px;font:inherit;width:100%}
+main{padding:6px 0 30px}
+/* coin list: CoinGecko-style rows */
+.list{margin-top:8px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel);box-shadow:var(--shadow)}
+.lh,.coin{display:grid;grid-template-columns:30px 26px minmax(0,1.7fr) 100px 72px 84px 84px 90px 150px;gap:10px;align-items:center}
+.lh{padding:9px 16px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--mut);background:var(--panel2);border-bottom:1px solid var(--line);text-transform:uppercase}
+.lh .r,.coin .n{text-align:right}
+.coin{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
+.coin:last-child{border-bottom:0}.coin:hover{background:var(--hov)}
+.rk{color:var(--mut);font-size:13px;text-align:center}
+.cn{display:flex;align-items:center;gap:10px;min-width:0}
+.lg{width:32px;height:32px;border-radius:50%;flex:none;background:var(--gsoft);color:var(--ind2);font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:14px;border:1px solid var(--line)}.lg{position:relative}.lg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:var(--panel)}
+.cn .t{min-width:0;line-height:1.25}
+.sym{font-weight:700;font-size:15px;letter-spacing:-.2px}.nmx{color:var(--mut);font-size:12.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coin .n{font-size:14px;font-weight:600;white-space:nowrap}.coin .n small{display:block;font-weight:500;font-size:10.5px;color:var(--mut);letter-spacing:.03em}
+.coin .sk{height:30px}.coin .sk svg{height:30px}
+.bd{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.coin .line{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);opacity:.85}
+.coin .c3{grid-column:3/-1;display:flex;align-items:center;gap:8px;margin-top:-2px;flex-wrap:wrap}
+.tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;background:var(--panel)}
+.tag.early{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.over{color:var(--warn);border-color:var(--warn)}.coin.dim{opacity:.62}
+.tag.tier{color:var(--blue);border-color:var(--blue)}
+.tag.hint{color:var(--blue);border-color:var(--blue);background:var(--blue-bg)}.tag.hint.risk{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}.tag.hint.weak{opacity:.8}
+.metas{margin:8px 0 2px;font-size:12.5px;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;align-items:center}.metas b{color:var(--txt);font-weight:600}.metas .m{border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .nums div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .nums small{display:block;color:var(--mut);font-size:11px;letter-spacing:.04em}.nums b{font-size:16px}
-.c3{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
-.tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap}
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
-.HIGH{background:#10321f;color:var(--acc)}.MEDIUM{background:#16264d;color:var(--ind2)}.LOW{background:#3d2e0e;color:var(--warn)}.AVOID{background:#3a1717;color:var(--bad)}
-.CONFIRMED{background:#10321f;color:var(--acc)}.PARTIAL{background:#16264d;color:var(--ind2)}.UNCONFIRMED,.UNKNOWN{background:#1c1c22;color:var(--mut)}
-.RISING{background:#10321f;color:var(--acc)}.COOLING{background:#3a1717;color:var(--bad)}.STEADY{background:#23232b;color:var(--mut)}.NEW{background:#16264d;color:var(--ind2)}
-.dry{background:#2b1f45;color:#c4a5ff}.sent{background:#10321f;color:var(--acc)}.failed{background:#3a1717;color:var(--bad)}.BUILDING{background:#16264d;color:var(--ind2)}.MATURE{background:#23232b;color:var(--mut)}
-.star{background:none;border:0;color:#52525b;font-size:22px;cursor:pointer;padding:0 2px;line-height:1}.star.on{color:#fbbf24}.star:hover{color:#fbbf24}
+.HIGH,.CONFIRMED,.RISING,.sent{background:var(--ok-bg);color:var(--acc)}.MEDIUM,.PARTIAL,.NEW,.BUILDING{background:var(--blue-bg);color:var(--blue)}.LOW{background:var(--warn-bg);color:var(--warn)}.AVOID,.COOLING,.failed{background:var(--bad-bg);color:var(--bad)}
+.UNCONFIRMED,.UNKNOWN,.STEADY,.MATURE{background:var(--grey-bg);color:var(--mut)}.dry{background:rgba(124,77,255,.14);color:#7c4dff}
+.star{background:none;border:0;color:var(--mut);opacity:.6;font-size:20px;cursor:pointer;padding:0;line-height:1}.star.on{color:#f5b301;opacity:1}.star:hover{color:#f5b301;opacity:1}
 .ca{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
-.ca button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:1px 8px;font-size:11px;cursor:pointer}.ca button:hover{border-color:var(--ind2)}
-.cafull{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:#c8d0df;background:#0a0a0d;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:10px 0;display:flex;gap:8px;align-items:center}
-.cafull button{flex:none;background:var(--ind);color:#fff;border:0;border-radius:6px;padding:3px 10px;font-weight:700;font-size:11px;cursor:pointer}
-.btn{background:var(--ind);color:#fff;border:0;border-radius:9px;padding:8px 14px;font-weight:700;cursor:pointer}.btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}.btn:disabled{opacity:.5;cursor:wait}
-.more{display:block;width:100%;margin:14px 0 0;padding:10px;border:1px dashed var(--line);border-radius:var(--r);background:none;color:var(--mut);cursor:pointer}.more:hover{color:#fff;border-color:#34344a}
-.empty{padding:44px 20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:var(--r);background:var(--panel)}
-.skel{background:linear-gradient(90deg,#121216 25%,#1a1a20 37%,#121216 63%);background-size:400% 100%;animation:sh 1.3s infinite;border-radius:var(--r);height:130px;margin-top:12px}@keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
-.note{margin-top:18px;padding:10px 14px;border:1px solid #3d2e0e;background:#17130a;color:#e8d9a8;border-radius:10px;font-size:13px}
+.ca button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:1px 8px;font-size:11px;cursor:pointer}.ca button:hover{border-color:var(--g)}
+.cafull{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:var(--txt);background:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:10px 0;display:flex;gap:8px;align-items:center}
+.cafull button{flex:none;background:var(--g);color:var(--gt);border:0;border-radius:6px;padding:3px 10px;font-weight:700;font-size:11px;cursor:pointer}
+.btn{background:var(--g);color:var(--gt);border:0;border-radius:9px;padding:8px 14px;font-weight:700;cursor:pointer}.btn:hover{background:var(--g2)}.btn.sec{background:var(--panel);color:var(--txt);border:1px solid var(--line);margin:0;padding:8px 14px;border-radius:9px}.btn.sec:hover{background:var(--hov)}.btn:disabled{opacity:.5;cursor:wait}
+.more{display:block;width:100%;margin:14px 0 0;padding:10px;border:1px dashed var(--line);border-radius:var(--r);background:none;color:var(--mut);cursor:pointer}.more:hover{color:var(--txt);border-color:var(--g)}
+.empty{padding:44px 20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:var(--r);background:var(--panel2)}
+.skel{background:linear-gradient(90deg,var(--panel2) 25%,var(--hov) 37%,var(--panel2) 63%);background-size:400% 100%;animation:sh 1.3s infinite;border-radius:var(--r);height:64px;margin-top:10px}@keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.note{margin-top:18px;padding:10px 14px;border:1px solid var(--warn);background:var(--warn-bg);color:var(--txt);border-radius:10px;font-size:13px}
 h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:22px 0 10px;font-weight:700}
 /* detail panel + sheets */
-#drawer,#sheet{position:fixed;top:0;right:0;bottom:0;background:var(--panel);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .2s;overflow:auto;padding:20px 20px 40px}
+#drawer,#sheet{position:fixed;top:0;right:0;bottom:0;background:var(--bg);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .2s;overflow:auto;padding:20px 20px 40px;box-shadow:-8px 0 30px rgba(0,0,0,.12)}
 #drawer{width:min(600px,100vw);z-index:20}#sheet{width:min(1000px,100vw);z-index:19}
 #drawer.open,#sheet.open{transform:none}.x{position:absolute;right:16px;top:10px;cursor:pointer;font-size:28px;color:var(--mut);line-height:1;background:none;border:0}
-.dh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:36px}.dh .sym{font-size:26px}
+.dh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:36px}.dh .sym{font-size:24px}.dh .lg{width:40px;height:40px}
 .sec{border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:12px 14px;margin:12px 0}
 .sec h3{margin:0 0 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
-.sec ul{margin:0;padding-left:18px}.sec li{margin:4px 0;font-size:14px;line-height:1.45;color:#dfe2ea}
-.sec.story{border-color:#234a3a;background:#0c1713}.sec.story h3{color:#4ade80}
-.sec.why{border-color:#234a3a}.sec.why h3{color:var(--acc)}
-.sec.risk{border-color:#4a2323}.sec.risk h3{color:var(--bad)}
-.sec.exit{border-color:#4a3a14}.sec.exit h3{color:var(--warn)}
+.sec ul{margin:0;padding-left:18px}.sec li{margin:4px 0;font-size:14px;line-height:1.45}
+.sec.story{border-color:var(--g);background:var(--gsoft)}.sec.story h3{color:var(--ind2)}
+.sec.why h3{color:var(--acc)}.sec.risk{border-color:var(--bad)}.sec.risk h3{color:var(--bad)}.sec.exit{border-color:var(--warn)}.sec.exit h3{color:var(--warn)}
 .src a{font-weight:600}.src .k{display:inline-block;font-size:11px;font-weight:700;color:var(--ind2);margin-right:6px}
-details.md{margin:14px 0;border:1px solid var(--line);border-radius:14px;padding:4px 14px;background:var(--panel)}details.md>summary{cursor:pointer;padding:10px 0;font-weight:700;color:#cfd0d8}
+details.md{margin:14px 0;border:1px solid var(--line);border-radius:14px;padding:4px 14px;background:var(--panel)}details.md>summary{cursor:pointer;padding:10px 0;font-weight:700}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.kv div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
 .kv small{display:block;color:var(--mut);font-size:11px;letter-spacing:.04em}.kv b{font-size:15px}
-.fg{display:inline-block;margin:1px 3px 1px 0;padding:0 7px;border-radius:5px;font-size:11px;font-weight:700;background:#3d2e0e;color:var(--warn)}.fg.hi{background:#3a1717;color:var(--bad)}
+.fg{display:inline-block;margin:1px 3px 1px 0;padding:0 7px;border-radius:5px;font-size:11px;font-weight:700;background:var(--warn-bg);color:var(--warn)}.fg.hi{background:var(--bad-bg);color:var(--bad)}
 .subs{display:grid;gap:5px;margin:8px 0}.subs div{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
-.subs .b{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden}.subs .b i{display:block;height:100%;background:var(--ind)}
+.subs .b{height:6px;background:var(--flat);border-radius:4px;overflow:hidden}.subs .b i{display:block;height:100%;background:var(--g)}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
 .pt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.pt label{font-size:11px;color:var(--mut);letter-spacing:.05em}
 svg{display:block;width:100%}
@@ -90,39 +107,51 @@ th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)
 td.fl,th.fl{text-align:left;white-space:normal;min-width:170px}tbody tr:last-child td{border-bottom:0}
 .alert{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .alert .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-.atabs{display:flex;gap:6px;margin:8px 0}.atabs button{background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}.atabs button.on{color:#fff;border-color:var(--ind)}
-.tg{background:#0e1621;border:1px solid #1b2a3a;border-radius:14px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;max-width:460px;color:#e8eef5}
-.tg code{background:#16283a;border-radius:5px;padding:1px 5px;font:12px ui-monospace,Menlo,monospace;color:#9fd3ff;word-break:break-all}
-.tgb{display:flex;gap:6px;max-width:460px;margin-top:6px}.tgb a{flex:1;text-align:center;background:#16283a;border:1px solid #1b2a3a;color:#9fd3ff;border-radius:9px;padding:6px;font-size:12px}
-pre.raw{background:#0b0b0e;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-width:640px;margin:0;color:#c7c7d0}
-/* heat strip (inside the expanded themes strip) */
+.atabs{display:flex;gap:6px;margin:8px 0}.atabs button{background:var(--panel);border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}.atabs button.on{color:var(--txt);border-color:var(--g);background:var(--gsoft)}
+.tg{background:var(--tgbg);border:1px solid var(--tgline);border-radius:14px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;max-width:460px;color:var(--tgtxt)}
+.tg code{background:var(--code);border-radius:5px;padding:1px 5px;font:12px ui-monospace,Menlo,monospace;color:var(--ind2);word-break:break-all}
+.tgb{display:flex;gap:6px;max-width:460px;margin-top:6px}.tgb a{flex:1;text-align:center;background:var(--tgbg);border:1px solid var(--tgline);color:var(--blue);border-radius:9px;padding:6px;font-size:12px}
+pre.raw{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-width:640px;margin:0}
 .hrow{display:grid;grid-template-columns:150px 60px minmax(200px,1fr) 90px;gap:10px;align-items:center;padding:4px 0;min-width:520px}
 .hrow .t{font-weight:650;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .strip{display:grid;gap:2px;height:18px}.strip i{border-radius:3px;display:block}
 .legend{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:11px;margin-top:8px}.legend i{width:16px;height:10px;border-radius:3px;display:inline-block}
 .scroll{overflow-x:auto}
-footer{position:fixed;bottom:0;left:0;right:0;background:rgba(9,9,11,.96);border-top:1px solid var(--line);padding:9px 24px;display:flex;gap:16px;font-size:13px;color:var(--mut);z-index:4;flex-wrap:wrap;align-items:center}
-footer a{color:#cfd0d8;font-weight:600;cursor:pointer}footer a:hover{color:#fff;text-decoration:none}
-@media(max-width:600px){.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:3;font-size:14px}.sym{font-size:18px}.nmx{display:none}.pt{grid-template-columns:1fr 1fr}footer{padding:8px 14px;gap:12px}.hide-s{display:none}.nums b{font-size:15px}.nums div{padding:5px 8px}}
+/* alerts sheet */
+.tiers3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.tiercard{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);cursor:pointer}.tiercard.on{border-color:var(--g);background:var(--gsoft)}
+.tiercard b{display:block;font-size:15px}.tiercard span{display:block;color:var(--mut);font-size:13px;margin-top:2px}.tiercard .ck{float:right;color:var(--ind2);font-weight:800}
+.steps{margin:8px 0 14px;padding-left:20px}.steps li{margin:4px 0}
+/* footer */
+footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 24px 26px;display:flex;gap:16px;font-size:13px;color:var(--mut);flex-wrap:wrap;align-items:center;background:var(--panel2)}
+footer a{color:var(--txt);font-weight:600;cursor:pointer}
+.cgbadge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 12px;font-weight:600;color:var(--txt)}.cgbadge i{width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block}
+@media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 84px 66px 88px}.coin .line,.coin .c3,.coin .bd{grid-column:2/-1;justify-content:flex-start}.coin .bd{order:5}}
+@media(max-width:600px){.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.tiers3{grid-template-columns:1fr}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">Tail<b>wind</b></div>
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#8dc63f"/><path d="M7 12h12a3 3 0 1 0-3-3M7 17h17a3.5 3.5 0 1 1-3.5 3.5M7 22h8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Tail<b>wind</b></span></div>
   <span class="dot" id="wdot" title="watcher"></span>
   <div id="headline" class="mut">Loading…</div>
-  <span class="sp"></span>
+  <button class="hbtn" id="themebtn" onclick="toggleTheme()" aria-label="Switch between light and dark mode" title="Light / dark">🌙</button>
+  <button class="hbtn g" id="alertbtn" onclick="openSheet('getalerts')">🔔 Get alerts</button>
 </header>
 <div class="wrap">
   <div class="themes" id="themes" style="display:none"></div>
   <div class="chips" id="chips"></div>
+  <div class="chips" id="tierchips" style="padding-top:0"></div>
+  <div class="mut" id="capnote" style="font-size:12px;padding:0 2px 2px"></div>
   <main id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
 </div>
 <div id="drawer"><button class="x" onclick="closeD()" aria-label="Close">×</button><div id="dbody"></div></div>
 <div id="sheet"><button class="x" onclick="closeSheet()" aria-label="Close">×</button><div id="sbody"></div></div>
 <footer>
-  <a onclick="openSheet('alerts')">Alerts preview</a><a onclick="openSheet('paper')">Paper trades</a>
-  <span class="sp"></span><span class="hide-s" id="ref"></span><span>Data by Coingecko API · Not financial advice. Paper trade first.</span>
+  <a onclick="openSheet('alerts')">Alerts preview</a><a id="paperlink" onclick="openSheet('paper')">Paper trades</a>
+  <span class="sp"></span><span id="ref"></span>
+  <a class="cgbadge" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"><i></i>Powered by CoinGecko API</a>
+  <span id="disc">Not financial advice. Paper trade first.</span>
 </footer>
 <script>
 const $=s=>document.querySelector(s);
@@ -147,6 +176,14 @@ const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 const CHIPS=[["all","All"],["hot","Hot now"],["confirmed","Confirmed"],["new","New"],["watch","☆ Watchlist"]];
 function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v")}}
 function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);history.replaceState(null,"","#"+h.toString())}
+/* market-cap tiers: Low $10K-$100K, Mid $100K-$500K, High $500K+. Multi-select, remembered in this browser, default Low */
+const TIERS=[["low","Low cap","$10K–$100K"],["mid","Mid cap","$100K–$500K"],["high","High cap","$500K+"]];
+function readTiers(key,dflt){try{const a=JSON.parse(localStorage.getItem(key)||"null");if(Array.isArray(a)){const k=TIERS.map(t=>t[0]).filter(x=>a.includes(x));if(k.length)return k}}catch(e){}return dflt}
+const getTiers=()=>readTiers("tw_tiers",["low"]);
+function flipTier(key,dflt,k){let t=readTiers(key,dflt);t=t.includes(k)?t.filter(x=>x!==k):[...t,k];if(!t.length)t=[k];localStorage.setItem(key,JSON.stringify(t))}
+function toggleTier(k){flipTier("tw_tiers",["low"],k);SHOWN=25;load()}
+let APP={public:false,paper_trading:true}, TG=null;
+function toggleTheme(){const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("tw_theme",n)}catch(e){}$("#themebtn").textContent=n==="dark"?"☀️":"🌙"}
 let S=parseHash(), DATA=null, ROT=null, ALR=null, SHOWN=25, TOPEN=false;
 function pick(chip){S.chip=chip;SHOWN=25;setHash({chip});drawChips();drawView()}
 function pickTheme(t){S.theme=t||"";SHOWN=25;setHash({theme:S.theme});drawThemes();drawChips();drawView()}
@@ -169,15 +206,15 @@ const caFull=ca=>ca?`<div class="cafull"><span><span class="mut">Contract addres
 
 /* ---------- loading ---------- */
 async function load(){
-  try{DATA=await (await fetch("/api/overview?top=60")).json();}catch(e){DATA={error:true}}
-  draw();
+  try{DATA=await (await fetch(`/api/overview?top=60&tiers=${getTiers().join(",")}`)).json();}catch(e){DATA={error:true}}
+  draw();if(DATA&&DATA.empty)setTimeout(load,10000)
 }
 async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}catch(e){ROT=null}if(TOPEN)drawThemes()}
 async function loadAlerts(){try{ALR=await (await fetch("/api/alerts?limit=40")).json();}catch(e){ALR={error:true,alerts:[]}}if(S.v==="alerts")drawSheet()}
 
 /* ---------- header, themes strip, chips ---------- */
 function draw(){drawHeader();drawThemes();drawChips();drawView()}
-function drawHeader(){const d=DATA;if(!d||d.empty||d.error){$("#headline").textContent=d&&d.empty?"No scan yet. Run scan.py or start the watcher.":"Could not load data.";return}
+function drawHeader(){const d=DATA;if(!d||d.empty||d.error){$("#headline").textContent=d&&d.empty?"Warming up: the first scan is running.":"Could not load data.";return}
   $("#wdot").className="dot"+(d.watcher.running?" on":"");$("#wdot").title=d.watcher.running?"Live: scanning every few minutes":"Watcher stopped";
   $("#headline").textContent=(d.headline||{}).text||"";$("#headline").className="";
   $("#ref").textContent=`Scan ${Math.round(d.scan.age_s/60)} min ago · ${lagos(d.scan.ts)} Lagos`}
@@ -187,17 +224,22 @@ function drawThemes(){const el=$("#themes"),d=DATA;if(!d||d.empty||d.error||!(d.
   const n=d.narratives.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).slice(0,8);
   const pills=n.map(t=>{const lab=(t.velocity||{}).new?"NEW":(t.velocity||{}).label||"STEADY",a=ARROW[lab]||ARROW.STEADY;
     return `<button class="tp ${S.theme===t.narrative?"on":""}" onclick="event.stopPropagation();pickTheme(S.theme==='${esc(t.narrative)}'?'':'${esc(t.narrative)}')" title="${esc(THW[lab]||"")}">${esc(t.narrative)} <span class="${a[0]}">${a[1]}</span></button>`}).join("");
-  el.innerHTML=`<div class="thead" onclick="TOPEN=!TOPEN;if(TOPEN&&!ROT)loadRot();drawThemes()"><span class="lbl">Themes</span><div class="tpills">${pills}</div><span class="caret">▾</span></div><div class="tbody">${TOPEN?heatStrip():""}</div>`}
+  el.innerHTML=`<div class="thead" onclick="TOPEN=!TOPEN;if(TOPEN&&!ROT)loadRot();drawThemes()"><span class="lbl">Themes</span><div class="tpills">${pills}</div><span class="caret">▾</span></div>${metasLine()}<div class="tbody">${TOPEN?heatStrip():""}</div>`}
+function metasLine(){const h=DATA&&DATA.hints;if(!h||!(h.metas||[]).length)return "";
+  return `<div class="metas" onclick="event.stopPropagation()" title="Active metas from the Narrative watch feed. ${h.matched} of the coins on screen matched a hint (${h.strong} by exact address)."><b>Active metas</b>${h.metas.slice(0,8).map(m=>`<span class="m" title="${esc(m.full)}">${esc(m.label)}</span>`).join("")}${h.n_metas>8?`<span>+${h.n_metas-8} more</span>`:""}</div>`}
 function heatStrip(){if(!ROT)return `<div class="mut">Loading…</div>`;if(ROT.empty||!ROT.themes.length)return `<div class="mut">The heat map appears once a few scans are stored.</div>`;
-  const N=ROT.ts.length;const col=d=>d==null?"#17171c":d>=0?`rgba(34,197,94,${(0.15+Math.min(d,15)/15*0.85).toFixed(2)})`:`rgba(239,68,68,${(0.15+Math.min(-d,15)/15*0.85).toFixed(2)})`;
+  const N=ROT.ts.length;const col=d=>d==null?"var(--flat)":d>=0?`rgba(34,197,94,${(0.15+Math.min(d,15)/15*0.85).toFixed(2)})`:`rgba(239,68,68,${(0.15+Math.min(-d,15)/15*0.85).toFixed(2)})`;
   let h=`<div class="scroll">`;
   ROT.themes.forEach(t=>{h+=`<div class="hrow"><div class="t" onclick="pickTheme('${esc(t.name)}')" title="${esc(t.name)}">${esc(t.name)}</div><div><b>${t.score.toFixed(0)}</b></div>
     <div class="strip" style="grid-template-columns:repeat(${N},1fr)">${t.deltas.map((d,i)=>`<i style="background:${col(d)}" title="${esc(t.name)} · ${lagos(ROT.ts[i])} Lagos · score ${t.scores[i]==null?"-":t.scores[i].toFixed(1)}"></i>`).join("")}</div>
     <div>${t.label?`<span class="badge ${t.label}">${THW[t.label]||t.label}</span>`:`<span class="mut" style="font-size:12px">collecting</span>`}</div></div>`});
-  return h+`<div class="legend"><span>${lagos(ROT.ts[0])}</span><span class="sp"></span><i style="background:rgba(239,68,68,.9)"></i>cooling<i style="background:#17171c"></i>flat<i style="background:rgba(34,197,94,.9)"></i>heating up<span class="sp"></span><span>${lagos(ROT.ts[N-1])} Lagos</span></div></div>`}
-function drawChips(){const c=themeCounts(),th=Object.keys(c).sort((a,b)=>c[b]-c[a]);const nw=Object.keys(WL()).length;
+  return h+`<div class="legend"><span>${lagos(ROT.ts[0])}</span><span class="sp"></span><i style="background:rgba(239,68,68,.9)"></i>cooling<i style="background:var(--flat)"></i>flat<i style="background:rgba(34,197,94,.9)"></i>heating up<span class="sp"></span><span>${lagos(ROT.ts[N-1])} Lagos</span></div></div>`}
+function drawChips(){const c=themeCounts(),th=Object.keys(c).sort((a,b)=>c[b]-c[a]);const nw=Object.keys(WL()).length,cp=(DATA&&DATA.cap)||{};
   $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
-   `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]})</option>`).join("")}</select>`}
+   `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]})</option>`).join("")}</select>`;
+  const on=getTiers();
+  $("#tierchips").innerHTML=`<span class="lb">Market cap</span>`+TIERS.map(([k,l,r])=>`<button class="ch ${on.includes(k)?"on":""}" onclick="toggleTier('${k}')" title="${esc(l+" · "+r+" · tap to add or remove")}">${l} <small>${r}${cp[k]!=null?` · ${cp[k]}`:""}</small></button>`).join("");
+  $("#capnote").textContent=cp.coins?`${cp.shown} shown · ${cp.early_n} early (under ${money(cp.early)}) · ${cp.micro||0} under ${money(cp.min)} not listed · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
 const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
@@ -209,20 +251,27 @@ function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
   const seen=new Set();l=l.filter(s=>!seen.has(s.ca)&&seen.add(s.ca));
   return l.sort((a,b)=>c==="new"?a.age_h-b.age_h:b.card.rank-a.card.rank)}
 const realTheme=t=>t&&!/^other|unthemed/i.test(t)?t:"";
-function coinCard(s){const k=s.card,e=s.enrich||{},th=realTheme(s.theme);
+const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coin</span><span class="r hm2">Price</span><span class="r">1h</span><span class="r">Mcap</span><span class="r hm">Liquidity</span><span class="r hm">Last scans</span><span class="r hm">Signal</span></div>`;
+const logo=(s,cls)=>`<span class="lg">${safeUrl(s.image)?`<img src="${esc(s.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}${esc((s.symbol||"?").replace(/[^A-Za-z0-9]/g,"").slice(0,1).toUpperCase()||"?")}</span>`;
+function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font-size:11px">new</span>`;const w=84,h=30,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;
+  const pts=v.map((x,i)=>(i*w/(v.length-1)).toFixed(1)+","+(h-3-((x-mn)/rg)*(h-6)).toFixed(1));
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts.join(" ")}" fill="none" stroke="${up?"var(--acc)":"var(--bad)"}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
+function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0;
   return `<div class="coin" onclick="openD('${esc(s.ca)}')">
-   <div class="c1"><span class="sym">${esc(s.symbol)}</span><span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span><span class="sp"></span>
-    <span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span>${starBtn(s.ca,s.symbol,s.name,s.price)}</div>
+   ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
+   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span><span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
+   <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
+   <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
+   <div class="bd"><span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
    <div class="line">${esc(k.line)}</div>
-   <div class="nums"><div><small>Price, 1h</small><b class="${s.chg_h1>=0?"pos":"neg"}">${pct(s.chg_h1)}</b></div><div><small>Liquidity</small><b>${money(s.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?e.holder_count.toLocaleString():"?"}</b></div></div>
-   <div class="c3">${caShort(s.ca)}<span class="sp"></span>${th?`<span class="tag">${esc(th)}</span>`:""}<span class="tag">${esc(k.stage)}</span></div></div>`}
+   <div class="c3">${caShort(s.ca)}${k.early?`<span class="tag early" title="Market cap under the early sweet spot">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?`<span class="tag tier" title="Market-cap tier">${esc(k.tier_label)}</span>`:""}${k.hint?`<span class="tag hint ${k.hint.risk?"risk":""} ${k.hint.level==="weak"?"weak":""}" title="${esc((k.hint.level==="weak"?"Weak match (by name): ":"Narrative watch: ")+k.hint.text)}">📡 ${esc(k.hint.risk?k.hint.label:k.hint.level==="weak"?"Related meta":k.hint.label)}</span>`:""}${th?`<span class="tag">${esc(th)}</span>`:""}<span class="tag">${esc(k.stage)}</span></div></div>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
   if(d.error){v.innerHTML=`<div class="empty">Could not load data. Retrying…</div>`;return}
-  if(d.empty){v.innerHTML=`<div class="empty">No scan yet.<br>Run <code>python3 scan.py</code> or start the watcher.</div>`;return}
+  if(d.empty){v.innerHTML=`<div class="empty"><div style="font-size:30px">⏳</div>The first scan is running. This page fills in by itself in a minute or two.</div>`;return}
   const l=filtered();let h="";
   if(!l.length){h=`<div class="empty">${S.chip==="watch"?`<div style="font-size:30px">☆</div>${Object.keys(WL()).length?"None of your starred coins are on the latest scan.":"Your watchlist is empty. Tap the ☆ on a coin to follow it (saved in this browser only)."}`:esc(CHIPEMPTY[S.chip]||"Nothing matches.")}${S.theme?`<br><br><button class="btn sec" onclick="pickTheme('')">Show all themes</button>`:""}</div>`}
-  else h=`<div class="list">${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
+  else h=`<div class="list">${HASH_COLS}${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
   if(S.chip==="watch"){const w=WL(),have=new Set((d.signals||[]).map(s=>s.ca)),off=Object.keys(w).filter(k=>!have.has(k));
     if(off.length)h+=`<h2>Not on the latest scan</h2><div style="display:flex;gap:6px;flex-wrap:wrap">${off.map(k=>`<button class="ch" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <span class="mut" style="font-size:11px">${esc(shortCA(k))}</span></button>`).join("")}</div>`}
   v.innerHTML=h}
@@ -243,9 +292,11 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   const outside=(p.sources||[]).length?`<ul>${p.sources.map(srcRow).join("")}</ul>`:"";
   const ctx=(p.context||[]).length?`<div class="mut" style="font-size:12px;margin-top:8px">Related, but not about this coin (not counted):</div><ul>${p.context.map(srcRow).join("")}</ul>`:"";
   const unav=Object.entries(p.unavailable||{}).map(([k,v])=>`${k.replace("_"," ")} (${v})`).join(", ");
-  $("#dbody").innerHTML=`<div class="dh"><span class="sym">${esc(d.symbol)}</span><span class="badge ${esc(k.conviction_code)}">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}">${esc(k.confirm)}</span><span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
-  <div class="mut" style="margin-top:2px">${esc(d.name||"")} · ${age(d.age_h)} old${realTheme(th)?` · <span class="tag">${esc(th)}</span>`:""} <span class="tag">${esc(k.stage||"")}</span></div>
+  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span><span class="badge ${esc(k.conviction_code)}">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}">${esc(k.confirm)}</span><span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
+  <div class="mut" style="margin-top:2px">${esc(d.name||"")} · ${age(d.age_h)} old${realTheme(th)?` · <span class="tag">${esc(th)}</span>`:""} <span class="tag">${esc(k.stage||"")}</span>${k.early?` <span class="tag early">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?` <span class="tag tier">${esc(k.tier_label)}</span>`:""}</div>
   ${caFull(d.ca)}
+  <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>
+  ${d.cap_kind==="FDV"?`<div class="mut" style="font-size:12px;margin-top:4px">Shown as FDV: no market cap yet from CoinGecko. For pump.fun coins nearly all supply circulates, so FDV is close to market cap.</div>`:""}
   <div class="sec story"><h3>The story</h3>${ul(p.story)}${links.length?`<div style="margin-top:6px;font-size:13.5px">${links.join(" · ")}</div>`:`<div class="mut" style="margin-top:6px;font-size:13px">No website or socials listed.</div>`}</div>
   <div class="sec why"><h3>Why it could run</h3>${ul(p.why)}</div>
   <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
@@ -256,16 +307,17 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
    <div class="mut" style="font-size:13px;margin:4px 0 8px">${esc(d.summary||"")}</div>
    <div class="mut" style="font-size:12px">Price, 5-minute candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""}</div>${candles(c)}
    <div class="mut" style="font-size:12px;margin-top:10px">Score history (per scan)</div>${spark((d.history||[]).map(x=>x.score),70,"#38bdf8","rgba(56,189,248,.12)")}
-   <div class="kv"><div><small>Score</small><b>${d.score.toFixed(1)} / 100</b></div><div><small>Price</small><b>${fmtp(d.price)}</b></div>
+   <div class="kv"><div><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Score</small><b>${d.score.toFixed(1)} / 100</b></div><div><small>Price</small><b>${fmtp(d.price)}</b></div>
     <div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Volume, 1h</small><b>${money(d.vol_h1)}</b></div>
     <div><small>Trading speed-up (15m vs 1h)</small><b>${(m.vol_accel_15m_vs_1h??0).toFixed(2)}×</b></div><div><small>Buyers, last 15m / 1h</small><b>${Math.round((m.buy_ratio_15m??0)*100)}% / ${Math.round((m.buy_ratio_1h??0)*100)}%</b></div>
     <div><small>Holders</small><b>${e.holder_count??"-"}</b></div><div><small>Top 10 wallets own</small><b>${e.top10_pct_ex_lp!=null?e.top10_pct_ex_lp+"%":"-"}</b></div>
     <div><small>GeckoTerminal trust score</small><b>${e.gt_score!=null?e.gt_score.toFixed(0):"-"}</b></div><div><small>Creator can mint / freeze</small><b>${esc(e.mint_authority||"?")} / ${esc(e.freeze_authority||"?")}</b></div></div>
+   ${(p.hint&&(p.hint.history||[]).length)?`<div class="mut" style="font-size:12px">Narrative watch log for this address</div><ul style="margin:4px 0 10px;padding-left:18px;font-size:13px">${p.hint.history.map(x=>`<li><b>${esc(x.type.replace("_"," ").toLowerCase())}</b> ${x.when?`<span class="mut">${lagos(x.when)} Lagos</span> `:""}${esc(x.text)}</li>`).join("")}</ul>`:""}
    <div class="mut" style="font-size:12px">Warning signs</div><div style="margin:6px 0 12px">${flagChips(d.flags)||'<span class="mut">none raised</span>'}</div>
    <div class="mut" style="font-size:12px">Score breakdown (0-100 each)</div><div class="subs">${subs}</div>
-   ${enterBox(d)}
+   ${APP.paper_trading?enterBox(d):`<div class="box"><a class="btn sec" href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Open in Jupiter ↗</a></div>`}
   </details>
-  <div class="mut" style="font-size:12px;margin-top:12px">Data by Coingecko API · Not financial advice. Paper trade first. Nothing here is invented: every line comes from scan data or a linked source.</div>`;}
+  <div class="mut" style="font-size:12px;margin-top:12px">Powered by CoinGecko API · Not financial advice. Paper trade first. Nothing here is invented: every line comes from scan data or a linked source.</div>`;}
 function enterBox(d){return `  <div class="box"><div style="display:flex;align-items:center;gap:8px"><b>Paper trade</b><span class="mut" style="font-size:12px">simulated only · entry = CoinGecko price at click</span></div>
    <div class="pt"><div><label>Size</label><input id="ps" type="number" value="50" min="1"></div><div><label>Unit</label><select id="pu"><option value="usd">USD</option><option value="sol">SOL</option></select></div>
    <div><label>Take profit %</label><input id="ptp" type="number" value="50"></div><div><label>Stop loss %</label><input id="psl" type="number" value="25"></div>
@@ -276,11 +328,29 @@ function enterBox(d){return `  <div class="box"><div style="display:flex;align-i
 `}
 
 /* ---------- secondary sheets: Alerts preview, Paper trades (footer links, not tabs) ---------- */
-function openSheet(v){S.v=v;setHash({v});$("#sheet").classList.add("open");drawSheet();if(v==="alerts")loadAlerts();if(v==="paper"){loadLedger();loadBT(false)}}
+function openSheet(v){S.v=v;setHash({v});$("#sheet").classList.add("open");drawSheet();if(v==="alerts")loadAlerts();if(v==="paper"){loadLedger();loadBT(false)}if(v==="getalerts")loadTg()}
 function closeSheet(){S.v=null;$("#sheet").classList.remove("open");setHash({v:null})}
 function drawSheet(){const b=$("#sbody");
-  if(S.v==="alerts")viewAlerts(b);else if(S.v==="paper")b.innerHTML=`<h2 style="margin-top:4px">Paper trades</h2><div id="ledger"><div class="skel" style="height:90px"></div></div><div id="bt"></div>`+disclaimer()}
-const disclaimer=()=>`<div class="note"><b>Not financial advice. Paper trade first.</b> Scores are transparent rules over public data; they are not predictions. Data by Coingecko API.</div>`;
+  if(S.v==="alerts")viewAlerts(b);else if(S.v==="getalerts")viewGetAlerts(b);else if(S.v==="paper")b.innerHTML=`<h2 style="margin-top:4px">Paper trades</h2><div id="ledger"><div class="skel" style="height:90px"></div></div><div id="bt"></div>`+disclaimer()}
+/* ---------- Get alerts on Telegram ---------- */
+async function loadTg(){try{TG=await (await fetch("/api/tg/status")).json()}catch(e){TG={enabled:false}}tgBtn();if(S.v==="getalerts")drawSheet()}
+function tgBtn(){const b=$("#alertbtn");b.textContent=TG&&TG.enabled?"🔔 Get alerts":"🔔 Alerts · soon";b.title=TG&&TG.enabled?"Get coin alerts in Telegram":"Telegram alerts are coming soon"}
+const alertTiers=()=>readTiers("tw_alert_tiers",getTiers());
+function pickAlertTier(k){flipTier("tw_alert_tiers",getTiers(),k);drawSheet()}
+async function connectTg(){const b=$("#tgc");b.disabled=true;$("#tgmsg").textContent="";
+  try{const r=await fetch("/api/tg/link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tiers:alertTiers()})});const d=await r.json();
+    if(d.url&&/^https:\/\/t\.me\//.test(d.url)){window.open(d.url,"_blank","noopener");$("#tgmsg").innerHTML=`Telegram should open. Press <b>Start</b> there. <a href="${esc(d.url)}" target="_blank" rel="noopener">Open again ↗</a>`}
+    else $("#tgmsg").innerHTML=`<span class="neg">${esc(d.error||"Telegram alerts are not available right now.")}</span>`}catch(e){$("#tgmsg").innerHTML=`<span class="neg">Could not reach the server.</span>`}b.disabled=false}
+function viewGetAlerts(v){const on=alertTiers(),en=TG&&TG.enabled;
+  v.innerHTML=`<h2 style="margin-top:4px">Get alerts on Telegram</h2>
+  <p style="max-width:640px">Tailwind sends you a short message when a coin first shows a strong early setup, so you do not have to watch the page. Pick the market-cap sizes you care about. You can change this any time in Telegram with <code>/tiers</code>.</p>
+  <div class="tiers3">${TIERS.map(([k,l,r])=>`<div class="tiercard ${on.includes(k)?"on":""}" onclick="pickAlertTier('${k}')"><span class="ck">${on.includes(k)?"✓":""}</span><b>${l}</b><span>${r}</span><span style="font-size:12px;margin-top:6px">${k==="low"?"Earliest and riskiest. 🌱 Early is under $50K.":k==="mid"?"Already found by some traders.":"Established, usually slower."}</span></div>`).join("")}</div>
+  ${en?`<button class="btn" id="tgc" onclick="connectTg()">Connect Telegram</button><div id="tgmsg" style="margin-top:10px;font-size:13.5px"></div>`:`<div class="note" style="margin-top:6px"><b>Telegram alerts coming soon.</b> The alert engine already runs in preview mode, you can see what it would send under <a onclick="openSheet('alerts')">Alerts preview</a>.</div>`}
+  <h2>How it works</h2>
+  <ol class="steps"><li>Choose your sizes above and press <b>Connect Telegram</b>.</li><li>Telegram opens our bot. Press <b>Start</b>. The sizes you picked are applied for you.</li><li>Alerts arrive with the story, the risks, and buttons for the chart and Jupiter.</li></ol>
+  <div class="mut" style="font-size:13px;max-width:640px">Commands in Telegram: <code>/tiers</code> sizes · <code>/themes</code> only some themes · <code>/minconviction</code> only strong setups · <code>/pause</code> and <code>/resume</code> · <code>/status</code> · <code>/stop</code> to unsubscribe. We store only your Telegram chat id and these choices. Coins under $10K are never alerted.</div>
+  ${disclaimer()}`}
+const disclaimer=()=>`<div class="note"><b>Not financial advice.${APP.paper_trading?" Paper trade first.":" Do your own research."}</b> Scores are transparent rules over public data; they are not predictions. Powered by CoinGecko API.</div>`;
 function tgPreview(t){return String(t||"").split(/(<\/?(?:b|i|code)>)/).map(p=>/^<\/?(b|i|code)>$/.test(p)?p:esc(p.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"))).join("")}
 function alertBody(a,i){const r=a.rendered||{},chs=Object.keys(r);const tab=(window._at||{})[i]||"telegram";
   const t=r[tab];let body="";
@@ -365,8 +435,11 @@ async function paperEnter(tok){const b=$("#pb");b.disabled=true;$("#pmsg").textC
 
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#drawer").classList.contains("open"))closeD();else closeSheet()}});
 window.addEventListener("hashchange",()=>{const p=parseHash();S.chip=p.chip;S.theme=p.theme;S.v=p.v;drawChips();drawThemes();if(DATA)drawView();
-  if(p.t)openD(p.t);else $("#drawer").classList.remove("open");if(p.v){$("#sheet").classList.add("open");drawSheet()}else $("#sheet").classList.remove("open")});
-load();loadRot();
+  if(p.t)openD(p.t);else $("#drawer").classList.remove("open");if(p.v){$("#sheet").classList.add("open");drawSheet();if(p.v==="getalerts"&&!TG)loadTg()}else $("#sheet").classList.remove("open")});
+async function loadApp(){try{APP=await (await fetch("/api/app")).json()}catch(e){}
+  if(!APP.paper_trading){$("#paperlink").style.display="none";$("#disc").textContent="Not financial advice. Do your own research.";if(S.v==="paper")closeSheet();if(DATA)drawView()}}
+$("#themebtn").textContent=document.documentElement.dataset.theme==="dark"?"☀️":"🌙";
+loadApp();loadTg();load();loadRot();
 setInterval(()=>{load();if(S.v==="alerts")loadAlerts();if(S.v==="paper")loadLedger()},30000);
 if(S.t)openD(S.t);if(S.v)openSheet(S.v);
 </script>

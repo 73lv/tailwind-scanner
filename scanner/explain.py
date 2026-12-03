@@ -49,6 +49,8 @@ def explain_signal(s: dict) -> str:
         mom.append(f"price is {s['chg_h1']:+.0f}% over 1 hour")
     if mom:
         parts.append(mom[0][0].upper() + "; ".join(mom)[1:] + ".")
+    if s.get("cap_usd"):
+        parts.append(f"Its {'FDV' if s.get('cap_kind') == 'FDV' else 'market cap'} is {money(s['cap_usd'])}" + (" (for pump.fun-style coins about the market cap)." if s.get("cap_kind") == "FDV" else "."))
     parts.append(f"It has {money(s.get('liq'))} of liquidity and {money(s.get('vol_h1'))} of volume in the last hour, and the pool is {age(s.get('age_h') or 0)} old.")
     v = s.get("velocity")
     if v and not v.get("new") and v.get("score_delta") is not None:
@@ -86,4 +88,4 @@ def signal_view(r: dict) -> dict:
     """Adapt a scanner row (scan.py) to the flat shape explain_signal expects."""
     return {"symbol": r["symbol"], "score": r["sig"]["score"], "stage": r["sig"]["stage"], "age_h": r["age_h"], "liq": r["liq"],
             "vol_h1": r["vol"]["h1"], "chg_h1": r["chg"]["h1"], "flags": r["sig"]["flags"], "metrics": r["sig"]["metrics"],
-            "enrich": r.get("enrich") or {}, "velocity": r.get("velocity")}
+            "enrich": r.get("enrich") or {}, "velocity": r.get("velocity"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind")}

@@ -72,7 +72,7 @@ def test_alerts_carry_the_coin_story_and_confirmation():
     L = tg["text"].split("\n")
     assert L[0].endswith("· ✅ Confirmed") and L[1].startswith("<i>")                       # plain badge, one-line coin story right under the ticker
     assert any(l.startswith("✅ Confirmed by Google News (Reuters)") for l in L) and len(L) <= 12
-    assert [b["text"] for b in tg["buttons"][0]] == ["Chart", "Jupiter quote", "Dashboard"] and tg["buttons"][1] == [{"text": "📰 Reuters", "url": "https://n.example/a"}, {"text": "🔗 DexScreener", "url": "https://dexscreener.com/p"}]
+    assert [b["text"] for b in tg["buttons"][0]] == ["Chart", "Jupiter quote", "Tailwind page"] and tg["buttons"][1] == [{"text": "📰 Reuters", "url": "https://n.example/a"}, {"text": "🔗 DexScreener", "url": "https://dexscreener.com/p"}]
     assert "[Reuters](https://n.example/a)" in alerts.discord_payload(c, "new_cross")["content"]
     xt = x_text(c, "new_cross")
     assert len(xt) <= 280 and all(l == l.lower() for l in xt.split("\n") if l != CA) and xt.isascii() and "confirmed by 2 sources" in xt and CA in xt.split("\n")
@@ -174,7 +174,7 @@ def test_telegram_message_is_short_plain_and_has_full_ca():
         assert frag in t, frag
     for jargon in ("HIGH", "MEDIUM", "BUILDING", "EARLY", "accel", "pace", "Score", "Theme:"):
         assert jargon not in t, jargon
-    assert [b["text"] for b in m["buttons"][0]] == ["Chart", "Jupiter quote", "Dashboard"] and m["parse_mode"] == "HTML"
+    assert [b["text"] for b in m["buttons"][0]] == ["Chart", "Jupiter quote", "Tailwind page"] and m["parse_mode"] == "HTML"
     er = mkrow(66, name="<script>x</script> & co"); scan([er])
     esc = make_card(row_view(er), Config({}))
     assert "<script>" not in alerts.telegram_message(esc, "new_cross")["text"]

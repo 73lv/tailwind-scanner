@@ -9,11 +9,13 @@ shot 01-home      1000,1180 ""
 shot 02-coin-detail 640,1900 "#t=${1:?token}"
 python3 - <<PY
 from PIL import Image
-f="docs/screenshots/02-coin-detail.png"; im=Image.open(f).convert("RGB"); w,h=im.size; px=im.load(); last=0
+f="docs/screenshots/02-coin-detail.png"; im=Image.open(f).convert("RGB"); w,h=im.size; px=im.load(); last=0; BG=px[w-5,h-5]
 for y in range(h-1,-1,-1):
-    if any(sum(abs(a-b) for a,b in zip(px[x,y],(16,16,19)))>40 for x in range(70,w-40,3)): last=y; break
+    if any(sum(abs(a-b) for a,b in zip(px[x,y],BG))>40 for x in range(70,w-40,3)): last=y; break
 im.crop((0,0,w,min(h,max(600,last+24)))).save(f)
 PY
 shot 03-alert-preview 900,1000 "#v=alerts"
 shot 04-mobile    420,1150  ""
+shot 05-dark-mode 1000,1180 "?theme=dark"
+shot 06-get-alerts 900,900 "#v=getalerts"
 echo "screenshots written to docs/screenshots/"

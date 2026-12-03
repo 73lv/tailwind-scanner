@@ -25,6 +25,8 @@ from scanner.explain import explain_signal, explain_narrative, signal_view
 from scanner.thesis import build_thesis, thesis_view, thesis_text, narrative_view
 from scanner.coinstory import build_story, story_text
 from scanner import confirm
+from scanner import mcap
+from scanner import hints
 
 PROJECT = "Tailwind"
 ATTRIBUTION = "Data by Coingecko API"
@@ -50,6 +52,12 @@ def arrow(d):
     return "new" if d is None else f"{d:+.0f}"
 
 
+def cap_cell(r):
+    """'$48K FDV*' : market cap (or FDV when market cap is missing), '*' = Early; '?' when unknown (never a made-up number)."""
+    v = r.get("cap_usd")
+    return "?" if v is None else mcap.fmt(v) + (" FDV" if r.get("cap_kind") == "FDV" else "") + ("*" if r.get("cap_status") == "early" else "")
+
+
 def run(args, store: Store, quiet=False):
     log = (lambda *a, **k: None) if quiet else print
     client = CoinGeckoOnchain(verbose=args.verbose)
@@ -60,27 +68,37 @@ def run(args, store: Store, quiet=False):
 
     cats = fetch_categories(client) if keyed and not args.no_categories else []
     disc = discovery_ids(cats, args.discover) if cats else []
-    rows, now = collect(client, top_pages=args.top_pages, category_ids=disc, log=log)
+    rows, now = collect(client, top_pages=args.top_pages, new_pages=args.new_pages, category_ids=disc, log=log)
     for r in rows:
         r["sig"] = score_pool(r)
         r["ca"] = r["token"]                              # contract address = the TOKEN mint (not the pool address, which is r["pool"])
     pool = [r for r in rows if r["liq"] >= args.min_liq]
     dropped = len(rows) - len(pool)
-    pool.sort(key=lambda r: r["sig"]["score"], reverse=True)
+    mx, ea = mcap.caps()
+    capn = mcap.mark(pool)                              # cap_usd / cap_kind (MCap or FDV) / cap_status on every row: all coins are stored and count for themes
+    pool.sort(key=mcap.rank_key, reverse=True)          # picks (<= MAX_MCAP_USD) first, Early coins boosted; the rest after them
 
     enrich_calls = 0
     if keyed and not args.no_enrich:
-        enrich_calls = enrich_rows(client, store, pool, top_n=args.enrich_top, log=log)
-        pool.sort(key=lambda r: r["sig"]["score"], reverse=True)
+        enrich_calls = enrich_rows(client, store, pool, top_n=args.enrich_top, log=log)      # spent on picks first
+        pool.sort(key=mcap.rank_key, reverse=True)
 
     narr = score_narratives(detect(pool))
+    H = hints.current()                                 # optional read-only narrative feed (NARRATIVE_HINTS_PATH); None when unset
+    boosted = hints.boost_themes(narr, pool, H)         # active metas heat their themes (+5)
     hist = store.narrative_velocity(now, narr, lookback_min=args.lookback)
     store.token_velocity(now, pool, lookback_min=args.lookback)
 
     for n in narr:
         n["summary"] = explain_narrative(n)
     if keyed and not args.no_confirm:                   # off-chain confirmation: news / trending / social (cached, rate-limited, every source optional)
-        confirm.confirm_rows(store, client, pool, log=log)
+        confirm.confirm_rows(store, client, [r for r in pool if mcap.is_pick(r)], log=log)      # only picks are worth the source calls
+    if H:
+        for r in pool:
+            hints.apply(r, H, now)                      # attaches r['hint']; a counted strong hint becomes one 'Narrative watch' confirmation source
+        hp = [r for r in pool if r.get("hint")]
+        log(f"  narrative hints ({os.path.basename(H.path or '')}): {len([r for r in hp if r['hint']['level'] == 'strong'])} strong (exact address), "
+            f"{len([r for r in hp if r['hint']['level'] == 'weak'])} weak (name / active meta), {len(H.metas)} active metas, {boosted} theme(s) heated")
     by_sym: dict[str, list] = {}
     for r in pool:
         by_sym.setdefault(r["symbol"].upper(), []).append(r)
@@ -93,15 +111,21 @@ def run(args, store: Store, quiet=False):
             [{"token": c["token"], "symbol": c["symbol"], "liq": c["liq"]} for c in by_sym[r["symbol"].upper()] if c["token"] != r["token"]],
             {"name": prim["name"], "rank": prim["rank"], "of": prim["of"], "label": prim["label"]} if prim else None, now)
         r["thesis"] = build_thesis(tv, narr)
+    picks = [r for r in pool if mcap.is_pick(r)]
     only_cg = set(client.sources_used) <= {"coingecko-pro", "coingecko-demo"}
     log(f"\n{len(rows)} unique tokens collected, {dropped} dropped (liquidity < {money(args.min_liq)}), "
         f"{client.calls} API calls ({enrich_calls} enrichment), sources: {client.sources_used}")
+    cap_txt = "no cap" if mx == float("inf") else f"<= {money(mx)}"
+    log(f"Market cap filter: {len(picks)} of {len(pool)} coins are picks ({cap_txt}; {capn['early']} early under {money(ea)}), {capn['above']} above the cap and {capn['unknown']} with no market cap / FDV are stored but hidden "
+        f"(themes still count all {len(pool)}).")
     log(f"All calls served by CoinGecko API: {'YES' if only_cg and client.sources_used else 'NO (fallback used)'}")
     log(f"Scan time: {now.astimezone(LAGOS):%Y-%m-%d %H:%M} (Africa/Lagos) | history: {hist['history_scans']} prior scans, "
         f"velocity vs {args.lookback}m ago: {'available' if hist['ref_scan'] else 'collecting...'}\n")
 
     themes_ranked = [n for n in narr if not n.get("unthemed")]
     other = next((n for n in narr if n.get("unthemed")), None)
+    if H and H.metas:
+        log("ACTIVE METAS (from the narrative feed): " + " | ".join(hints._short(m) for m in H.metas[:10]))
     log("NARRATIVE THEMES (broad themes; every coin has ONE primary theme; see docs in README)")
     log(f"{'#':>2} {'Theme':<30}{'Score':>6} {'Tok':>4} {'Vol 1h':>9} {'Accel':>6} {'Early%':>6}  {'Velocity':<31}Leaders")
     for i, n in enumerate(themes_ranked[:args.top_narr], 1):
@@ -120,33 +144,41 @@ def run(args, store: Store, quiet=False):
 
     log("\nTOP SIGNALS")
     dlabel = f"Δ{args.lookback}m"
-    log(f"{'#':>2} {'Token':<13}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  {'Theme':<20} {'Confirm':<11}{'Flags':<26} CA (token mint)")
-    for i, r in enumerate(pool[:args.top], 1):
+    log(f"{'#':>2} {'Token':<13}{'MCap':>10}{'Score':>6} {dlabel:>5} {'Stage':<9}{'Age':>6} {'Liq':>8} {'Vol1h':>8} {'VolAcc':>6} {'Buy15m':>6} {'1h%':>6} {'Top10':>6}  {'Theme':<20} {'Confirm':<11}{'Flags':<26} CA (token mint)")
+    for i, r in enumerate(picks[:args.top], 1):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
-        log(f"{i:>2} {r['symbol'][:12]:<13}{s['score']:>6.1f} {arrow(dv) if r.get('velocity') else '-':>5} {s['stage']:<9}{age_str(r['age_h']):>6} "
+        log(f"{i:>2} {r['symbol'][:12]:<13}{cap_cell(r):>10}{s['score']:>6.1f} {arrow(dv) if r.get('velocity') else '-':>5} {s['stage']:<9}{age_str(r['age_h']):>6} "
             f"{money(r['liq']):>8} {money(r['vol']['h1']):>8} {m['vol_accel_15m_vs_1h']:>6.2f} "
             f"{m['buy_ratio_15m']*100:>5.0f}% {r['chg']['h1']:>+6.0f} {t10:>6}  {r['theme'][:20]:<20} {r['narrative']['confirmation']['status']:<11}{','.join(s['flags'])[:26]:<26} {r['ca']}")
+    if not picks:
+        log("   (no coin is at or under the market cap right now; raise MAX_MCAP_USD or use --max-mcap 0 to see the rest)")
+    log("MCap = GeckoTerminal market_cap_usd; 'FDV' = fdv_usd used when market cap is missing (for pump.fun-style coins the whole supply circulates, so about the same); * = Early (under "
+        + money(ea) + "), ranked higher.")
     if args.explain:
         log("\nIN PLAIN WORDS")
         for n in themes_ranked[:3]:
             log(f" • {n['summary']}")
-        for r in pool[:5]:
+        for r in picks[:5]:
             log(f" • {r['summary']}")
         log("\nCOIN NARRATIVE + THESIS (top signals; deterministic, built only from real fields, CoinGecko token info, stored snapshots and cited sources)")
-        for r in pool[:args.explain_n]:
+        for r in picks[:args.explain_n]:
             log(story_text(r["narrative"]) + "\n")
             log(thesis_text(r["thesis"]) + "\n")
-        log("  " + build_thesis(thesis_view(pool[0]), narr)["disclaimer"] if pool else "")
+        log("  " + build_thesis(thesis_view(picks[0]), narr)["disclaimer"] if picks else "")
     log("\nStages: EARLY=young, accelerating, buyers in control; BUILDING=healthy momentum; REVIVAL=old pool re-igniting; MATURE=old/flat; EXTENDED=already ran; FADING=momentum dying.")
     log("Top10 = share held by top-10 non-LP holders. Δ = score change vs the lookback scan (default 30 min).")
     log(f"Not financial advice. Paper-trade first. {ATTRIBUTION} (https://www.coingecko.com/en/api).")
 
     out = {"project": PROJECT, "attribution": ATTRIBUTION, "scanned_at": now.isoformat(), "mode": client.mode,
            "sources": client.sources_used, "all_calls_coingecko": bool(only_cg and client.sources_used),
-           "history": hist, "categories": cats[:10], "narratives": narr,
-           "signals": [{k: v for k, v in r.items()} for r in pool]}
+           "history": hist, "categories": cats[:10], "narratives": narr, "narrative_hints": hints.header(H, pool),
+           "cap": {"max_mcap_usd": None if mx == float("inf") else mx, "early_mcap_usd": ea, "picks": len(picks), "coins": len(pool), **capn,
+                   "note": mcap.NOTE_FDV},
+           "signals": [{k: v for k, v in r.items()} for r in picks],                   # picks only (<= MAX_MCAP_USD); every coin is still stored in SQLite
+           "above_cap": [{"symbol": r["symbol"], "ca": r["ca"], "cap_usd": r["cap_usd"], "cap_kind": r["cap_kind"], "cap_status": r["cap_status"], "score": r["sig"]["score"]}
+                         for r in pool if not mcap.is_pick(r)]}
     sid = store.save_scan(now, client.mode, pool, narr, cats, client.calls)
     if keyed:                                           # mark paper trades + enforce TP/SL/max-hold each scan
         try:
@@ -162,7 +194,7 @@ def run(args, store: Store, quiet=False):
     if args.json:
         json.dump(out, open(args.json, "w"), indent=2, default=str)
     if args.md:
-        write_md(args.md, out, pool, narr, cats, now, args)
+        write_md(args.md, out, picks, narr, cats, now, args)
     out["scan_id"], out["api_calls"] = sid, client.calls
     return out
 
@@ -183,19 +215,24 @@ def write_md(path, out, pool, narr, cats, now, args):
     if cats:
         L += ["", "## CoinGecko category momentum", "| Category | Theme | Vol 1h chg | Vol 6h chg | 24h volume |", "|--|--|--|--|--|"]
         L += [f"| {c['name']} | {category_theme(c['id'], c['name']) or '-'} | {c['vol_chg_h1']:+.0f}% | {c['vol_chg_h6']:+.0f}% | {money(c['h24_volume'])} |" for c in cats[:5]]
-    L += ["", "## Signals", "| # | Token | CA (token mint) | Theme | Score | Δ | Stage | Age | Liquidity | Vol 1h | Vol accel | Buy% 15m | Top10 holders | Flags |",
-          "|--|--|--|--|--|--|--|--|--|--|--|--|--|--|"]
+    L += ["", "## Signals", "| # | Token | CA (token mint) | MCap | Theme | Confirmed | Score | Δ | Stage | Age | Liquidity | Vol 1h | Vol accel | Buy% 15m | Top10 holders | Flags |",
+          "|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|"]
     for i, r in enumerate(pool[:args.top], 1):
         s, m, e = r["sig"], r["sig"]["metrics"], r.get("enrich", {})
         t10 = f"{e['top10_pct_ex_lp']:.0f}%" if e.get("top10_pct_ex_lp") is not None else "-"
         dv = (r.get("velocity") or {}).get("score_delta")
-        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | `{r['ca']}` | {r['theme']} | {r['narrative']['confirmation']['status']} | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
+        L.append(f"| {i} | [{r['symbol']}]({r['url']}) | `{r['ca']}` | {cap_cell(r)} | {r['theme']} | {r['narrative']['confirmation']['status']} | {s['score']} | {arrow(dv) if r.get('velocity') else '-'} | {s['stage']} | {age_str(r['age_h'])} | "
                  f"{money(r['liq'])} | {money(r['vol']['h1'])} | {m['vol_accel_15m_vs_1h']} | {m['buy_ratio_15m']*100:.0f}% | {t10} | {', '.join(s['flags'])} |")
-    L += ["", "## Coin narrative and thesis (top signals)"]
+    L += ["", f"*MCap = GeckoTerminal market_cap_usd; **FDV** = fdv_usd, used when market cap is missing (for pump.fun-style coins the whole supply circulates, so it is about the market cap); `*` = Early (under {money(mcap.caps()[1])}); `?` = unknown, never guessed. "
+              f"Only coins at or under {('no cap' if mcap.caps()[0] == float('inf') else money(mcap.caps()[0]))} are listed: {out['cap']['picks']} of {out['cap']['coins']} coins this scan; the rest are stored but hidden.*",
+          "", "## Coin narrative and thesis (top signals)"]
     for r in pool[:min(args.top, 5)]:
         th, nv = r["thesis"], r["narrative"]
         L += ["", f"### {r['symbol']} · {th['conviction']} · {nv['confirmation']['status']}", f"*{nv['hook']}*", "", f"**CA (token mint):** `{r['ca']}`", "",
+              f"**{mcap.label(r.get('cap_kind'))}:** {cap_cell(r)}" + (" · Early" if r.get("cap_status") == "early" else ""), "",
               "**Narrative:** " + nv["paragraph"], "", "**What it is:** " + nv["what"]["text"]]
+        if r.get("hint"):
+            L += ["", f"**Narrative watch ({r['hint']['level']}, {r['hint']['label']}):** " + (r["hint"].get("risk_text") or r["hint"].get("story") or "")]
         L += ["", "**Why now**"] + [f"- {w['text']}" for w in nv["why_now"]]
         L += ["", "**Attention**"] + [f"- {a['text']}" + (" **(risk)**" if a.get("risk") else "") for a in nv["attention"]]
         L += ["", "**Story arc:** " + nv["arc"]["text"], "", "**Confirmation:** " + nv["confirmation_text"]]
@@ -280,10 +317,11 @@ def test_alert(args):
     from scanner.dashboard_data import token_detail
     store = Store(args.db)
     cfg = alerts.Config()
-    row = store.db.execute("SELECT token FROM signals WHERE scan_id=(SELECT MAX(id) FROM scans) ORDER BY score DESC LIMIT 1").fetchone()
-    if not row:
-        print("No scans stored yet: run `python3 scan.py` first."); return
-    td = token_detail(store, CoinGeckoOnchain(), row[0])
+    from scanner.dashboard_data import top_pick
+    picks_ = top_pick(store, 1)
+    if not picks_:
+        print("No pick under the market cap in the latest scan (or no scans stored yet): run `python3 scan.py` first."); return
+    td = token_detail(store, CoinGeckoOnchain(), picks_[0])
     card = alerts.make_card(alerts.detail_view(td), cfg)
     chans = alerts.CHANNELS if args.test_alert == "all" else [args.test_alert]
     live = set(cfg.live_channels())
@@ -311,13 +349,14 @@ def history(args):
     print(f"\n{ATTRIBUTION}")
 
 
-if __name__ == "__main__":
-    load_dotenv(os.path.join(HERE, ".env"))
+def build_parser():
     ap = argparse.ArgumentParser(prog="tailwind", description="Tailwind — Solana early-narrative scanner. Data by Coingecko API.")
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--top-narr", type=int, default=8)
     ap.add_argument("--top-pages", type=int, default=1, help="pages of top-by-volume pools to also scan")
-    ap.add_argument("--min-liq", type=float, default=8000)
+    ap.add_argument("--min-liq", type=float, default=5000, help="liquidity floor in USD (low-liquidity coins keep their LOW_LIQ / THIN_LIQ risk flags)")
+    ap.add_argument("--new-pages", type=int, default=5, help="pages of newest Solana pools to scan (20 pools each): sub-$100K coins are mostly new")
+    ap.add_argument("--max-mcap", type=float, default=None, help="override MAX_MCAP_USD (0 = no cap)")
     ap.add_argument("--enrich-top", type=int, default=25, help="token info + holders for the top N (Analyst)")
     ap.add_argument("--no-enrich", action="store_true"); ap.add_argument("--no-confirm", action="store_true", help="skip the off-chain news/social confirmation layer"); ap.add_argument("--no-categories", action="store_true")
     ap.add_argument("--discover", type=int, default=3, help="extra candidate pools from top N momentum categories")
@@ -332,6 +371,12 @@ if __name__ == "__main__":
     ap.add_argument("--backtest", action="store_true", help="backtest stored signals with CoinGecko pool OHLCV")
     ap.add_argument("--ledger", action="store_true", help="show the paper-trade ledger (marks open trades)")
     ap.add_argument("--verbose", action="store_true")
+    return ap
+
+
+if __name__ == "__main__":
+    load_dotenv(os.path.join(HERE, ".env"))
+    ap = build_parser()
     a = ap.parse_args()
     if a.backtest:
         st = Store(a.db)
