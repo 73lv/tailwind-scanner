@@ -134,6 +134,41 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     store_.db.close()
                 return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "confirmation": conf_, "attribution": "Google Trends RSS, public Telegram previews, crypto press RSS, pump.fun"})
+            if u.path == "/api/track":                         # public auto track record: every Watch / Strong pick, paper-traded by fixed rules
+                from scanner import track as _tk
+                store = Store(self.server.db_path)
+                try:
+                    tr_ = _tk.Tracker(store.db)
+                    tr_.load_seed()
+                    view = lambda c: {k: c.get(k) for k in ("id", "token", "symbol", "name", "theme", "label", "opened_at", "closed_at", "entry_price", "entry_cap", "exit_price", "exit_cap",
+                                                            "last_price", "last_cap", "return_pct", "gross_pct", "peak_pct", "held_h", "exit_reason", "exit_kind", "status", "seeded")}
+                    return self._json({"summary": tr_.summary(), "closed": [view(c) for c in tr_.closed_calls(int(q.get("limit", ["100"])[0]))],
+                                       "open": [view(c) for c in tr_.open_calls()][::-1],
+                                       "note": "The free hosting plan wipes this database on every deploy. Calls from before a deploy are restored from a seed file exported from our own scan history "
+                                               "(marked 'earlier history'); calls made live since then are kept until the next deploy.",
+                                       "attribution": "Data by Coingecko API"})
+                finally:
+                    store.db.close()
+            if u.path == "/api/prices":                        # latest scan price per coin, for the browser-side paper portfolio (no CoinGecko call)
+                cas = [x for x in (q.get("cas", [""])[0]).split(",") if re.fullmatch(r"[A-Za-z0-9]{20,60}", x)][:30]
+                store = Store(self.server.db_path)
+                try:
+                    import json as _j
+                    out_ = {}
+                    for ca in cas:
+                        r_ = store.db.execute("SELECT g.price, s.ts, g.symbol, g.liq, g.detail FROM signals g JOIN scans s ON s.id=g.scan_id WHERE g.token=? ORDER BY g.scan_id DESC LIMIT 1", (ca,)).fetchone()
+                        a_ = store.db.execute("SELECT last_price, last_seen FROM auto_calls WHERE token=?", (ca,)).fetchone() if store.db.execute("SELECT 1 FROM sqlite_master WHERE name='auto_calls'").fetchone() else None
+                        if r_ and r_[0] and not (a_ and a_[0] and a_[1] and a_[1] > r_[1]):
+                            try:
+                                cap_ = (_j.loads(r_[4]) if r_[4] else {}).get("cap_usd")
+                            except Exception:
+                                cap_ = None
+                            out_[ca] = {"price": r_[0], "ts": r_[1], "symbol": r_[2], "liq": r_[3], "cap": cap_}
+                        elif a_ and a_[0]:
+                            out_[ca] = {"price": a_[0], "ts": a_[1], "symbol": None, "liq": None, "cap": None}
+                    return self._json({"prices": out_})
+                finally:
+                    store.db.close()
             if u.path == "/api/rotation":
                 store = Store(self.server.db_path)
                 try:
@@ -334,7 +369,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     path = a.db or db_path()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    Store(path).db.close()                                       # ensure schema exists
+    _st = Store(path)                                            # ensure schema exists, restore the auto track record from the seed file on a fresh database
+    try:
+        from scanner import track as _track
+        print(f"[track] restored {_track.Tracker(_st.db).load_seed()} earlier calls from the seed file", flush=True)
+    except Exception as e:
+        print(f"[track] seed not loaded: {type(e).__name__}", flush=True)
+    _st.db.close()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     srv.daemon_threads = True
     srv.db_path = path

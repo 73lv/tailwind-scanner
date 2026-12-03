@@ -20,6 +20,7 @@ from scanner.categories import fetch_categories, discovery_ids
 from scanner.enrich import enrich_rows
 from scanner.store import Store
 from scanner.paper import Ledger
+from scanner import track
 from scanner import backtest
 from scanner.explain import explain_signal, explain_narrative, signal_view
 from scanner.thesis import build_thesis, thesis_view, thesis_text, narrative_view
@@ -220,6 +221,14 @@ def run(args, store: Store, quiet=False):
         except Exception as e:
             out["alerts"] = {"error": type(e).__name__}
             print(f"[alerts] error {type(e).__name__}", flush=True)
+    if keyed:                                           # auto track record: paper-trade every Watch / Strong pick, mark, exit by the fixed rules, reply to the alert with the result
+        try:
+            acfg = alerts.Config()
+            out["track"], tr_ = track.run_scan(store.db, client, pool, now, acfg.min_score, tuple(acfg.channel_tiers))
+            out["track"]["followups"] = alerts.paper_followups(store.db, acfg, tr_, now, log=lambda m: print(m, flush=True))
+        except Exception as e:
+            out["track"] = {"error": type(e).__name__}
+            print(f"[track] error {type(e).__name__}: {str(e)[:120]}", flush=True)
     if args.json:
         json.dump(out, open(args.json, "w"), indent=2, default=str)
     if args.md:

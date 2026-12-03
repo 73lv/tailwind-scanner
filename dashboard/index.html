@@ -134,6 +134,9 @@ pre.raw{background:var(--code);border:1px solid var(--line);border-radius:10px;p
 .tiercard{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);cursor:pointer}.tiercard.on{border-color:var(--g);background:var(--gsoft)}
 .tiercard b{display:block;font-size:15px}.tiercard span{display:block;color:var(--mut);font-size:13px;margin-top:2px}.tiercard .ck{float:right;color:var(--ind2);font-weight:800}
 .steps{margin:8px 0 14px;padding-left:20px}.steps li{margin:4px 0}
+.trybar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;box-shadow:var(--shadow);font-size:13.5px}.trybar .btn{padding:6px 12px;font-size:13px}.trybar .tg1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.trybar .rt{margin-left:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}.tile{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px}.tile small{display:block;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}.tile b{font-size:20px}
+table.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}.tt th{text-align:left;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;padding:6px;border-bottom:1px solid var(--line)}.tt td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;white-space:normal}.tt td.r{text-align:right}.tt th.r{text-align:right}.tt .r{text-align:right;white-space:nowrap}.tt tr.clk,.tt td.clk{cursor:pointer}.tt tr.clk:hover{background:var(--hov)}
 /* footer */
 footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 24px 26px;display:flex;gap:16px;font-size:13px;color:var(--mut);flex-wrap:wrap;align-items:center;background:var(--panel2)}
 footer a{color:var(--txt);font-weight:600;cursor:pointer}
@@ -151,6 +154,7 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
   <button class="hbtn g" id="alertbtn" onclick="openSheet('getalerts')">🔔 Get alerts</button>
 </header>
 <div class="wrap">
+  <div class="trybar" id="trybar"></div>
   <div class="themes" id="themes" style="display:none"></div>
   <div class="chips" id="chips"></div>
   <div class="chips" id="tierchips" style="padding-top:0"></div>
@@ -160,7 +164,7 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
 <div id="drawer"><button class="x" onclick="closeD()" aria-label="Close">×</button><div id="dbody"></div></div>
 <div id="sheet"><button class="x" onclick="closeSheet()" aria-label="Close">×</button><div id="sbody"></div></div>
 <footer>
-  <a onclick="openSheet('alerts')">Alerts preview</a><a id="paperlink" onclick="openSheet('paper')">Paper trades</a>
+  <a onclick="openSheet('track')">Track record</a><a onclick="openSheet('portfolio')">My paper portfolio</a><a onclick="openSheet('alerts')">Alerts preview</a><a id="paperlink" onclick="openSheet('paper')">Paper trades</a>
   <span class="sp"></span><span id="ref"></span>
   <a class="cgbadge" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"><i></i>Powered by CoinGecko API</a>
   <span id="disc">Not financial advice. Paper trade first.</span>
@@ -190,8 +194,8 @@ const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 
 /* ---------- state in the URL hash: #chip=hot&theme=Tech%20%2F%20AI&t=<token>&v=alerts ---------- */
 const CHIPS=[["all","All"],["hot","Hot now"],["confirmed","Confirmed"],["new","New"],["watch","☆ Watchlist"]];
-function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v")}}
-function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);history.replaceState(null,"","#"+h.toString())}
+function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v"),p:h.get("p")}}
+function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);if(n.v==="shared"&&n.p)h.set("p",n.p);history.replaceState(null,"","#"+h.toString())}
 /* market-cap tiers: Low $10K-$100K, Mid $100K-$500K, High $500K+. Multi-select, remembered in this browser, default Low */
 const TIERS=[["low","Low cap","$10K–$100K"],["mid","Mid cap","$100K–$500K"],["high","High cap","$500K+"]];
 function readTiers(key,dflt){try{const a=JSON.parse(localStorage.getItem(key)||"null");if(Array.isArray(a)){const k=TIERS.map(t=>t[0]).filter(x=>a.includes(x));if(k.length)return k}}catch(e){}return dflt}
@@ -340,6 +344,7 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>
   ${d.cap_kind==="FDV"?`<div class="mut" style="font-size:12px;margin-top:4px">Shown as FDV: no market cap yet from CoinGecko. For pump.fun coins nearly all supply circulates, so FDV is close to market cap.</div>`:""}
   ${narrativeBlock(d)}
+  ${trackLine(d.ca)}${paperBoxHtml(d)}
   <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
   <div class="sec"><h3>Sources</h3>${loreSources(d)}${outside||`<div class="mut" style="font-size:14px">${esc(p.sources_note||"")}</div>`}${outside?`<div class="mut" style="font-size:12px">${esc(p.sources_note||"")}</div>`:""}${ctx}${unav?`<div class="mut" style="font-size:11.5px;margin-top:6px">Could not reach: ${esc(unav)}.</div>`:""}
    <div style="margin-top:8px;font-size:13.5px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">Chart ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></div></div>
@@ -357,7 +362,7 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
    <div class="mut" style="font-size:12px">Score breakdown (0-100 each)</div><div class="subs">${subs}</div>
    ${APP.paper_trading?enterBox(d):`<div class="box"><a class="btn sec" href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Open in Jupiter ↗</a></div>`}
   </details>
-  <div class="mut" style="font-size:12px;margin-top:12px">Powered by CoinGecko API · Not financial advice. Paper trade first. Nothing here is invented: every line comes from scan data or a linked source.</div>`;}
+  <div class="mut" style="font-size:12px;margin-top:12px">Powered by CoinGecko API · Not financial advice. Paper trade first. Nothing here is invented: every line comes from scan data or a linked source.</div>`;drawPbox();}
 function enterBox(d){return `  <div class="box"><div style="display:flex;align-items:center;gap:8px"><b>Paper trade</b><span class="mut" style="font-size:12px">simulated only · entry = CoinGecko price at click</span></div>
    <div class="pt"><div><label>Size</label><input id="ps" type="number" value="50" min="1"></div><div><label>Unit</label><select id="pu"><option value="usd">USD</option><option value="sol">SOL</option></select></div>
    <div><label>Take profit %</label><input id="ptp" type="number" value="50"></div><div><label>Stop loss %</label><input id="psl" type="number" value="25"></div>
@@ -367,11 +372,97 @@ function enterBox(d){return `  <div class="box"><div style="display:flex;align-i
    <div id="jq" class="mut" style="font-size:12px;margin-top:8px"></div><div id="pmsg" style="font-size:13px;margin-top:6px"></div></div>
 `}
 
+/* ---------- Track record (auto paper trades, server) + My paper portfolio (this browser only). Paper trading, no real money. ---------- */
+let TRACK=null, PX={}, PXT=0;
+const PFEE=0.005, PSTART=1000;
+async function loadTrack(){try{TRACK=await (await fetch("/api/track")).json()}catch(e){TRACK=null}drawTry();if(S.v==="track")drawSheet()}
+function drawTry(){const b=$("#trybar");if(!b)return;const s=TRACK&&TRACK.summary;
+  const tr=s&&s.closed?`<span>📈 <b>Track record</b>: ${s.closed} closed calls · <b>${s.win_rate}%</b> won · avg <b class="${s.avg_return>=0?"pos":"neg"}">${pct(s.avg_return,1)}</b> · ${s.open} open</span>`:`<span>📈 <b>Track record</b>: every Watch / Strong pick is paper-traded automatically</span>`;
+  b.innerHTML=`<div class="tg1">${tr}<button class="btn sec" onclick="openSheet('track')">See every call</button></div><div class="tg1 rt"><span>🧪 <b>Try it</b>: paper trade with $1,000 of pretend money</span><button class="btn" onclick="openSheet('portfolio')">My paper portfolio</button></div>`}
+const money2=x=>(x<0?"-":"")+"$"+Math.abs(x).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const heldTxt=h=>h==null?"":h<1?Math.max(1,Math.round(h*60))+"m":h<48?h.toFixed(1)+"h":(h/24).toFixed(1)+"d";
+function viewTrack(v){const T=TRACK;if(!T||T.error){v.innerHTML=`<h2 style="margin-top:4px">Track record</h2><div class="skel" style="height:120px"></div>`;return}
+  const s=T.summary,sg=x=>x==null?"-":(x>=0?"+":"")+x.toFixed(1)+"%";
+  const call=c=>`<tr class="clk" onclick="closeSheet();openD('${esc(c.token)}')"><td><b>${esc(c.symbol||"?")}</b> <span class="badge ${c.label==="Strong"?"HIGH":"MEDIUM"}">${esc(c.label)}</span>${c.seeded?` <span class="tag" title="Replayed from our own scan history before the last deploy">earlier history</span>`:""}</td>
+    <td class="r">${c.entry_cap?money(c.entry_cap):`<span class="mut" title="Older alerts did not store the market cap, so the entry price is shown">${fmtp(c.entry_price)}</span>`}</td><td class="r">${c.status==="closed"?(c.exit_cap?money(c.exit_cap):`<span class="mut">${fmtp(c.exit_price)}</span>`):(c.entry_cap&&c.last_cap?money(c.last_cap)+" now":`<span class="mut">${fmtp(c.last_price)} now</span>`)}</td>
+    <td class="r ${(c.return_pct||0)>=0?"pos":"neg"}"><b>${sg(c.return_pct)}</b></td><td class="r mut">${heldTxt(c.held_h)}</td><td class="mut">${c.status==="closed"?esc((c.exit_reason||"").replace(/ \(from price history\)/," (price history)")):"still open"}</td></tr>`;
+  const head=`<thead><tr><th>Coin</th><th class="r">Entry</th><th class="r">Exit</th><th class="r">Return</th><th class="r">Held</th><th>How it ended</th></tr></thead>`;
+  v.innerHTML=`<h2 style="margin-top:4px">Track record</h2>
+  <p style="max-width:720px;margin:4px 0 8px">Every coin we rate <b>Watch</b> or <b>Strong</b> is paper-traded automatically, at the market cap shown when the alert fires, with exits fixed in advance. Nothing is cherry-picked and nothing is edited after the fact. <b>Paper trading, no real money.</b></p>
+  <div class="tiles"><div class="tile"><small>Win rate</small><b>${s.win_rate==null?"-":s.win_rate+"%"}</b></div><div class="tile"><small>Average return</small><b class="${(s.avg_return||0)>=0?"pos":"neg"}">${sg(s.avg_return)}</b></div>
+   <div class="tile"><small>Best call</small><b class="pos">${s.best?sg(s.best.return_pct):"-"}</b><span class="mut" style="font-size:12px"> ${s.best?esc(s.best.symbol):""}</span></div><div class="tile"><small>Worst call</small><b class="neg">${s.worst?sg(s.worst.return_pct):"-"}</b><span class="mut" style="font-size:12px"> ${s.worst?esc(s.worst.symbol):""}</span></div>
+   <div class="tile"><small>Closed calls</small><b>${s.closed}</b></div><div class="tile"><small>Open now</small><b>${s.open}</b><span class="mut" style="font-size:12px"> ${s.open_avg_return==null?"":"avg "+sg(s.open_avg_return)}</span></div></div>
+  <div class="mut" style="font-size:13px">Strong: ${s.by_label.Strong.closed} closed${s.by_label.Strong.win_rate!=null?`, ${s.by_label.Strong.win_rate}% won, avg ${sg(s.by_label.Strong.avg_return)}`:""} · Watch: ${s.by_label.Watch.closed} closed${s.by_label.Watch.win_rate!=null?`, ${s.by_label.Watch.win_rate}% won, avg ${sg(s.by_label.Watch.avg_return)}`:""}</div>
+  ${s.small_sample?`<div class="note" style="margin-top:10px"><b>Small sample.</b> Fewer than 10 closed calls so far: treat these numbers as a first look, not proof.</div>`:""}
+  <details style="margin:12px 0"><summary style="cursor:pointer;font-weight:650">The rules (fixed before any call)</summary><ul class="mut" style="font-size:13px">${s.rules.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
+  <h3 style="margin:14px 0 6px">Closed calls</h3>
+  ${T.closed.length?`<div class="scroll"><table class="tt">${head}<tbody>${T.closed.map(call).join("")}</tbody></table></div>`:`<div class="empty">No call has closed yet.</div>`}
+  <h3 style="margin:18px 0 6px">Open calls</h3>
+  ${T.open.length?`<div class="scroll"><table class="tt">${head}<tbody>${T.open.map(call).join("")}</tbody></table></div>`:`<div class="empty">No open calls.</div>`}
+  <div class="mut" style="font-size:12px;margin-top:12px;max-width:760px">${esc(T.note)} ${s.seeded?`${s.seeded} of these calls are restored from earlier history; older alerts did not store a market cap, so those rows show the price instead.`:""} Returns are net of an assumed ${s.fee_pct}% cost; real small-cap trades often slip more. Not financial advice.</div>`}
+
+/* browser-side portfolio: localStorage only, no login, no wallet */
+function PF(){try{const p=JSON.parse(localStorage.getItem("tw_paper_v1")||"null");if(p&&p.v===1&&Array.isArray(p.pos))return p}catch(e){}return {v:1,start:PSTART,cash:PSTART,t:Date.now(),pos:[],hist:[]}}
+function savePF(p){try{localStorage.setItem("tw_paper_v1",JSON.stringify(p))}catch(e){}}
+const pxOf=ca=>(PX[ca]||{}).price;
+const posVal=(p,px)=>px==null?null:p.qty*px*(1-PFEE);
+function pfTotals(p){let open=0,missing=0;for(const q of p.pos){const v=posVal(q,pxOf(q.ca));if(v==null){missing++;open+=q.cost}else open+=v}return {open,total:p.cash+open,missing}}
+async function refreshPX(){const p=PF(),cas=[...new Set(p.pos.map(q=>q.ca))];if(S.v==="shared"){try{cas.push(...(sharedPF()||{p:[]}).p.map(x=>x[0]))}catch(e){}}if(!cas.length)return;
+  try{const d=await (await fetch("/api/prices?cas="+encodeURIComponent(cas.join(",")))).json();Object.assign(PX,d.prices||{});PXT=Date.now()}catch(e){}if(S.v==="portfolio"||S.v==="shared")drawSheet();if($("#pbox"))drawPbox()}
+function paperBuy(ca,sym,name,price,usd){const p=PF();usd=Math.round(usd*100)/100;
+  if(!(price>0)||!(usd>=1))return pmsg("Enter an amount of at least $1.","neg");if(usd>p.cash+1e-9)return pmsg(`Not enough pretend cash (${money2(p.cash)} left).`,"neg");
+  const qty=usd*(1-PFEE)/price,q=p.pos.find(x=>x.ca===ca);p.cash-=usd;
+  if(q){q.cost+=usd;q.qty+=qty}else p.pos.push({ca,sym,name,cost:usd,qty,t:Date.now()});
+  PX[ca]={price,ts:new Date().toISOString()};savePF(p);pmsg(`Paper-bought ${money2(usd)} of ${esc(sym)} at ${fmtp(price)}. No real money moved.`,"pos");drawPbox();drawTry()}
+function paperSell(ca){const p=PF(),i=p.pos.findIndex(x=>x.ca===ca);if(i<0)return;const q=p.pos[i],px=pxOf(ca);if(px==null)return pmsg("No price for this coin right now.","neg");
+  const v=posVal(q,px);p.cash+=v;p.hist.unshift({ca,sym:q.sym,cost:q.cost,out:v,t:q.t,t2:Date.now()});p.hist=p.hist.slice(0,60);p.pos.splice(i,1);savePF(p);pmsg(`Paper-sold ${esc(q.sym)} for ${money2(v)} (${pct((v/q.cost-1)*100,1)}).`,"pos");
+  if(S.v==="portfolio")drawSheet();drawPbox()}
+function paperReset(){if(!confirm("Reset your paper portfolio to $1,000 and clear all positions?"))return;try{localStorage.removeItem("tw_paper_v1")}catch(e){}if(S.v==="portfolio")drawSheet();drawPbox()}
+function pmsg(t,c){const e=$("#sheet.open #pmsg2")||$("#drawer #pmsg2");if(e)e.innerHTML=`<span class="${c}">${t}</span>`}
+function buyCustom(){const e=$("#pamt");if(!e||!window._pd)return;paperBuy(window._pd.ca,window._pd.sym,window._pd.name,window._pd.price,parseFloat(e.value))}
+function drawPbox(){const e=$("#pbox"),d=window._pd;if(!e||!d)return;const p=PF(),q=p.pos.find(x=>x.ca===d.ca),px=pxOf(d.ca)??d.price,v=q?posVal(q,px):null;
+  const keep=$("#pmsg2")?$("#pmsg2").innerHTML:"";
+  e.innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>🧪 Paper trade this coin</b><span class="mut" style="font-size:12px">Paper trading, no real money · no wallet, no signing</span></div>
+   <div class="mut" style="font-size:13px;margin:6px 0">Pretend cash: <b style="color:var(--txt)">${money2(p.cash)}</b> · buys at the latest scan price ${fmtp(d.price)}</div>
+   ${q?`<div class="sum" style="margin:6px 0"><span>You hold <b>${money2(q.cost)}</b> in</span><span>Now worth <b>${money2(v)}</b></span><span class="${v>=q.cost?"pos":"neg"}"><b>${pct((v/q.cost-1)*100,1)}</b> (${money2(v-q.cost)})</span><button class="btn sec" onclick="paperSell('${esc(d.ca)}')">Sell all</button></div>`:""}
+   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${[50,100,250].map(a=>`<button class="btn" onclick="paperBuy(window._pd.ca,window._pd.sym,window._pd.name,window._pd.price,${a})">Paper buy $${a}</button>`).join("")}
+    <input id="pamt" type="number" min="1" step="1" placeholder="Other $" style="width:96px"><button class="btn sec" onclick="buyCustom()">Buy</button><a class="mut" style="font-size:13px;cursor:pointer;margin-left:6px" onclick="openSheet('portfolio')">My portfolio →</a></div>
+   <div id="pmsg2" style="font-size:13px;margin-top:6px">${keep}</div>`}
+function paperBoxHtml(d){window._pd={ca:d.ca,sym:d.symbol,name:d.name,price:d.price};if(d.price>0)PX[d.ca]={price:d.price,ts:new Date().toISOString()};return `<div class="box" id="pbox"></div>`}
+function pfShare(){const p=PF(),o={s:p.start,c:Math.round(p.cash*100)/100,p:p.pos.slice(0,30).map(q=>[q.ca,q.sym,Math.round(q.cost*100)/100,q.qty]),h:p.hist.slice(0,15).map(h=>[h.sym,Math.round(h.cost*100)/100,Math.round(h.out*100)/100])};
+  const b=btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return location.origin+location.pathname+"#v=shared&p="+b}
+function sharedPF(){try{const b=parseHash().p||"";return JSON.parse(decodeURIComponent(escape(atob(b.replace(/-/g,"+").replace(/_/g,"/")))))}catch(e){return null}}
+function copyShare(){const u=pfShare();const el=$("#shareurl");el.style.display="block";el.value=u;el.select();try{navigator.clipboard.writeText(u);$("#sharemsg").textContent="Link copied. Anyone with it sees your positions, read-only."}catch(e){$("#sharemsg").textContent="Copy the link above. Anyone with it sees your positions, read-only."}}
+function viewPortfolio(v){const p=PF(),T=pfTotals(p),pl=T.total-p.start;
+  v.innerHTML=`<h2 style="margin-top:4px">My paper portfolio</h2>
+  <div class="note" style="margin:6px 0 12px"><b>Paper trading, no real money.</b> This is a practice account of pretend dollars, saved only in this browser (no login, no wallet, no signing). Prices are the latest scan prices; a ${PFEE*200}% round-trip cost is deducted.</div>
+  <div class="tiles"><div class="tile"><small>Total value</small><b>${money2(T.total)}</b></div><div class="tile"><small>Profit / loss</small><b class="${pl>=0?"pos":"neg"}">${pl>=0?"+":""}${money2(pl)}</b><span class="mut" style="font-size:12px"> ${pct(pl/p.start*100,1)}</span></div>
+   <div class="tile"><small>Pretend cash</small><b>${money2(p.cash)}</b></div><div class="tile"><small>In positions</small><b>${money2(T.open)}</b></div></div>
+  ${T.missing?`<div class="mut" style="font-size:12px">${T.missing} position${T.missing>1?"s have":" has"} no price yet and ${T.missing>1?"are":"is"} valued at cost.</div>`:""}
+  <h3 style="margin:14px 0 6px">Open positions</h3>
+  ${p.pos.length?`<div class="scroll"><table class="tt"><thead><tr><th>Coin</th><th class="r">Put in</th><th class="r">Worth now</th><th class="r">P&amp;L</th><th></th></tr></thead><tbody>${p.pos.map(q=>{const px=pxOf(q.ca),val=posVal(q,px),r=val==null?null:(val/q.cost-1)*100;
+    return `<tr><td class="clk" onclick="closeSheet();openD('${esc(q.ca)}')"><b>${esc(q.sym)}</b></td><td class="r">${money2(q.cost)}</td><td class="r">${val==null?"?":money2(val)}</td><td class="r ${(r||0)>=0?"pos":"neg"}"><b>${r==null?"-":pct(r,1)}</b></td><td class="r"><button class="btn sec" onclick="paperSell('${esc(q.ca)}')">Sell</button></td></tr>`}).join("")}</tbody></table></div>`
+   :`<div class="empty"><div style="font-size:30px">🧪</div><b>You have $${PSTART.toLocaleString()} of pretend cash and no positions.</b><br>Open any coin from the list, scroll to <b>Paper trade this coin</b>, and tap <b>Paper buy $100</b>. Your profit or loss then updates with every scan. Nothing real is ever spent.<br><br><button class="btn" onclick="closeSheet()">Pick a coin</button></div>`}
+  ${p.hist.length?`<h3 style="margin:16px 0 6px">Closed by you</h3><div class="scroll"><table class="tt"><tbody>${p.hist.slice(0,15).map(h=>`<tr><td><b>${esc(h.sym)}</b></td><td class="r">${money2(h.cost)} → ${money2(h.out)}</td><td class="r ${h.out>=h.cost?"pos":"neg"}"><b>${pct((h.out/h.cost-1)*100,1)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
+  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn sec" onclick="copyShare()">Share read-only link</button><button class="btn sec" onclick="paperReset()">Reset to $1,000</button></div>
+  <input id="shareurl" readonly style="display:none;margin-top:8px;font-size:12px"><div id="sharemsg" class="mut" style="font-size:12.5px;margin-top:4px"></div>
+  <div id="pmsg2" style="font-size:13px;margin-top:6px"></div>`;}
+function viewShared(v){const o=sharedPF();if(!o||!Array.isArray(o.p)){v.innerHTML=`<h2 style="margin-top:4px">Shared portfolio</h2><div class="empty">This link is not a valid portfolio.</div>`;return}
+  let open=0;const rows=o.p.map(([ca,sym,cost,qty])=>{const px=pxOf(ca),val=px==null?null:qty*px*(1-PFEE);open+=val==null?cost:val;return `<tr><td class="clk" onclick="closeSheet();openD('${esc(ca)}')"><b>${esc(sym)}</b></td><td class="r">${money2(cost)}</td><td class="r">${val==null?"?":money2(val)}</td><td class="r ${(val==null||val>=cost)?"pos":"neg"}"><b>${val==null?"-":pct((val/cost-1)*100,1)}</b></td></tr>`}).join("");
+  const tot=o.c+open,pl=tot-o.s;
+  v.innerHTML=`<h2 style="margin-top:4px">Shared paper portfolio <span class="tag">read-only</span></h2><div class="note" style="margin:6px 0 12px"><b>Paper trading, no real money.</b> Someone shared this practice portfolio. Values use the latest scan prices.</div>
+  <div class="tiles"><div class="tile"><small>Total value</small><b>${money2(tot)}</b></div><div class="tile"><small>Profit / loss</small><b class="${pl>=0?"pos":"neg"}">${pl>=0?"+":""}${money2(pl)}</b><span class="mut" style="font-size:12px"> ${pct(pl/o.s*100,1)}</span></div><div class="tile"><small>Pretend cash</small><b>${money2(o.c)}</b></div></div>
+  ${rows?`<div class="scroll"><table class="tt"><thead><tr><th>Coin</th><th class="r">Put in</th><th class="r">Worth now</th><th class="r">P&amp;L</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">No open positions.</div>`}
+  ${(o.h||[]).length?`<h3 style="margin:16px 0 6px">Closed</h3><div class="scroll"><table class="tt"><tbody>${o.h.map(([s,c,x])=>`<tr><td><b>${esc(s)}</b></td><td class="r">${money2(c)} → ${money2(x)}</td><td class="r ${x>=c?"pos":"neg"}"><b>${pct((x/c-1)*100,1)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
+  <div style="margin-top:16px"><button class="btn" onclick="location.hash='#v=portfolio'">Start my own $1,000 portfolio</button></div>`}
+function trackLine(ca){const c=TRACK&&[...(TRACK.open||[]),...(TRACK.closed||[])].find(x=>x.token===ca);if(!c)return "";
+  const r=c.return_pct;return `<div class="mut" style="font-size:13px;margin:8px 0"><b style="color:var(--txt)">Auto paper call:</b> ${esc(c.label)} at ${c.entry_cap?money(c.entry_cap)+" cap":"alert price"}, ${c.status==="closed"?`closed <b class="${r>=0?"pos":"neg"}">${pct(r,1)}</b> (${esc((c.exit_reason||"").split(":")[0])})`:`open, <b class="${(r||0)>=0?"pos":"neg"}">${pct(r,1)}</b> now`}. <a style="cursor:pointer" onclick="openSheet('track')">Track record →</a></div>`}
+
 /* ---------- secondary sheets: Alerts preview, Paper trades (footer links, not tabs) ---------- */
-function openSheet(v){S.v=v;setHash({v});$("#sheet").classList.add("open");drawSheet();if(v==="alerts")loadAlerts();if(v==="paper"){loadLedger();loadBT(false)}if(v==="getalerts")loadTg()}
+function openSheet(v){S.v=v;setHash({v});$("#sheet").classList.add("open");drawSheet();if(v==="alerts")loadAlerts();if(v==="paper"){loadLedger();loadBT(false)}if(v==="getalerts")loadTg();if(v==="track")loadTrack();if(v==="portfolio"||v==="shared")refreshPX()}
 function closeSheet(){S.v=null;$("#sheet").classList.remove("open");setHash({v:null})}
 function drawSheet(){const b=$("#sbody");
-  if(S.v==="alerts")viewAlerts(b);else if(S.v==="getalerts")viewGetAlerts(b);else if(S.v==="paper")b.innerHTML=`<h2 style="margin-top:4px">Paper trades</h2><div id="ledger"><div class="skel" style="height:90px"></div></div><div id="bt"></div>`+disclaimer()}
+  if(S.v==="track")viewTrack(b);else if(S.v==="portfolio")viewPortfolio(b);else if(S.v==="shared")viewShared(b);else if(S.v==="alerts")viewAlerts(b);else if(S.v==="getalerts")viewGetAlerts(b);else if(S.v==="paper")b.innerHTML=`<h2 style="margin-top:4px">Paper trades</h2><div id="ledger"><div class="skel" style="height:90px"></div></div><div id="bt"></div>`+disclaimer()}
 /* ---------- Get alerts on Telegram ---------- */
 async function loadTg(){try{TG=await (await fetch("/api/tg/status")).json()}catch(e){TG={enabled:false}}tgBtn();if(S.v==="getalerts")drawSheet()}
 function tgBtn(){const b=$("#alertbtn");b.textContent=TG&&TG.enabled?"🔔 Get alerts":"🔔 Alerts · soon";b.title=TG&&TG.enabled?"Get coin alerts in Telegram":"Telegram alerts are coming soon"}
@@ -475,13 +566,13 @@ async function paperEnter(tok){const b=$("#pb");b.disabled=true;$("#pmsg").textC
 
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#drawer").classList.contains("open"))closeD();else closeSheet()}});
 window.addEventListener("hashchange",()=>{const p=parseHash();S.chip=p.chip;S.theme=p.theme;S.v=p.v;drawChips();drawThemes();if(DATA)drawView();
-  if(p.t)openD(p.t);else $("#drawer").classList.remove("open");if(p.v){$("#sheet").classList.add("open");drawSheet();if(p.v==="getalerts"&&!TG)loadTg()}else $("#sheet").classList.remove("open")});
+  if(p.t)openD(p.t);else $("#drawer").classList.remove("open");if(p.v){$("#sheet").classList.add("open");drawSheet();if(p.v==="getalerts"&&!TG)loadTg();if(p.v==="track"&&!TRACK)loadTrack();if(p.v==="portfolio"||p.v==="shared")refreshPX()}else $("#sheet").classList.remove("open")});
 async function loadApp(){try{APP=await (await fetch("/api/app")).json()}catch(e){}
   if(!APP.paper_trading){$("#paperlink").style.display="none";$("#disc").textContent="Not financial advice. Do your own research.";if(S.v==="paper")closeSheet();if(DATA)drawView()}}
 $("#themebtn").textContent=document.documentElement.dataset.theme==="dark"?"☀️":"🌙";
-drawChips();loadApp();loadTg();load();loadRot();
-setInterval(()=>{load();if(S.v==="alerts")loadAlerts();if(S.v==="paper")loadLedger()},30000);
-if(S.t)openD(S.t);if(S.v)openSheet(S.v);
+drawChips();loadApp();loadTg();load();loadRot();loadTrack();
+setInterval(()=>{load();loadTrack();if(PF().pos.length||S.v==="shared")refreshPX();if(S.v==="alerts")loadAlerts();if(S.v==="paper")loadLedger()},30000);
+if(S.t)openD(S.t);if(S.v)openSheet(S.v);if(PF().pos.length)refreshPX();
 </script>
 </body>
 </html>

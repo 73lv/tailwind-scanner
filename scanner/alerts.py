@@ -25,8 +25,9 @@ ATTRIB = "Data by CoinGecko API"
 CONV_RANK = {"AVOID": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3}
 CHANNELS = ["telegram", "discord", "webhook", "x"]            # shared channels; 'subscribers' (per-user Telegram) is added by Config.render_channels()
 TRIGGERS = ["new_cross", "conviction_up", "theme_rising", "followup"]
+FOLLOWUPS = ("followup_invalidated", "followup_confirmed", "followup_paper")
 TITLES = {"new_cross": "NEW SIGNAL", "conviction_up": "CONVICTION UP", "theme_rising": "THEME RISING",
-          "followup_invalidated": "INVALIDATED", "followup_confirmed": "CONFIRMED"}
+          "followup_invalidated": "INVALIDATED", "followup_confirmed": "CONFIRMED", "followup_paper": "PAPER RESULT"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, ts TEXT, trigger TEXT, token TEXT, symbol TEXT, theme TEXT, score REAL,
@@ -242,24 +243,28 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         head = f"🔴 <b>{sym} · Plan broken</b>"
     elif trigger == "followup_confirmed":
         head = f"✅ <b>{sym} · Holding up</b> · {c['conv_label']}"
+    elif trigger == "followup_paper":
+        head = f"{'🟢' if (x.get('return_pct') or 0) > 0 else '🔴'} <b>{sym} · {_esc(x.get('result') or 'paper result')}</b> · {c['conv_label']}"
     else:
         head = f"{icon} <b>{sym} · {c['conv_label']}</b> · {badge}"
     vp = ((c.get("lore") or {}).get("vamp") or {})
     tag = [plain.age_badge(c.get("age_h"))]          # the coin's age (and Vamp / OG) sit in the header line, right after the ticker and conviction
-    if vp.get("role") and trigger not in ("followup_invalidated", "followup_confirmed"):
+    if vp.get("role") and trigger not in FOLLOWUPS:
         tag.append(f"🧛 Vamp of ${_esc(vp.get('og_symbol') or 'OG')}" if vp["role"] == "vamp" else
                    "👑 OG" + (f" · {vp['copies_n']} vamp{'s' if vp['copies_n'] != 1 else ''}" if vp.get("copies_n") else ""))
     if any(tag):
         head = head.replace("</b>", "</b> · " + " · ".join(x for x in tag if x), 1)
-    if c.get("early") and trigger not in ("followup_invalidated", "followup_confirmed"):
+    if c.get("early") and trigger not in FOLLOWUPS:
         head += " · 🌱 Early"
-    if (c.get("lore") or {}).get("label") and trigger not in ("followup_invalidated", "followup_confirmed"):
+    if (c.get("lore") or {}).get("label") and trigger not in FOLLOWUPS:
         head += f" · {_esc(c['lore']['label'])}"
     L = [head]
     story = _esc(c.get("line") or (c.get("hook") or ""))
     lv = c.get("lore")
     if trigger == "followup_invalidated":
         L += [f"<b>Why:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
+    elif trigger == "followup_paper":
+        L += [f"<b>Paper result:</b> {_esc(x.get('detail', ''))}", f"<b>Why it closed:</b> {_esc(x.get('reason', ''))}", "<i>Paper trade, no real money. Rules: tailwind-scanner.onrender.com, Track record.</i>"]
     elif trigger == "followup_confirmed":
         L += [f"<b>After {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
     elif lv and (lv.get("writeup") or {}).get("narrative"):      # three short blocks: Narrative, Lead, Thesis (sources go last as buttons)
@@ -283,11 +288,11 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L.append(f"<i>{story}</i>")
     if cf["status"] == "CONFIRMED" and cf.get("names") and trigger not in ("followup_invalidated",):
         L[-1] += f"\n✅ Confirmed by {_esc(', '.join(cf['names'][:2]))}"
-    has_wu = bool(lv and (lv.get("writeup") or {}).get("narrative")) and trigger not in ("followup_invalidated", "followup_confirmed")
+    has_wu = bool(lv and (lv.get("writeup") or {}).get("narrative")) and trigger not in FOLLOWUPS
     if not has_wu:
       L += ["", (f"{c['cap_txt']} {c.get('cap_label', 'MCap')}" + (f" ({c['tier_label']})" if c.get("tier_label") else "") + " · " if c.get("cap_usd") else "mcap ? · ") + f"{_p(c['chg_h1'], 0, True)} 1h · {money(c['liq'])} liquidity · "
           + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]
-    if trigger not in ("followup_invalidated", "followup_confirmed") and not has_wu:
+    if trigger not in FOLLOWUPS and not has_wu:
         L.append(f"⚠️ <b>Risk:</b> {_esc(c.get('risk1') or c['bear1'])}")
         if c.get("exit1"):
             L.append(f"🚪 <b>Exit:</b> {_esc(c['exit1'])}")
@@ -295,7 +300,7 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
     btn = [{"text": "Chart", "url": c["links"]["chart"]}, {"text": "Jupiter quote", "url": c["links"]["jupiter"]},
            {"text": "Tailwind page", "url": c["links"]["dashboard"]}]
     rows = [[b for b in btn if b["url"]]]
-    if lv and lv.get("sources") and trigger not in ("followup_invalidated", "followup_confirmed"):     # clickable proof for the narrative
+    if lv and lv.get("sources") and trigger not in FOLLOWUPS:     # clickable proof for the narrative
         ic = {"og": "↩ ", "post": "𝕏 ", "news": "📰 ", "trending": "📈 ", "site": "🌐 ", "watch": "👁 "}
         rows.append([{"text": (ic.get(x["kind"], "🔗 ") + {"post": "post", "site": "website", "link": x["label"].split(" (")[0]}.get(x["kind"], x["label"].split(" (")[0]))[:26], "url": x["url"]}
                         for x in lv["sources"][:4]])
@@ -332,7 +337,7 @@ def x_text(c: dict, trigger: str, extra: dict | None = None) -> str:
     x = extra or {}
     c = _norm(c)
     lead = {"new_cross": "new signal", "conviction_up": f"upgraded {plain.CONV.get(x.get('prev'), '').lower()} to {c['conv_label'].lower()}",
-            "followup_invalidated": "invalidated", "followup_confirmed": "confirmed"}.get(trigger, trigger.replace("_", " "))
+            "followup_invalidated": "invalidated", "followup_confirmed": "confirmed", "followup_paper": "paper result"}.get(trigger, trigger.replace("_", " "))
     th = (c["theme"] or "unthemed").lower() + (f" {c['rank']}/{c['of']}" if c["rank"] else "") + (f" {c['theme_label'].lower()}" if c["theme_label"] else "")
     mk = (f"{c.get('cap_label', 'mcap').lower()} {mc.fmt(c['cap_usd']).lower()} | " if c.get("cap_usd") else "") + f"liq {money(c['liq']).lower()} | vol1h {money(c['vol_h1']).lower()}"
     if c["buy15"] is not None:
@@ -654,6 +659,31 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
     return out
 
 
+def paper_followups(db, cfg: Config, tracker, now: datetime, log=print) -> int:
+    """Reply to the original alert with the auto-paper result once a call has closed ('+42% since alert'). Dry-run like every alert."""
+    if not cfg.enabled:
+        return 0
+    ensure_schema(db)
+    n = 0
+    for c in tracker.follow_ups():
+        row = db.execute("SELECT card FROM alerts WHERE id=?", (c["alert_id"],)).fetchone()
+        tracker.mark_reported(c["id"])                       # one result per call, even if no channel is on
+        if not row or c["return_pct"] is None:
+            continue
+        try:
+            card = json.loads(row[0])
+        except Exception:
+            continue
+        ret = c["return_pct"]
+        cap = (f", market cap {mc.fmt(c['entry_cap'])} → {mc.fmt(c['exit_cap'])}" if c.get("entry_cap") and c.get("exit_cap") else "")
+        extra = {"result": f"{ret:+.0f}% since alert", "return_pct": ret, "reason": c["exit_reason"] or "",
+                 "detail": f"{ret:+.0f}% after {c['held_h']:g}h{cap} (net of an assumed 1% cost)"}
+        if _dispatch(db, cfg, now, "followup_paper", c["token"], c["symbol"], card.get("theme"), card.get("score"), card.get("conviction"), card, extra, reply_alert=c["alert_id"], log=log):
+            n += 1
+    db.commit()
+    return n
+
+
 def feed(db, limit: int = 40, trigger: str | None = None) -> list[dict]:
     """Recent alerts (newest first) with their rendered text per channel, for the dashboard Alerts tab."""
     ensure_schema(db)
@@ -676,7 +706,7 @@ def feed(db, limit: int = 40, trigger: str | None = None) -> list[dict]:
 def _rerender(db, aid: int, trig: str, rend: dict) -> dict:
     """Re-render an old DRY-RUN alert from its stored card with the current templates (nothing was ever sent for these)."""
     try:
-        if "telegram" not in rend:
+        if "telegram" not in rend or trig == "followup_paper":
             return rend
         card = json.loads(db.execute("SELECT card FROM alerts WHERE id=?", (aid,)).fetchone()[0])
         old = rend["telegram"].get("text", "")

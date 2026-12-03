@@ -284,3 +284,22 @@ Scores are heuristics, not predictions, and no profit is claimed. Pump.fun names
 span all networks, so only Solana pools are kept. Built during the hackathon window (from 1 Dec 2026).
 
 Data by Coingecko API.
+
+## Track record and paper trading (no real money)
+
+**Auto track record.** Every coin that clears the alert bar (Watch or Strong, score 60+, not already pumped, a story found, a known price and market cap) is paper-traded automatically,
+one call per coin, entered at the scan price and market cap of that moment (`scanner/track.py`, table `auto_calls`). The exits are fixed in advance: **+50%** (the level every alert's
+"Confirms" line points at), **kill** (liquidity under 60% of entry, price -40%, a DUMPING or HONEYPOT flag), a **24 hour** time stop, and a coin that left the scans is priced from CoinGecko
+(and closed at the last price seen after 3 hours without one). Exits use the first scan that shows the trigger, so a fast move can overshoot. Results are net of an assumed 1% cost.
+The public **Track record** panel (`GET /api/track`) shows win rate, average return, best and worst call, and every closed and open call with entry, exit, return and reason.
+
+**Free-plan limitation.** Render's free plan wipes the database on each deploy. Calls are restored from `seed/track_seed.json`, which `scripts/export_track_seed.py` replays from the box's own scan
+history (every Watch / Strong alert, marked through the stored scans, with CoinGecko 5-minute candles for coins that left the scans). Calls made live after a deploy accumulate until the next deploy.
+Older alerts did not store a market cap, so their rows show the price instead. Re-run the export before a deploy to carry the live history forward.
+
+**Try it (per-browser portfolio).** No login. Every coin has *Paper trade this coin* ($50 / $100 / $250 / custom) on a $1,000 pretend balance kept in this browser's localStorage (`tw_paper_v1`).
+P&L is marked to the latest scan price (`GET /api/prices`, no CoinGecko call per visitor), a 0.5% cost each way is deducted, positions can be sold, the portfolio can be reset, and
+"Share read-only link" encodes the positions in the URL hash (nothing is stored on the server). No wallet connection, no signing, no real trades.
+
+**Telegram tie-in.** When a call closes, the alert engine replies to the original alert with `followup_paper` (for example "+42% since alert", the reason and the entry / exit market cap). Alerts stay dry-run until `TELEGRAM_BOT_TOKEN` and `TELEGRAM_LIVE=1` are set.
+

@@ -8,6 +8,7 @@ RUN useradd --create-home --uid 10001 tailwind && mkdir -p /data && chown tailwi
 COPY --chown=tailwind scan.py dashboard.py ./
 COPY --chown=tailwind scanner ./scanner
 COPY --chown=tailwind dashboard ./dashboard
+COPY --chown=tailwind seed ./seed
 COPY --chown=tailwind docs/hints-template.json ./docs/hints-template.json
 USER tailwind
 # The platform sets $PORT (Railway, Render, Fly via fly.toml); the app binds 0.0.0.0:$PORT. Mount a volume on /data to keep history across deploys.
