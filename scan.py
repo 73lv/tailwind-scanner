@@ -71,6 +71,12 @@ def run(args, store: Store, quiet=False):
     cats = fetch_categories(client) if keyed and not args.no_categories else []
     disc = discovery_ids(cats, args.discover) if cats else []
     rows, now = collect(client, top_pages=args.top_pages, new_pages=args.new_pages, category_ids=disc, log=log)
+    if keyed:                                           # second discovery source: contract addresses found on X (queued by POST /api/xwatch/ingest)
+        try:
+            from scanner import xwatch
+            xwatch.discover(client, store, rows, now, log=log)
+        except Exception as e:                          # never break a scan
+            log(f"  X search discovery unavailable: {type(e).__name__}")
     for r in rows:
         r["sig"] = score_pool(r)
         r["ca"] = r["token"]                              # contract address = the TOKEN mint (not the pool address, which is r["pool"])

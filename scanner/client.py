@@ -122,6 +122,10 @@ class CoinGeckoOnchain:
     def top_pools(self, network="solana", page=1, sort="h24_volume_usd_desc"):
         return self.get(f"networks/{network}/pools", page=page, sort=sort, include="base_token")
 
+    def token_pools(self, address, network="solana", page=1):
+        """Pools that trade one token (with the token info included), for the X-search discovery lookup."""
+        return self.get(f"networks/{network}/tokens/{address}/pools", page=page, include="base_token")
+
     def token_info(self, address, network="solana"):          # key required
         return self.get(f"networks/{network}/tokens/{address}/info")
 

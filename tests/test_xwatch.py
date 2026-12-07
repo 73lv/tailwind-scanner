@@ -43,16 +43,21 @@ def test_mention_matching_needs_ca_cashtag_or_multiword_name():
 
 def test_catalyst_vs_mention_distinction():
     elon = "We need quantum security now, the threat is real."
-    # does not name the coin, but 'quantum' is in the name
-    assert xwatch.catalyst_why(elon, "Post-Quantum Cat", "PQC", "Tech / AI") == "catalyst: quantum security" \
-        or (xwatch.catalyst_why(elon, "Post-Quantum Cat", "PQC", "Tech / AI") or "").startswith("catalyst:")
-    why = xwatch.catalyst_why(elon, "Post-Quantum Cat", "PQC", "Tech / AI")
-    assert why and why.startswith("catalyst:") and "quantum" in why
+    kws = ["quantum", "security"]
+    # does not name the coin, but 2 of its story words are in the post
+    why = xwatch.catalyst_why(elon, "Post-Quantum Cat", "PQC", "Tech / AI", kws)
+    assert why and why.startswith("catalyst:") and "quantum" in why and "security" in why
+    # one shared word is not enough (strict relevance) ...
+    assert xwatch.catalyst_why(elon, "Post-Quantum Cat", "PQC", "Tech / AI") is None
+    assert xwatch.catalyst_why(elon, "Post-Quantum Cat", "PQC", "Tech / AI", ["quantum"]) is None
+    # ... unless the post was pushed for this very coin
+    assert xwatch.catalyst_why(elon, "Post-Quantum Cat", "PQC", "Tech / AI", ["quantum"], matched=True)
     # a cashtag is a mention, never a catalyst
-    assert xwatch.catalyst_why("quantum security is why I bought $PQC", "Post-Quantum Cat", "PQC", "Tech / AI") is None
+    assert xwatch.catalyst_why("quantum security is why I bought $PQC", "Post-Quantum Cat", "PQC", "Tech / AI", kws) is None
     assert xwatch.mention_why("quantum security is why I bought $PQC", "Post-Quantum Cat", "PQC", None)
-    # generic greeting does not match a 'Good Dog' coin
+    # generic greeting does not match a 'Good Dog' coin; the theme label alone never matches
     assert xwatch.catalyst_why("good morning everyone", "Good Dog", "GOOD", "Animal") is None
+    assert xwatch.catalyst_why("tech and ai are everywhere", "Zorb", "ZRB", "Tech / AI") is None
 
 
 def test_for_coin_splits_mentions_and_catalysts_and_shapes_evidence():
@@ -62,7 +67,7 @@ def test_for_coin_splits_mentions_and_catalysts_and_shapes_evidence():
         {"id": "33", "handle": "nypost", "text": "unrelated sports news", "created_at": (N - timedelta(hours=3)).isoformat()},
         {"id": "44", "handle": "elonmusk", "text": "old quantum post", "created_at": (N - timedelta(days=5)).isoformat()},
     ]
-    out = xwatch.for_coin({"name": "Post-Quantum Cat", "symbol": "PQC", "token": "mint", "theme": "Tech / AI"}, now=N, posts=posts)
+    out = xwatch.for_coin({"name": "Post-Quantum Cat", "symbol": "PQC", "token": "mint", "theme": "Tech / AI", "keywords": ["quantum", "security"]}, now=N, posts=posts)
     assert len(out["mentions"]) == 1 and out["mentions"][0]["handle"] == "WatcherGuru" and out["mentions"][0]["kind"] == "mention"
     assert out["mentions"][0]["label"] == "X post by @WatcherGuru"
     assert out["mentions"][0]["url"] == "https://x.com/WatcherGuru/status/22"
@@ -103,7 +108,7 @@ def test_refresh_batches_requests_parses_posts_and_caches(monkeypatch=None):
     assert st2.get("cached") and len(net.calls) == n1  # 6h cache, no extra requests
     # confirm provider attaches x_watch
     res = confirm.Sources(store, None, env={"X_BEARER_TOKEN": "test-token"}, now=N).check(
-        {"token": "kQ7vLoHAyf8PMdBY92uZMdnHyioD9kHPj66hJGz9CBD", "symbol": "PQC", "name": "Post-Quantum Cat", "theme": "Tech / AI"}
+        {"token": "kQ7vLoHAyf8PMdBY92uZMdnHyioD9kHPj66hJGz9CBD", "symbol": "PQC", "name": "Post-Quantum Cat", "theme": "Tech / AI", "keywords": ["quantum", "security"]}
     )
     assert res["x_watch"]["catalysts"] and res["x_watch"]["catalysts"][0]["handle"] == "elonmusk"
     assert "x_watch" in (res["providers"] or []) or res["x_watch"]["catalysts"]

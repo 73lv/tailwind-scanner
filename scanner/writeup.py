@@ -235,12 +235,16 @@ def pick_evidence(ev: dict | None, name: str | None = None, symbol: str | None =
                 items = [{"handle": handle, "text": text, "kind": "mention", "title": text}] + items
         return [x for x in items if isinstance(x, dict)]
 
-    for s in watch_items():
+    items = watch_items()
+    # watchlist accounts first, then any other account whose post was matched to this coin (kind 'post', never 'watchlist')
+    items.sort(key=lambda s: 0 if (s.get("handle") or "").lstrip("@").lower() in xwatch.WATCH_SET else 1)
+    for s in items:
         text = s.get("text") or s.get("title") or ""
         hook = _trim(hook_of(text), 60).rstrip(".")
         handle = (s.get("handle") or "").lstrip("@")
         if hook and handle:
-            return {"kind": "watchlist", "hook": hook, "handle": handle, "source": f"@{handle}", "text": text}
+            kind = "watchlist" if handle.lower() in xwatch.WATCH_SET else "post"
+            return {"kind": kind, "hook": hook, "handle": handle, "source": f"@{handle}", "text": text}
 
     post = ev.get("post") or {}
     text = (post.get("text") if isinstance(post, dict) else None) or ev.get("post_text")
