@@ -54,8 +54,8 @@ def test_the_thesis_names_the_original_with_mcap_and_short_ca_and_links_to_it():
     a = _vamp_view()
     v = a["vamp"]
     assert v["role"] == "vamp" and v["badge"] == "Vamp" and v["og"]["symbol"] == "PQC"
-    assert a["story"][0].startswith("Post-Quantum Cat, “The cat that survives Q-day”")
-    assert f"It is a vamp of $PQC ({mc.fmt(304637.0)})" in a["writeup"]["thesis"]                                           # short: ticker and market cap, in the Thesis block
+    assert "quantum-resistant encryption" in a["writeup"]["thesis"] and "survives Q-day" not in a["writeup"]["thesis"]
+    assert f"a vamp of $PQC ({mc.fmt(304637.0)})" in a["writeup"]["thesis"]                                           # short: ticker and market cap, in the thesis
     og = next(s for s in a["sources"] if s["kind"] == "og")
     assert og["url"].endswith(OG_CA) and og["label"] == "Original $PQC" and "CA kQ7v…ORIG" in og["title"]                     # the CA lives on the link
     assert a["sources"][0]["kind"] == "post" and "OG" not in a["sources"][0]["label"] and all("OG" not in s["label"] for s in a["sources"])
@@ -69,7 +69,7 @@ def test_the_og_is_marked_and_the_copycat_count_is_kept():
     peers = [peer("A" * 44, "PQC", "Post-Quantum Cat", 5), peer("B" * 44, "PQC", "Post-Quantum Cat", 2)]
     a = lore.assess(T(age_h=20.0), rec, None, NOW, comps=peers, copycats=2)
     v = a["vamp"]
-    assert v["role"] == "og" and v["badge"] == "OG" and v["copies_n"] == 2 and "It is the OG: the vamps" in a["writeup"]["thesis"]
+    assert v["role"] == "og" and v["badge"] == "OG" and v["copies_n"] == 2 and "the original, with 2 vamps after it" in a["writeup"]["thesis"]
     assert any(k.startswith("Vamps split the attention: 2 copies") for k in a["thesis"]["kills"]) and "vamp" not in a["thesis"]["play"]
     assert any(w.startswith("First mover") for w in a["thesis"]["why"])
     solo = lore.assess(T(), rec, None, NOW, comps=[], copycats=0)["vamp"]
@@ -124,7 +124,7 @@ def test_telegram_header_and_buttons_show_vamp_and_og():
         return alerts.telegram_message(alerts.make_card(v), "new_cross")
     m = msg([peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=304637.0)], 0)
     head = m["text"].split("\n")[0]
-    assert "· ⏱ 9h · 🧛 Vamp of $PQC" in head and "It is a vamp of $PQC ($305K)" in m["text"] and "<b>Thesis:</b>" in m["text"]
+    assert "· ⏱ 9h · 🧛 Vamp of $PQC" in head and "a vamp of $PQC ($305K)" in m["text"] and "<b>Thesis:</b>" in m["text"]
     assert any(b["text"] == "↩ Original $PQC" and b["url"].endswith(OG_CA) for row in m["buttons"] for b in row)
     m2 = msg([peer("A" * 44, "PQC", "Post-Quantum Cat", 5), peer("B" * 44, "PQC", "Post-Quantum Cat", 2)], 2, age_h=20.0)
     assert "· 👑 OG · 2 vamps" in m2["text"].split("\n")[0]

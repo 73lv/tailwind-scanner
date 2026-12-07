@@ -32,7 +32,7 @@ def test_the_inu_suffix_gives_animal_by_name_but_the_cited_post_decides():
     et = a["evidence_theme"]
     assert et and et["theme"] == "Tech / AI" and "cryptography" in et["hits"] and "post it cites" in et["where"]
     story = " ".join(a["story"])
-    assert story.startswith("Quantum Inu, a tech and AI token. Its X post says “Very important to upgrade your cryptography.") and "meme coin" not in story and "trading in the" not in story
+    assert "cryptography" in story and "per the X post" in story and "meme coin" not in story and "Its X post says" not in story
     assert "Shiba" not in story and "dog" not in story.lower()                                      # no 'nod to a Shiba Inu / dog-meme' line
     r = {"theme": "Animal", "themes": ["Animal"]}
     assert lore.apply_evidence_theme(r, et) == 1
@@ -42,7 +42,7 @@ def test_the_inu_suffix_gives_animal_by_name_but_the_cited_post_decides():
 
 def test_name_stays_the_fallback_when_there_is_no_evidence_or_it_is_ambiguous():
     a = lore.assess(qi(), None, None, NOW)
-    assert a["evidence_theme"] is None and "a guess from the name" in " ".join(a["story"])
+    assert a["evidence_theme"] is None and "a guess from the name" in (a.get("what") or "") and a["story"][0].startswith("No clear story yet")
     assert lore.assess(qi(), rec(text="gm everyone"), None, NOW)["evidence_theme"] is None          # post names no topic
     assert evidence_theme([("post", "AI agents and gold and stocks")])["theme"] == "Tech / AI"                    # Tech 2 vs Finance 1 -> Tech
     assert evidence_theme([("post", "AI and gold")]) is None                                         # tie -> no call
@@ -77,7 +77,7 @@ def test_dashboard_overview_and_detail_re_theme_a_coin_from_its_post():
         s0 = overview(st, d)["signals"][0]
         assert s0["theme"] == "Tech / AI" and s0["card"]["theme"] == "Tech / AI" and s0["theme_evidence"][0].startswith("story evidence:")
         det = token_detail(st, None, "T" * 32)
-        assert det["card"]["theme"] == "Tech / AI" and "Its X post says" in det["lore"]["writeup"]["narrative"]
+        assert det["card"]["theme"] == "Tech / AI" and "per the X post" in det["lore"]["writeup"]["thesis"] and "AI agent" in det["lore"]["writeup"]["thesis"]
 
 
 if __name__ == "__main__":
