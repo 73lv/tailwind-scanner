@@ -1,4 +1,4 @@
-"""Group-calls Telegram bot: commands, format, dedupe, 403 drop, webhook auth, JSON mirror. The real bot token is never used."""
+"""Group-calls Telegram bot: commands, format, dedupe, 403 drop, webhook auth, JSON mirror, Low-tier early-only calls. The real bot token is never used."""
 import sys, os, json, tempfile, threading, urllib.request, urllib.error
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
@@ -115,7 +115,7 @@ def test_format_and_announce_dedupes_and_drops_403():
         callsbot.subscribe(st.db, 11, typ="group", path=path)
         callsbot.subscribe(st.db, 22, typ="group", path=path)
         coin = {"token": "C" * 32, "ca": "C" * 32, "symbol": "RUN", "name": "Runner", "band": "low", "cap_usd": 8000,
-                "cap_kind": "FDV", "liq": 5000, "chg_h1": 12.5, "pool": "P" * 32,
+                "cap_kind": "FDV", "liq": 5000, "chg_h1": 12.5, "pool": "P" * 32, "age_h": 0.5, "sig": {"stage": "BUILDING", "flags": []},
                 "sources": ["fast"], "thesis_lines": ["there's chatter on x about escaped tigers, so i think $RUN could run as that play."]}
         text = callsbot.format_call(coin, "https://tailwind-scanner.onrender.com")
         assert text.startswith("$RUN — Runner") and "thesis: there's chatter" in text and f"`{'C'*32}`" in text
@@ -125,6 +125,47 @@ def test_format_and_announce_dedupes_and_drops_403():
         assert out["sent"] == 1 and out["dropped"] == 1
         callsbot.HTTP.calls.clear()
         out2 = callsbot.announce_rows(st, [coin], path=path, env=env())
+        assert out2["sent"] == 0 and not any(m == "sendMessage" for m, _ in callsbot.HTTP.calls)
+
+
+def _coin(tok, **kw):
+    c = {"token": tok * 32, "ca": tok * 32, "symbol": tok, "name": tok, "cap_usd": 8000, "liq": 5000, "age_h": 0.5,
+         "sig": {"stage": "BUILDING", "flags": []}, "sources": ["fast"]}
+    c.update(kw)
+    return c
+
+
+def test_calls_only_low_tier_caught_early():
+    # Low tier ($2K-$15K, liq >= $3K) AND pool < 6h old AND not already run / old pool
+    assert callsbot.is_callable(_coin("A"))
+    assert callsbot.is_callable(_coin("B", age_h=5.9))
+    assert not callsbot.is_callable(_coin("C", age_h=6.0))                 # not in the New chip window
+    assert not callsbot.is_callable(_coin("D", age_h=48))                  # old
+    assert not callsbot.is_callable(_coin("E", age_h=None))                # unknown age is not early
+    assert not callsbot.is_callable(_coin("F", age_h=9999.0))              # missing pool_created_at
+    assert not callsbot.is_callable(_coin("G", sig={"stage": "EXTENDED", "flags": []}))
+    assert not callsbot.is_callable(_coin("H", sig={"stage": "BUILDING", "flags": ["OVEREXTENDED"]}))
+    assert not callsbot.is_callable(_coin("I", sig={"stage": "MATURE", "flags": []}))
+    assert not callsbot.is_callable(_coin("J", cap_usd=90000))             # Average tier
+    assert not callsbot.is_callable(_coin("K", cap_usd=300000))            # Higher tier
+    assert not callsbot.is_callable(_coin("L", cap_usd=30000))             # gap between tiers
+    assert not callsbot.is_callable(_coin("M", cap_usd=None))              # unknown cap is not a known low cap
+    assert not callsbot.is_callable(_coin("N", cap_usd=1500))              # under $2K
+    assert callsbot.is_callable(_coin("O", cap_usd=15000))                 # Low tier top is included
+    assert callsbot.is_callable(_coin("P", cap_usd=2000))
+    assert not callsbot.is_callable(_coin("Q", liq=2500))                  # under the $3K Low liquidity floor
+    assert not callsbot.is_callable(_coin("R", liq=None))
+
+    st, path = setup()
+    with _Pin():
+        callsbot.subscribe(st.db, 33, typ="group", path=path)
+        rows = [_coin("A"), _coin("J", cap_usd=90000), _coin("K", cap_usd=300000), _coin("D", age_h=48),
+                _coin("G", sig={"stage": "EXTENDED", "flags": []})]
+        out = callsbot.announce_rows(st, rows, path=path, env=env())
+        sent = [p["text"].split(" ")[0] for m, p in callsbot.HTTP.calls if m == "sendMessage"]
+        assert out["sent"] == 1 and sent == ["$A"], (out, sent)
+        callsbot.HTTP.calls.clear()
+        out2 = callsbot.announce_rows(st, rows, path=path, env=env())      # dedupe still holds
         assert out2["sent"] == 0 and not any(m == "sendMessage" for m, _ in callsbot.HTTP.calls)
 
 

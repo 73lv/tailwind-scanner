@@ -1,4 +1,5 @@
-"""Public Telegram group-calls bot: posts a call when a new non-junk coin appears.
+"""Public Telegram group-calls bot: posts a call when a new non-junk Low-tier coin is caught early
+(Low tier $2K-$15K with liquidity >= $3K, pool under 6 hours old, not already run).
 
 Enabled only when TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME are both set. The webhook
 is /api/telegram/webhook/<TELEGRAM_WEBHOOK_SECRET> and is registered with setWebhook
@@ -287,9 +288,50 @@ def _send(tok: str, chat_id: int, text: str) -> int:
     return code
 
 
+# Telegram calls: only Low-tier coins the scanner caught early (Adam, 7 Dec 2026: "Only send low caps you find early").
+CALLS_BAND = "low"                 # Low tier: market cap $2K-$15K (filter.BAND_DEFAULTS), liquidity >= $3K floor
+EARLY_MAX_AGE_H = 6.0              # the dashboard "New" chip: pool under 6 hours old
+NOT_EARLY_STAGES = ("EXTENDED", "REVIVAL", "MATURE")   # already ran, or an old pool
+NOT_EARLY_FLAGS = ("OVEREXTENDED", "OLD_POOL")
+
+
+def _pool_age_h(coin: dict):
+    """Pool age in hours; None when unknown (collect.py stores 9999 when pool_created_at is missing)."""
+    a = filt._num(coin.get("age_h"))
+    if a is None or a >= 9999:
+        return None
+    return a
+
+
+def is_low_tier(coin: dict) -> bool:
+    """Low tier with a known market cap (or FDV) of $2K-$15K and liquidity at or above the $3K Low floor."""
+    cap, _ = filt.cap_of(coin)
+    if cap is None or filt.band_of_cap(cap) != CALLS_BAND:
+        return False
+    liq = filt._num(coin.get("liq"))
+    return liq is not None and liq >= filt.junk_min_liq(band=CALLS_BAND)
+
+
+def is_early(coin: dict) -> bool:
+    """Caught early: the pool is under 6 hours old (the New chip rule), and it has not already run
+    (stage EXTENDED / OVEREXTENDED) and is not an old pool (REVIVAL / MATURE / OLD_POOL). Unknown age is not early."""
+    age = _pool_age_h(coin)
+    if age is None or age >= EARLY_MAX_AGE_H:
+        return False
+    sig = coin.get("sig") if isinstance(coin.get("sig"), dict) else {}
+    stage = str(sig.get("stage") or coin.get("stage") or "").upper()
+    if stage in NOT_EARLY_STAGES:
+        return False
+    flags = sig.get("flags") or coin.get("flags") or []
+    if isinstance(flags, str):
+        flags = flags.split(",")
+    return not (set(flags) & set(NOT_EARLY_FLAGS))
+
+
 def is_callable(coin: dict) -> bool:
-    """A coin that should be announced: in a live cap tier and not junk (no-story alone is allowed for a fast or X-search find)."""
-    if not filt.in_range(coin):
+    """A coin that should be announced: Low tier ($2K-$15K cap, liquidity >= $3K), caught early (pool < 6h old, not
+    already run), and not junk (no-story alone is allowed for a fast or X-search find)."""
+    if not is_low_tier(coin) or not is_early(coin):
         return False
     reasons = [r for r in (filt.classify(coin).get("junk_reasons") or []) if r != filt.REASON_NO_STORY]
     return not reasons
