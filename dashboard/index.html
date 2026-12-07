@@ -70,6 +70,7 @@ a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius
 .agb{font-size:11px;font-weight:700;color:var(--ind2);background:var(--gsoft);border:1px solid var(--g);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}
 .xf{font-size:10.5px;color:var(--mut,#8a8f98);border:1px solid var(--line,#2a2f38);border-radius:99px;padding:0 6px;white-space:nowrap;margin-left:6px;vertical-align:1px}
 .vmp{font-size:11px;font-weight:700;color:var(--bad);background:var(--panel);border:1px solid var(--bad);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}.vmp.og{color:var(--warn);border-color:var(--warn)}
+.tag.smartm{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.smartm.out{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}
 .tag.tier{color:var(--blue);border-color:var(--blue)}
 .tag.hint{color:var(--blue);border-color:var(--blue);background:var(--blue-bg)}.tag.hint.risk{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}.tag.hint.weak{opacity:.8}
 .metas{margin:8px 0 2px;font-size:12.5px;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;align-items:center}.metas b{color:var(--txt);font-weight:600}.metas .m{border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -171,6 +172,7 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
 <script>
 const $=s=>document.querySelector(s);
 const money=x=>x==null?"-":x>=1e9?"$"+(x/1e9).toFixed(1)+"B":x>=1e6?"$"+(x/1e6).toFixed(1)+"M":x>=1e3?"$"+(x/1e3).toFixed(1)+"K":"$"+Math.round(x);
+const smartB=m=>!m?"":m.tone==="in"?`<span class="tag smartm" title="${m.holders} tracked smart wallet${m.holders===1?"":"s"} still hold${m.holders===1?"s":""} this coin">smart money</span>`:m.tone==="out"?`<span class="tag smartm out" title="Tracked smart wallets sold most of their position">smart sold</span>`:"";
 const vampB=v=>!v||!v.badge?"":v.role==="vamp"?`<span class="vmp" title="${esc(v.line||"A copy of an earlier token on the same story")}">🧛 Vamp</span>`:`<span class="vmp og" title="${esc((v.line||"First launched on this story")+"")}">👑 OG${v.copies_n?` · ${v.copies_n}`:""}</span>`;
 const fmtc=n=>n>=1e6?"$"+(n/1e6).toFixed(1)+"M":n>=1e3?"$"+(n/1e3).toFixed(n>=1e5?0:1)+"K":"$"+Math.round(n);
 const wuP=t=>esc(t||"").replace(/^(Thesis:)/,"<b>$1</b>");
@@ -300,7 +302,7 @@ const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" re
 function coinCard(s,i){const k=s.card;
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
-   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is">${esc(k.strength_label)}</span>`:""}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
+   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${smartB(s.card.smart)}${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is">${esc(k.strength_label)}</span>`:""}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div>
    <div class="nar"><div>${esc(storyLine(k))}</div></div>
@@ -339,7 +341,7 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   const outside=(p.sources||[]).length?`<ul>${p.sources.map(srcRow).join("")}</ul>`:"";
   const ctx=(p.context||[]).length?`<div class="mut" style="font-size:12px;margin-top:8px">Related, but not about this coin (not counted):</div><ul>${p.context.map(srcRow).join("")}</ul>`:"";
   const L=d.lore||{};
-  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${xTag(d)}${vampB(L.vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}">${esc(k.strength_label||L.label||"")}</span>`:""}<span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
+  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${xTag(d)}${vampB(L.vamp)}${smartB((d.card||{}).smart)}${k.strength?`<span class="badge ST-${esc(k.strength)}">${esc(k.strength_label||L.label||"")}</span>`:""}<span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
   <div class="mut" style="margin-top:2px">${esc(d.name||"")}</div>
   ${caFull(d.ca)}
   <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>

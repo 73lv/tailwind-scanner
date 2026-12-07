@@ -35,6 +35,8 @@ REASON_MINT = "mint authority not revoked"
 REASON_FREEZE = "freeze authority not revoked"
 REASON_TOP10 = "top 10 holders over 50%"
 REASON_NO_STORY = "no clear story"
+REASON_SMART_SOLD = "smart wallets sold"          # tracked smart wallets sold most of their position (scanner/smartwallets.py)
+SMART_BOOST = 0.5                                  # sort lift inside a strength tier: smart money in
 
 STRENGTH_RANK = {"STRONG": 3, "EMERGING": 2, "THIN": 1, "NONE": 0}
 
@@ -188,6 +190,10 @@ def classify(coin: dict, rug: dict | None = None) -> dict:
     if t10 is not None and t10 > TOP10_MAX:
         reasons.append(REASON_TOP10)
 
+    from . import smartwallets as _sw
+    if _sw.is_dump(coin.get("smart")):             # no smart-wallet data is neutral, never junk
+        reasons.append(REASON_SMART_SOLD)
+
     strength = coin.get("narr_strength") or coin.get("strength")
     if strength in ("NONE", "No clear story") or coin.get("strength_label") == "No clear story":
         reasons.append(REASON_NO_STORY)
@@ -223,7 +229,8 @@ def is_junk(coin: dict, rug: dict | None = None) -> bool:
 def sort_key(coin: dict):
     """Default list order: Strong > Emerging > Thin > no story, then 1h volume desc."""
     st = coin.get("narr_strength") or coin.get("strength") or ""
-    return (-STRENGTH_RANK.get(st, 0), -_vol_h1(coin))
+    from . import smartwallets as _sw
+    return (-(STRENGTH_RANK.get(st, 0) + (SMART_BOOST if _sw.is_boost(coin.get("smart")) else 0.0)), -_vol_h1(coin))
 
 
 def counts(assessed: list[dict], shown: list[dict], show_all: bool = False, excluded: list[dict] | None = None) -> dict:

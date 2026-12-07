@@ -853,7 +853,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     wu = {"thesis": None, "thesis_short": None, "lead": None, "first": None, "narrative": None}
     out = {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
             "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
-            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "free_signals": {"trends": trend_hits[:1], "press": [{"term": x, "sources": [p_["source"] for p_ in ph]} for x, ph in press[:1]], "x_watch": (conf or {}).get("x_watch") or {"mentions": [], "catalysts": []}, "pumpfun": pump_live}, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "vol_h1", "dex_id", "chg_m5", "chg_h1", "buys_h1", "sells_h1", "metrics", "cg_categories")}, "vm": vm}}
+            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "free_signals": {"trends": trend_hits[:1], "press": [{"term": x, "sources": [p_["source"] for p_ in ph]} for x, ph in press[:1]], "x_watch": (conf or {}).get("x_watch") or {"mentions": [], "catalysts": []}, "pumpfun": pump_live}, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "vol_h1", "dex_id", "chg_m5", "chg_h1", "buys_h1", "sells_h1", "metrics", "cg_categories", "smart")}, "vm": vm}}
     finish_writeup(out, None)
     return out
 

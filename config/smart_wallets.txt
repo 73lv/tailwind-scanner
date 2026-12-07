@@ -1,0 +1,8 @@
+# One wallet per line: address,optional label. '#' starts a comment.
+# Adam's own smart wallets. More can be added here or in the SMART_WALLETS env var (entries separated by ';').
+Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6,adam-1
+6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP,adam-2
+8k1sAmVUjzaZkxqexeYkCPphjcQobYugQeGmCyvKtHNG,adam-3
+CE44oKS3wpUerx8afyeii56u5oQjBLZknzm4Q2CYHUz9,adam-4
+7x6AHogMm2SYoYmJwiRm691ro3eWTQoVz4taHK6Q19AR,adam-5
+9z332Pxs4xaz7CdE4sYPEHu9a9qrxcUTkbvMXVo1q1Q8,adam-6

@@ -463,6 +463,19 @@ def _topic_label(evd: dict | None) -> str | None:
 
 
 def _signs(t: dict | None, dex: dict | None = None) -> str | None:
+    """The signs clause, with 'smart money, N tracked wallets hold it' folded in when tracked smart wallets really hold the coin."""
+    from . import smartwallets
+    base = _signs_core(t, dex)
+    smart = smartwallets.signs_phrase((t or {}).get("smart"))
+    if not smart:
+        return base
+    if not base:
+        return f"there's signs of {smart}"
+    pre = "there's signs of "
+    return f"{pre}{smart}, and {base[len(pre):]}" if base.startswith(pre) else f"{pre}{smart}"
+
+
+def _signs_core(t: dict | None, dex: dict | None = None) -> str | None:
     """A signs clause built only from real scan numbers. None when there is nothing solid to say."""
     t, dex = t or {}, dex or {}
     buys = t.get("buys_h1")

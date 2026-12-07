@@ -13,6 +13,7 @@ from . import writeup as wu_mod
 from . import mcap as mc
 from . import filter as filt
 from . import hints as hn
+from . import smartwallets
 from .enrich import profile
 from .themes import classify, category_theme, OTHER, INFO
 from datetime import datetime, timezone, timedelta
@@ -202,6 +203,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["confirmation"] = store.conf_get(s["token"])
         hn.apply(s, H, now)                               # optional narrative feed: s['hint'], and a counted strong hint becomes a 'Narrative watch' source
         conf = s["confirmation"]
+        s["smart"] = smartwallets.cached(store, s["token"])            # smart-wallet check from the last scan (no API calls here)
         lv = _lore_for(store, s, conf, now, comps, len(_copycats(db, sid, s["symbol"], s["token"])), tlab.get(s.get("theme")))
         lore_mod.apply_evidence_theme(s, lv["evidence_theme"])         # the story evidence decides the theme; the name is a fallback
         lore_mod.apply_viral(s, lv["viral"])                          # Viral theme: fresh catalyst + trending signals
@@ -216,6 +218,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
                           "theme": st_["theme"], "copycats": any(a["kind"] == "copycats" for a in st_["attention"])}
         s["card"] = plain.card_fields(s, st_, th["conviction"])        # plain-English fields for the card UI (the codes above are unchanged)
         s["card"]["lore"] = _lore_row(lv)
+        s["card"]["smart"] = smartwallets.card_view(s["smart"])
         rec = store.lore_get(s["token"]) or {}
         filt.stamp(s, rug=rec.get("rug") if isinstance(rec, dict) else None)
         s.pop("lore_view", None)
@@ -299,7 +302,8 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     tv = {"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "age_h": r[11], "liq": r[6], "vol_h1": r[7],
           "price": r[8], "fdv": d.get("fdv"), "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": mc.status(cap_v), "cap_tier": mc.tier(cap_v), "sources": d.get("sources"), "n_pools": d.get("n_pools"), "confirmation": conf,
           "chg_h1": (d.get("chg") or {}).get("h1"), "chg_m5": (d.get("chg") or {}).get("m5"), "dex_id": d.get("dex_id"), "buys_h1": d.get("buys_h1"), "sells_h1": d.get("sells_h1"), "flags": flags, "metrics": d.get("metrics", {}), "enrich": enrich,
-          "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "image": d.get("image"), "velocity": trow[0]["velocity"]}
+          "theme": c["theme"], "theme_evidence": c["evidence"], "themes": [c["theme"]], "cg_categories": d.get("cg_categories", []), "image": d.get("image"), "velocity": trow[0]["velocity"],
+          "smart": smartwallets.cached(store, token)}
     hn.apply(tv, None, now)                            # optional narrative feed (NARRATIVE_HINTS_PATH)
     conf = tv["confirmation"]
     rec = store.lore_get(token)
@@ -329,6 +333,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     filt.stamp(tv, rug=rec.get("rug") if isinstance(rec, dict) else None)
     card = plain.card_fields({**tv, "lore_view": lv}, nv_, th_["conviction"])
     card["junk"], card["junk_reasons"], card["hidden"] = tv["junk"], list(tv["junk_reasons"]), tv["junk"]
+    card["smart"] = smartwallets.card_view(tv.get("smart"))
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,

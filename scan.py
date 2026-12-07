@@ -92,6 +92,14 @@ def run(args, store: Store, quiet=False):
         pool.sort(key=mcap.rank_key, reverse=True)
 
     assign_themes(pool)                                 # keyword + CoinGecko-category theme for every coin (Viral is decided later, from the story evidence)
+    smart_stats = {}
+    if keyed and not os.environ.get("SMART_DISABLE"):   # smart wallets: tracked wallets in / out of each in-range coin (cached 30 min, capped calls per scan)
+        from scanner import filter as filt
+        from scanner import smartwallets
+        smart_stats = smartwallets.collect(store, client, sorted([r for r in pool if filt.in_range(r)], key=lambda r: -r["sig"]["score"]), now, log=log)
+        log(f"  smart wallets: {smart_stats['tracked']} tracked ({smart_stats['auto']} auto, {smart_stats['manual']} manual), {smart_stats['checked']} coin(s) checked "
+            f"({smart_stats['cached']} cached), {smart_stats['boosted']} smart money in, {smart_stats['dumped']} sold, {smart_stats['calls']} API calls"
+            + (f"; list rebuilt: {smart_stats['build']['wallets']} auto wallets from {smart_stats['build']['winners_fetched']} winners" if (smart_stats.get('build') or {}).get('built') else ""))
     H = hints.current()                                 # optional read-only narrative feed (NARRATIVE_HINTS_PATH); None when unset
     if keyed and not args.no_confirm:                   # off-chain confirmation: news / trending / social (cached, rate-limited, every source optional)
         from scanner import filter as filt
@@ -240,6 +248,7 @@ def run(args, store: Store, quiet=False):
         json.dump(out, open(args.json, "w"), indent=2, default=str)
     if args.md:
         write_md(args.md, out, picks, narr, cats, now, args)
+    out["smart_wallets"] = smart_stats
     out["scan_id"], out["api_calls"] = sid, client.calls
     return out
 
