@@ -55,7 +55,7 @@ def test_the_thesis_names_the_original_with_mcap_and_short_ca_and_links_to_it():
     v = a["vamp"]
     assert v["role"] == "vamp" and v["badge"] == "Vamp" and v["og"]["symbol"] == "PQC"
     assert "quantum-resistant encryption" in a["writeup"]["thesis"] and "survives Q-day" not in a["writeup"]["thesis"]
-    assert f"it's a vamp of $PQC ({mc.fmt(304637.0)}), so check the ca." in a["writeup"]["thesis"]                                           # short: ticker and market cap, in the thesis
+    assert "vamp of" not in a["writeup"]["thesis"].lower() and "check the ca" not in a["writeup"]["thesis"].lower()                          # vamp is the card badge, not a thesis line
     og = next(s for s in a["sources"] if s["kind"] == "og")
     assert og["url"].endswith(OG_CA) and og["label"] == "Original $PQC" and "CA kQ7v…ORIG" in og["title"]                     # the CA lives on the link
     assert a["sources"][0]["kind"] == "post" and "OG" not in a["sources"][0]["label"] and all("OG" not in s["label"] for s in a["sources"])
@@ -124,7 +124,7 @@ def test_telegram_header_and_buttons_show_vamp_and_og():
         return alerts.telegram_message(alerts.make_card(v), "new_cross")
     m = msg([peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=304637.0)], 0)
     head = m["text"].split("\n")[0]
-    assert "· ⏱ 9h · 🧛 Vamp of $PQC" in head and "it's a vamp of $PQC ($305K), so check the ca." in m["text"] and "<b>Thesis:</b>" not in m["text"] and "<b>Lead:</b>" not in m["text"]
+    assert "· ⏱ 9h · 🧛 Vamp of $PQC" in head and "vamp of $PQC ($305K), so check the ca." not in m["text"] and "<b>Thesis:</b>" not in m["text"] and "<b>Lead:</b>" not in m["text"]
     assert any(b["text"] == "↩ Original $PQC" and b["url"].endswith(OG_CA) for row in m["buttons"] for b in row)
     m2 = msg([peer("A" * 44, "PQC", "Post-Quantum Cat", 5), peer("B" * 44, "PQC", "Post-Quantum Cat", 2)], 2, age_h=20.0)
     assert "· 👑 OG · 2 vamps" in m2["text"].split("\n")[0]

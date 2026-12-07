@@ -62,9 +62,10 @@ def test_a_fragment_or_unrelated_post_skips_the_most_importantly_clause():
         assert "most importantly" not in out and "following" not in out and "@" not in out, (text, out)
         assert out.startswith("the quantum meta is picking up, so i think $LAURA could run as a quantum play.")
         assert "there's signs of" in out and out.rstrip().endswith(("hour.", "traded in the last hour."))
-    # with a vamp the sentence still follows
+    # a vamp is a card badge: it never becomes a thesis line
     out = th("Laura", "LAURA", {"kw": "quantum", "n": 13}, {"text": "You can\u2019t print another day", "handle": "saylor"}, vm={"role": "vamp", "og": {"symbol": "Laura", "cap": 7700.0}})
-    assert out.endswith("it's a vamp of $Laura ($7.7K), so check the ca.") or "it's a vamp of $Laura" in out
+    assert "vamp of" not in out.lower() and "check the ca" not in out.lower()
+    assert out.rstrip().endswith(("hour.", "traded in the last hour."))
 
 
 def test_news_keeps_the_source_clause_and_bans_still_hold():
@@ -82,7 +83,8 @@ def test_own_account_posts_amounts_and_weak_buying():
     assert "most importantly" not in out and "@solcraftpf" not in out
     # dollar amounts keep their K / M / B
     out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, vm={"role": "vamp", "og": {"symbol": "LAURA", "cap": 3_600_000.0}})
-    assert "($3.6M)" in out and "($3.6m)" not in out
+    assert "vamp of" not in out.lower() and "($3.6M)" not in out and "($3.6m)" not in out
+    assert writeup._lc_keep("worth ($3.6M) now") == "worth ($3.6M) now"
     # 10690 buys vs 10670 sells is not 'real buying'
     out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, t={**T, "buys_h1": 10690, "sells_h1": 10670, "vol_h1": 17000.0})
     assert "real buying" not in out and "traded in the last hour" in out

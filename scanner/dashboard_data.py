@@ -105,9 +105,10 @@ def _lore_for(store, t: dict, conf, now, comps, copycats, theme_label, rec=None)
 
 def _lore_row(lv: dict) -> dict:
     """What the coin table needs: strength, the 2-3 narrative lines, clickable sources and the one-line play (the rest is served by /api/token/<addr>)."""
+    wu = lv.get("writeup") or {}
     return {"strength": lv["strength"], "label": lv["label"], "points": lv["points"], "story": lv["story"], "sources": lv["sources"][:5],
-            "play": lv["thesis"]["play"], "researched": lv["researched"], "first": lv["writeup"]["first"],
-            "thesis": (lv.get("writeup") or {}).get("thesis"), "lead": (lv.get("writeup") or {}).get("lead"),
+            "play": lv["thesis"]["play"], "researched": lv["researched"], "first": wu.get("first"),
+            "thesis": wu.get("thesis"), "thesis_lines": list(wu.get("thesis_lines") or []), "lead": wu.get("lead"),
             "vamp": {k: (lv.get("vamp") or {}).get(k) for k in ("role", "badge", "og", "copies_n", "line")},
             "meta": ((lv.get("wu_args") or {}).get("meta") or {}).get("kw"), "evidence_hits": ((lv.get("evidence_theme") or {}).get("hits") or [])[:6]}
 
@@ -222,6 +223,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["card"]["smart"] = smartwallets.card_view(s["smart"])
         rec = store.lore_get(s["token"]) or {}
         filt.stamp(s, rug=rec.get("rug") if isinstance(rec, dict) else None)
+        s["card"]["more"] = wu_mod.more_payload((s["card"]["lore"] or {}).get("sources"), s.get("smart"), s.get("junk_reasons"))
         s.pop("lore_view", None)
     shown_n = len([s for s in sigs if s["narr_strength"] != "NONE"])
     sigs, filt_counts = filt.select(sigs, show_all=show_all, top=top)
@@ -336,6 +338,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     card = plain.card_fields({**tv, "lore_view": lv}, nv_, th_["conviction"])
     card["junk"], card["junk_reasons"], card["hidden"] = tv["junk"], list(tv["junk_reasons"]), tv["junk"]
     card["smart"] = smartwallets.card_view(tv.get("smart"))
+    card["more"] = wu_mod.more_payload((lv.get("sources") or []), tv.get("smart"), tv.get("junk_reasons"))
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,

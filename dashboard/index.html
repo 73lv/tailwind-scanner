@@ -57,9 +57,10 @@ main{padding:6px 0 30px}
 .coin .sk{height:30px}.coin .sk svg{height:30px}
 .bd{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .coin .line{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);opacity:.85}
-.badge.ST-STRONG{background:var(--g);color:var(--gt)}.badge.ST-EMERGING{background:var(--blue-bg);color:var(--blue)}.badge.ST-THIN{background:var(--warn-bg);color:var(--warn)}.badge.ST-NONE{background:var(--panel2);color:var(--mut);border:1px solid var(--line)}
 .wu{margin:0 0 9px;font-size:14px;line-height:1.5}
-.coin .nar{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt)}.coin .nar div{margin:1px 0}.coin .nar .l0{opacity:.78}.coin.ns .nar{opacity:.6}
+.coin .nar{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.coin .nar.open{display:block;-webkit-line-clamp:unset;overflow:visible}.coin.ns .nar{opacity:.6}
+.coin .showmore{grid-column:3/-1;margin:2px 0 0;border:0;background:none;padding:0;color:var(--mut);font:inherit;font-size:12.5px;line-height:1.4;cursor:pointer;text-align:left;width:fit-content}.coin .showmore:hover,.coin .showmore:focus{text-decoration:underline;outline:none}
+.coin .morebox{grid-column:3/-1;margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--txt);opacity:.88}.coin .morebox p{margin:0 0 6px}.coin .morebox a{color:var(--blue);text-decoration:none}.coin .morebox a:hover{text-decoration:underline}
 .coin .srcs{grid-column:3/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:-2px}
 a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:0 9px;color:var(--blue);background:var(--panel);text-decoration:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}a.sc:hover{border-color:var(--blue)}
 .sec.nr{border-color:var(--g);background:var(--gsoft)}.sec.nr h3{color:var(--ind2)}.sec.th{border-color:var(--blue)}.sec.th h3{color:var(--blue)}.thline{font-size:15px;line-height:1.55}.sec.th .play{font-size:15.5px;font-weight:700;line-height:1.4;margin:0 0 8px}
@@ -71,7 +72,6 @@ a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius
 .xf{font-size:10.5px;color:var(--mut,#8a8f98);border:1px solid var(--line,#2a2f38);border-radius:99px;padding:0 6px;white-space:nowrap;margin-left:6px;vertical-align:1px}
 .vmp{font-size:11px;font-weight:700;color:var(--bad);background:var(--panel);border:1px solid var(--bad);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}.vmp.og{color:var(--warn);border-color:var(--warn)}
 .tag.smartm{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.smartm.out{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}
-.tag.tier{color:var(--blue);border-color:var(--blue)}
 .tag.hint{color:var(--blue);border-color:var(--blue);background:var(--blue-bg)}.tag.hint.risk{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}.tag.hint.weak{opacity:.8}
 .metas{margin:8px 0 2px;font-size:12.5px;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;align-items:center}.metas b{color:var(--txt);font-weight:600}.metas .m{border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
@@ -132,9 +132,6 @@ pre.raw{background:var(--code);border:1px solid var(--line);border-radius:10px;p
 .legend{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:11px;margin-top:8px}.legend i{width:16px;height:10px;border-radius:3px;display:inline-block}
 .scroll{overflow-x:auto}
 /* alerts sheet */
-.tiers3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
-.tiercard{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);cursor:pointer}.tiercard.on{border-color:var(--g);background:var(--gsoft)}
-.tiercard b{display:block;font-size:15px}.tiercard span{display:block;color:var(--mut);font-size:13px;margin-top:2px}.tiercard .ck{float:right;color:var(--ind2);font-weight:800}
 .steps{margin:8px 0 14px;padding-left:20px}.steps li{margin:4px 0}
 .pbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 4px;font-size:13.5px}.pbar .btn{padding:6px 12px;font-size:13px}.pbar a{cursor:pointer;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}.tile{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px}.tile small{display:block;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}.tile b{font-size:20px}
@@ -144,7 +141,7 @@ footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 24px 26px;d
 footer a{color:var(--txt);font-weight:600;cursor:pointer}
 .cgbadge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 12px;font-weight:600;color:var(--txt)}.cgbadge i{width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block}
 @media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 66px 88px}.coin .line,.coin .nar,.coin .c3{grid-column:2/-1}}
-@media(max-width:600px){#chips{flex-wrap:wrap;overflow:visible}#chips select{max-width:100%}.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.tiers3{grid-template-columns:1fr}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
+@media(max-width:600px){#chips{flex-wrap:wrap;overflow:visible}#chips select{max-width:100%}.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
 </style>
 </head>
 <body>
@@ -157,7 +154,6 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
 </header>
 <div class="wrap">
   <div class="chips" id="chips"></div>
-  <div class="chips" id="tierchips" style="padding-top:0"></div>
   <div class="mut" id="capnote" style="font-size:12px;padding:0 2px 2px"></div>
   <main id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
 </div>
@@ -198,12 +194,6 @@ const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 const CHIPS=[["all","All"],["hot","Hot now"],["confirmed","Confirmed"],["new","New"],["watch","☆ Watchlist"]];
 function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v"),p:h.get("p")}}
 function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);if(n.v==="shared"&&n.p)h.set("p",n.p);history.replaceState(null,"","#"+h.toString())}
-/* Live list is one window (cap.window, default $2K-$50K). Mid/high chips are unused on the list: coins outside the window are dropped. TIERS stays for the alerts sheet. */
-const TIERS=[["low","Low cap","$2K–$50K"],["mid","Mid cap","$100K–$500K"],["high","High cap","$500K+"]];
-function readTiers(key,dflt){try{const a=JSON.parse(localStorage.getItem(key)||"null");if(Array.isArray(a)){const k=TIERS.map(t=>t[0]).filter(x=>a.includes(x));if(k.length)return k}}catch(e){}return dflt}
-const getTiers=()=>readTiers("tw_tiers",["low"]);
-function flipTier(key,dflt,k){let t=readTiers(key,dflt);t=t.includes(k)?t.filter(x=>x!==k):[...t,k];if(!t.length)t=[k];localStorage.setItem(key,JSON.stringify(t))}
-function toggleTier(k){flipTier("tw_tiers",["low"],k);SHOWN=25;load()}
 let APP={public:false,paper_trading:true}, TG=null;
 function toggleTheme(){const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("tw_theme",n)}catch(e){}$("#themebtn").textContent=n==="dark"?"☀️":"🌙"}
 let S=parseHash(), DATA=null, ROT=null, ALR=null, SHOWN=25, TOPEN=false;
@@ -234,7 +224,7 @@ const caFull=ca=>ca?`<div class="cafull"><span><span class="mut">Contract addres
 
 /* ---------- loading ---------- */
 async function load(){
-  try{DATA=await (await fetch(`/api/overview?top=60&tiers=${getTiers().join(",")}`)).json();}catch(e){DATA={error:true}}
+  try{DATA=await (await fetch("/api/overview?top=60")).json();}catch(e){DATA={error:true}}
   draw();if(DATA&&DATA.empty)setTimeout(load,10000)
 }
 async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}catch(e){ROT=null}}
@@ -266,10 +256,9 @@ const THEME_LIST=["Animal","Tech / AI","Finance / DeFi","Gaming","Politics / Cel
 function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).filter(t=>!THEME_LIST.includes(t))];if(S.theme&&!th.includes(S.theme))th.push(S.theme);const nw=Object.keys(WL()).length,cp=(DATA&&DATA.cap)||{};
   $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
    `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]||0})</option>`).join("")}</select>`;
-  const on=getTiers(),sc=((DATA||{}).story||{}).counts||{};
+  const sc=((DATA||{}).story||{}).counts||{};
   const hid=(((DATA||{}).signals)||[]).filter(isHidden).length||(sc.hidden||sc.NONE||0);
   $("#chips").innerHTML+=`<label class="nostory" title="By default the list hides junk coins (thin liquidity, risky mint or holders, or no clear story). Turn this on to see them."><input type="checkbox" ${SHOWALL?"checked":""} onchange="toggleShowAll()"> Show all${hid?` (${hid} hidden)`:""}</label>`;
-  $("#tierchips").innerHTML=`<span class="lb">Market cap</span><span class="tag" title="Only coins in this range are listed">${esc((cp.window)||"$2K–$50K")}</span>`;
   $("#capnote").textContent=cp.coins?`${cp.shown} coins · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
@@ -290,7 +279,17 @@ const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coi
 function clipStory(t,n){t=String(t||"").replace(/\s+/g," ").trim();if(t.length<=n)return t;return t.slice(0,n-1).replace(/\s+\S*$/,"").replace(/[,;:.…]+$/,"")+"…"}
 function sentences(t,n){t=String(t||"").trim();if(!t)return "";const p=t.match(/[^.!?]+[.!?]+(?:["”']\s|\s|$)|[^.!?]+$/g)||[t];return p.slice(0,n).join(" ").replace(/\s+/g," ").trim()}
 function thesisText(k){k=k||{};const w=(k.lore&&k.lore.writeup)||k.writeup||{};return (w.thesis||k.thesis||(k.lore&&k.lore.thesis)||k.lore&&k.lore.first||k.line||"").toString().replace(/^Thesis:\s*/i,"")}
+function thesisLines(k){k=k||{};const w=(k.lore&&k.lore.writeup)||k.writeup||{};const lines=w.thesis_lines||(k.lore&&k.lore.thesis_lines)||k.thesis_lines;if(Array.isArray(lines)&&lines.length)return lines.slice(0,3).map(x=>String(x||"").trim()).filter(Boolean);const t=thesisText(k).trim();return t?[t]:[]}
 function storyLine(k){return clipStory(thesisText(k),120)}
+function moreHtml(m){if(!m||!m.has)return "";const lines=[];
+  (m.posts||[]).forEach(p=>{const who=p.handle?"@"+p.handle:(p.label||"X");const body=esc(p.text||"");const a=safeUrl(p.url);lines.push(a?`<p>${esc(who)} ${body} <a href="${esc(a)}" target="_blank" rel="noopener noreferrer nofollow" onclick="event.stopPropagation()">↗</a></p>`:`<p>${esc(who)} ${body}</p>`)});
+  (m.news||[]).forEach(n=>{const src=n.source?` (${esc(n.source)})`:"";const a=safeUrl(n.url);lines.push(a?`<p>${esc(n.title||"")}${src} <a href="${esc(a)}" target="_blank" rel="noopener noreferrer nofollow" onclick="event.stopPropagation()">↗</a></p>`:`<p>${esc(n.title||"")}${src}</p>`)});
+  (m.wallets||[]).forEach(w=>{const name=w.label||w.address||"wallet";const act=w.action==="sold"?"sold":"holds it";lines.push(`<p>${esc(name)} ${act}</p>`)});
+  (m.notes||[]).forEach(n=>lines.push(`<p>${esc(n)}</p>`));
+  return lines.join("")}
+function toggleShowMore(btn){const coin=btn.closest(".coin");if(!coin)return;const open=btn.getAttribute("aria-expanded")==="true";const nar=coin.querySelector(".nar");const box=coin.querySelector(".morebox");
+  btn.setAttribute("aria-expanded", open?"false":"true");btn.textContent=open?"Show more":"Show less";if(nar)nar.classList.toggle("open",!open);if(box)box.hidden=open;event&&event.stopPropagation()}
+function wireShowMore(){document.querySelectorAll(".coin .showmore").forEach(btn=>{const coin=btn.closest(".coin");const nar=coin&&coin.querySelector(".nar");const extra=btn.getAttribute("data-extra")==="1";const overflow=!!(nar&&nar.scrollHeight>nar.clientHeight+1);btn.hidden=!(extra||overflow);if(btn.hidden){btn.setAttribute("aria-expanded","false");btn.textContent="Show more";if(nar)nar.classList.remove("open");const box=coin.querySelector(".morebox");if(box)box.hidden=true}})}
 function asBlock(label,t){t=String(t||"").trim();if(!t)return "";if(!new RegExp("^"+label+":","i").test(t))t=label+": "+t;return t}
 const logo=(s,cls)=>`<span class="lg">${safeUrl(s.image)?`<img src="${esc(s.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}${esc((s.symbol||"?").replace(/[^A-Za-z0-9]/g,"").slice(0,1).toUpperCase()||"?")}</span>`;
 function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font-size:11px">new</span>`;const w=84,h=30,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;
@@ -302,10 +301,11 @@ const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" re
 function coinCard(s,i){const k=s.card;
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
-   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${smartB(s.card.smart)}${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is">${esc(k.strength_label)}</span>`:""}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
+   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${smartB(s.card.smart)}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div>
-   <div class="nar"><div>${esc(storyLine(k))}</div></div>
+   <div class="nar">${thesisLines(k).map(l=>esc(l)).join("<br>")}</div>
+   <button type="button" class="showmore" data-extra="${(s.card&&s.card.more&&s.card.more.has)?"1":"0"}" aria-expanded="false" hidden onclick="event.stopPropagation();toggleShowMore(this)">Show more</button><div class="morebox" hidden>${moreHtml((s.card||{}).more)}</div>
    <div class="c3">${caShort(s.ca)}</div></div>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
@@ -316,7 +316,8 @@ function drawView(){const v=$("#view"),d=DATA;
   else h=`<div class="list">${HASH_COLS}${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
   if(S.chip==="watch"){const w=WL(),have=new Set((d.signals||[]).map(s=>s.ca)),off=Object.keys(w).filter(k=>!have.has(k));
     if(off.length)h+=`<h2>Not on the latest scan</h2><div style="display:flex;gap:6px;flex-wrap:wrap">${off.map(k=>`<button class="ch" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <span class="mut" style="font-size:11px">${esc(shortCA(k))}</span></button>`).join("")}</div>`}
-  v.innerHTML=h}
+  v.innerHTML=h
+  wireShowMore()}
 
 /* ---------- detail panel ---------- */
 function closeD(){$("#drawer").classList.remove("open");setHash({t:null})}
@@ -325,12 +326,11 @@ function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Bo
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean)}
 function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.paid?" · paid, not proof":""}</span></li>`}
 function writeupBlock(d){const L=d.lore||{},W=L.writeup||d.writeup||{},k=d.card||{};
-  const thesis=W.thesis||(typeof d.thesis==="string"?d.thesis:"");
-  if(!thesis)return "";
-  return `<div class="sec th"><p class="wu">${wuP(thesis)}</p></div>`}
+  const lines=thesisLines({lore:L,writeup:W,thesis_lines:W.thesis_lines,thesis:W.thesis||(typeof d.thesis==="string"?d.thesis:"")});
+  if(!lines.length)return "";
+  return `<div class="sec th">${lines.map(t=>`<p class="wu">${wuP(t)}</p>`).join("")}</div>`}
 function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
-  return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>
-   <details style="margin:4px 0 8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why the story is rated ${esc((L.label||"the story").toLowerCase())}${L.points!=null?` (${L.points} points)`:""}</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details>`}
+  return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>`}
 async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open"); $("#dbody").innerHTML=`<div class="empty">Loading…</div>`;
   let d;try{d=await (await fetch("/api/token/"+tok)).json()}catch(e){d={error:"Could not load this coin."}}
   if(d.error){$("#dbody").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return}
@@ -341,7 +341,7 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   const outside=(p.sources||[]).length?`<ul>${p.sources.map(srcRow).join("")}</ul>`:"";
   const ctx=(p.context||[]).length?`<div class="mut" style="font-size:12px;margin-top:8px">Related, but not about this coin (not counted):</div><ul>${p.context.map(srcRow).join("")}</ul>`:"";
   const L=d.lore||{};
-  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${xTag(d)}${vampB(L.vamp)}${smartB((d.card||{}).smart)}${k.strength?`<span class="badge ST-${esc(k.strength)}">${esc(k.strength_label||L.label||"")}</span>`:""}<span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
+  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${xTag(d)}${vampB(L.vamp)}${smartB((d.card||{}).smart)}<span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
   <div class="mut" style="margin-top:2px">${esc(d.name||"")}</div>
   ${caFull(d.ca)}
   <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>
@@ -466,20 +466,17 @@ function drawSheet(){const b=$("#sbody");
 /* ---------- Get alerts on Telegram ---------- */
 async function loadTg(){try{TG=await (await fetch("/api/tg/status")).json()}catch(e){TG={enabled:false}}tgBtn();if(S.v==="getalerts")drawSheet()}
 function tgBtn(){const b=$("#alertbtn");b.textContent=TG&&TG.enabled?"🔔 Get alerts":"🔔 Alerts · soon";b.title=TG&&TG.enabled?"Get coin alerts in Telegram":"Telegram alerts are coming soon"}
-const alertTiers=()=>readTiers("tw_alert_tiers",getTiers());
-function pickAlertTier(k){flipTier("tw_alert_tiers",getTiers(),k);drawSheet()}
 async function connectTg(){const b=$("#tgc");b.disabled=true;$("#tgmsg").textContent="";
-  try{const r=await fetch("/api/tg/link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tiers:alertTiers()})});const d=await r.json();
+  try{const r=await fetch("/api/tg/link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tiers:["low"]})});const d=await r.json();
     if(d.url&&/^https:\/\/t\.me\//.test(d.url)){window.open(d.url,"_blank","noopener");$("#tgmsg").innerHTML=`Telegram should open. Press <b>Start</b> there. <a href="${esc(d.url)}" target="_blank" rel="noopener">Open again ↗</a>`}
     else $("#tgmsg").innerHTML=`<span class="neg">${esc(d.error||"Telegram alerts are not available right now.")}</span>`}catch(e){$("#tgmsg").innerHTML=`<span class="neg">Could not reach the server.</span>`}b.disabled=false}
-function viewGetAlerts(v){const on=alertTiers(),en=TG&&TG.enabled;
+function viewGetAlerts(v){const en=TG&&TG.enabled;
   v.innerHTML=`<h2 style="margin-top:4px">Get alerts on Telegram</h2>
-  <p style="max-width:640px">Tailwind sends you a short message when a coin first shows a strong early setup, so you do not have to watch the page. Pick the market-cap sizes you care about. You can change this any time in Telegram with <code>/tiers</code>.</p>
-  <div class="tiers3">${TIERS.map(([k,l,r])=>`<div class="tiercard ${on.includes(k)?"on":""}" onclick="pickAlertTier('${k}')"><span class="ck">${on.includes(k)?"✓":""}</span><b>${l}</b><span>${r}</span><span style="font-size:12px;margin-top:6px">${k==="low"?"The live list is $2K–$50K. 🌱 Early is under $50K.":k==="mid"?"Already found by some traders.":"Established, usually slower."}</span></div>`).join("")}</div>
+  <p style="max-width:640px">Tailwind sends you a short message when a coin first shows a strong early setup, so you do not have to watch the page.</p>
   ${en?`<button class="btn" id="tgc" onclick="connectTg()">Connect Telegram</button><div id="tgmsg" style="margin-top:10px;font-size:13.5px"></div>`:`<div class="note" style="margin-top:6px"><b>Telegram alerts coming soon.</b> The alert engine already runs in preview mode, you can see what it would send under <a onclick="openSheet('alerts')">Alerts preview</a>.</div>`}
   <h2>How it works</h2>
-  <ol class="steps"><li>Choose your sizes above and press <b>Connect Telegram</b>.</li><li>Telegram opens our bot. Press <b>Start</b>. The sizes you picked are applied for you.</li><li>Alerts arrive with the story, the risks, and buttons for the chart and Jupiter.</li></ol>
-  <div class="mut" style="font-size:13px;max-width:640px">Commands in Telegram: <code>/tiers</code> sizes · <code>/themes</code> only some themes · <code>/minconviction</code> only strong setups · <code>/pause</code> and <code>/resume</code> · <code>/status</code> · <code>/stop</code> to unsubscribe. We store only your Telegram chat id and these choices. Coins outside the $2K–$50K window are never alerted.</div>
+  <ol class="steps"><li>Press <b>Connect Telegram</b>.</li><li>Telegram opens our bot. Press <b>Start</b>.</li><li>Alerts arrive with the story, the risks, and buttons for the chart and Jupiter.</li></ol>
+  <div class="mut" style="font-size:13px;max-width:640px">Commands in Telegram: <code>/themes</code> only some themes · <code>/minconviction</code> only strong setups · <code>/pause</code> and <code>/resume</code> · <code>/status</code> · <code>/stop</code> to unsubscribe. We store only your Telegram chat id and these choices.</div>
   ${disclaimer()}`}
 const disclaimer=()=>`<div class="note"><b>Not financial advice.${APP.paper_trading?" Paper trade first.":" Do your own research."}</b> Scores are transparent rules over public data; they are not predictions. Powered by CoinGecko API.</div>`;
 function tgPreview(t){return String(t||"").split(/(<\/?(?:b|i|code)>)/).map(p=>/^<\/?(b|i|code)>$/.test(p)?p:esc(p.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"))).join("")}

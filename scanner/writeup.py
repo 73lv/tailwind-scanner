@@ -614,31 +614,27 @@ def _copy_note(sym: str, vm: dict, peers: list[dict]) -> str | None:
     return "Copycats: " + ", ".join(f"{p.get('name') or p.get('symbol')} ({mc.fmt(p['cap']) if p.get('cap') else 'cap unknown'})" for p in ps) + ". Use only this CA."
 
 
-def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
-           confirmed: bool, fresh_post: bool, vm: dict, peers: list[dict], kill_levels: dict, ev: dict | None = None) -> str:
-    """2-3 lowercase sentences in Adam's thesis style. tagline / conviction / confirmation are ignored (signature kept).
+def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
+                 confirmed: bool, fresh_post: bool, vm: dict, peers: list[dict], kill_levels: dict, ev: dict | None = None) -> list[str]:
+    """Up to 3 lowercase lines in Adam's thesis style. The vamp is a card badge, never a thesis line.
 
-    Structure, easy to adjust in one place:
-      1. '<context>, so i think $TICKER <could run|has room|is the play> as <a|an> <angle> play.'
-      2. 'there's signs of <real data>, and most importantly, @handle posted about <what happened>.'
-         (news: '..., <headline>, following a CoinDesk report'). Skipped when the post is not a clear, related event.
-      3. optional vamp: 'it's a vamp of $OG ($cap), so check the ca.'
-    The meta is always a readable name (humanize_meta), never a glued slug. Thin evidence: one honest line, never a fake 'i think'.
+    1. '<context>, so i think $TICKER <could run|has room|is the play> as <a|an> <angle> play.'
+    2. 'there's signs of <real data>.'
+    3. 'most importantly, @handle posted about <what happened>.'  (news: '..., following a CoinDesk report')
+    Thin or no-story coins: 1-2 lines only. Line 3 is omitted when there is no catalyst.
     """
     ev = ev or {}
     evd = pick_evidence(ev, name, sym, ev.get("token"))
     if evd and tagline and evd.get("hook") and _tidy(evd["hook"]).lower() == _tidy(tagline).lower():
         evd = None
     tick = f"${(sym or '').strip()}" if (sym or "").strip() else (name or "this token")
-    vamp = _vamp_sentence(vm)
     proper = []
     if evd and evd.get("source") and evd["kind"] == "news":
         proper.append(str(evd["source"]))
 
-    # a readable name for the story: the meta (humanized), else what the evidence is about, else the coin's category
     label = humanize_meta(meta, name, ev)
     event = event_clause(evd, name, sym, label, meta, ev.get('topics')) if evd else None
-    if (not label or len(label) > 22) and event:       # unreadable or too long to say twice: name the story by what the evidence is about
+    if (not label or len(label) > 22) and event:
         label = _topic_label(evd) or label
     if not label and event:
         m_ = re.search(r"(?:posted|was) about (.+)$", event)
@@ -647,50 +643,87 @@ def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict,
     if not label:
         label = category_label(t, ev.get("enrich") if isinstance(ev, dict) else None)
 
+    def tidy(line: str) -> str:
+        out = _lc_keep(line, proper)
+        out = re.sub(r"\s{2,}", " ", out).strip()
+        out = re.sub(r"\s+([,.])", r"\1", out)
+        if _BANNED.search(out):
+            out = _BANNED.sub("", out)
+            out = re.sub(r"\s{2,}", " ", out).strip()
+        return _trim(out, 220)
+
     if not evd or (not label and not event):
         kw = humanize_meta(meta, name, ev)
         line = f"no clear story yet, it's just trading on the {kw} meta." if kw else "no clear story yet."
-        if vamp:
-            line = line.rstrip(".") + ". " + vamp
-        out = _lc_keep(line, proper)
-        return _trim(_BANNED.sub("", out), 320)
+        return [x for x in (tidy(line),) if x]
 
     ctx = _context(label)
     verb = _verb(t or {}, strength)
-    # 'is the play' when we have a named meta and weaker numbers
     if (strength or "") not in ("STRONG", "EMERGING") and label and not ((t or {}).get("buys_h1") and (t or {}).get("sells_h1")):
         verb = "is the play"
-    s1 = f"{ctx}, so i think {tick} {verb} as {_angle(name, sym, label)}."
-
+    lines = [f"{ctx}, so i think {tick} {verb} as {_angle(name, sym, label)}."]
     signs = _signs(t or {}, dex)
-    follow = _following(evd) if event and evd["kind"] in ("news", "social") else None
-    if signs and event:
-        s2 = f"{signs}, and most importantly, {event}{', ' + follow if follow else ''}."
-    elif event:
-        s2 = f"most importantly, {event}{', ' + follow if follow else ''}."
-    elif signs:
-        s2 = f"{signs}."
-    else:
-        s2 = None
+    if signs:
+        lines.append(signs if signs.endswith(".") else signs + ".")
+    if event:
+        follow = _following(evd) if evd["kind"] in ("news", "social") else None
+        lines.append(f"most importantly, {event}{', ' + follow if follow else ''}.")
+    return [x for x in (tidy(x) for x in lines) if x][:3]
 
-    parts = [s1] + ([s2] if s2 else []) + ([vamp] if vamp else [])
-    out = _lc_keep(" ".join(parts), proper)
-    out = re.sub(r"\s{2,}", " ", out).strip()
-    out = re.sub(r"\s+([,.])", r"\1", out)
-    if _BANNED.search(out):
-        out = _BANNED.sub("", out)
-        out = re.sub(r"\s{2,}", " ", out).strip()
-    return _trim(out, 320)
+
+def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
+           confirmed: bool, fresh_post: bool, vm: dict, peers: list[dict], kill_levels: dict, ev: dict | None = None) -> str:
+    """Joined thesis text (for alerts and back-compat). Built from thesis_lines; never mentions the vamp."""
+    return _trim(" ".join(thesis_lines(name, sym, meta, tagline, t, dex, rug, conviction, strength, confirmed, fresh_post, vm, peers, kill_levels, ev)), 320)
+
+
+def more_payload(sources=None, smart=None, junk_reasons=None) -> dict | None:
+    """Extra details under a card thesis: posts, news, tracked wallets, safety notes. None when there is nothing to show. The vamp stays off this list (it is already a badge on the card)."""
+    posts, news = [], []
+    for s in sources or []:
+        if not isinstance(s, dict):
+            continue
+        kind, title, url, label = s.get("kind") or "", (s.get("title") or "").strip(), s.get("url"), (s.get("label") or "").strip()
+        if kind in ("post", "watchlist") or (kind == "watch" and "x post" in label.lower()):
+            handle = None
+            m = re.search(r"@([A-Za-z0-9_]+)", label) or re.search(r"@([A-Za-z0-9_]+)", title)
+            if m:
+                handle = m.group(1)
+            elif s.get("handle"):
+                handle = str(s.get("handle")).lstrip("@")
+            posts.append({"handle": handle, "text": title, "url": url, "label": label})
+        elif kind == "news" and title:
+            news.append({"title": title, "source": label or s.get("source"), "url": url})
+    wallets = []
+    if isinstance(smart, dict):
+        for w in smart.get("wallets") or []:
+            if not isinstance(w, dict):
+                continue
+            wallets.append({"address": w.get("address"), "label": w.get("label"), "action": w.get("action")})
+    notes = [str(x) for x in (junk_reasons or []) if x]
+    if not (posts or news or wallets or notes):
+        return None
+    out = {"has": True}
+    if posts:
+        out["posts"] = posts[:5]
+    if news:
+        out["news"] = news[:5]
+    if wallets:
+        out["wallets"] = wallets[:8]
+    if notes:
+        out["notes"] = notes
+    return out
 
 
 def compose(name: str, sym: str, meta: dict | None, t: dict, dex: dict | None, rug: dict | None, strength: str,
             vm: dict | None, peers: list[dict] | None, kill_levels: dict | None, ev: dict | None = None,
             jup: dict | None = None, enrich: dict | None = None, tagline: str | None = None,
             conviction: str | None = None, confirmed: bool = False, fresh_post: bool = False) -> dict:
-    """Build the write-up fields the UI reads: thesis, thesis_short, first. lead is always empty (Lead was removed)."""
-    th = thesis(name, sym, meta, tagline, t or {}, dex, rug, conviction, strength or "", confirmed, fresh_post, vm or {}, peers or [], kill_levels or {}, ev)
+    """Build the write-up fields the UI reads: thesis, thesis_lines, thesis_short, first. lead is always empty (Lead was removed)."""
+    lines = thesis_lines(name, sym, meta, tagline, t or {}, dex, rug, conviction, strength or "", confirmed, fresh_post, vm or {}, peers or [], kill_levels or {}, ev)
+    th = _trim(" ".join(lines), 320)
     short = thesis_short(th)
-    return {"thesis": th, "thesis_short": short, "lead": "", "first": short}
+    return {"thesis": th, "thesis_short": short, "thesis_lines": lines, "lead": "", "first": short}
 
 
 def narrative(name: str, tagline: str | None, meta: dict | None, symbol: str, post: dict | None, headline: str | None, news_src: str | None,

@@ -55,7 +55,7 @@ def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
     comps = [{**comp(1, "PQC"), "token": MINT}, comp(2, "QB"), comp(3, "QC")]
     lv = view(comps=comps)
     w = lv["writeup"]
-    assert set(w) >= {"thesis", "lead", "thesis_short", "first"}
+    assert set(w) >= {"thesis", "thesis_lines", "lead", "thesis_short", "first"}
     th = w["thesis"]
     assert "so i think $PQC" in th
     assert "posted about" in th and "@" in th and "following" not in th
@@ -147,9 +147,11 @@ def test_vamp_clause_names_the_original_ticker_and_mcap():
     t = {"vol_h1": 198000.0, "liq": 21000.0, "cap_usd": 40000.0}
     vm = {"role": "vamp", "og": {"symbol": "PQC", "cap": 100000}}
     w = writeup.compose("Copy Cat", "COPY", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING", vm, [], {"liq": 12600}, ev)
-    assert "it's a vamp of $PQC ($100K), so check the ca." in w["thesis"]
+    assert "vamp of" not in w["thesis"].lower() and "check the ca" not in w["thesis"].lower()   # vamp is a card badge, not a thesis line
     assert "so i think" in w["thesis"] and ("following" in w["thesis"] or "quantum" in w["thesis"])
     assert "per the X post" not in w["thesis"]
+    assert w["thesis_lines"] and 1 <= len(w["thesis_lines"]) <= 3 and all("vamp of" not in x.lower() for x in w["thesis_lines"])
+    assert w["thesis"] == " ".join(w["thesis_lines"])
     assert len(w["thesis_short"]) <= 110 and 2 <= len(sentences(w["thesis"])) <= 3
 
 
@@ -278,6 +280,47 @@ def test_og_note_lists_each_vamp_ticker_once():
     n = writeup._copy_note("X", vm, [])
     assert n == "It is the OG: 4 vamps, including $ABC, $XYZ, came after it, so use only this CA."
     assert writeup._copy_note("X", {**vm, "copies": [{"symbol": "ABC"}]}, []) == "It is the OG: the vamp $ABC came after it, so use only this CA."
+
+
+def test_thesis_lines_split_context_signs_and_catalyst():
+    ev = {"post": {"text": CAT, "handle": "pqccat", "author": "PQC"}}
+    t = {"buys_h1": 156, "sells_h1": 100, "vol_h1": 198000.0}
+    w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING",
+                        {"role": "vamp", "og": {"symbol": "OGX", "cap": 7700}}, [], {}, ev)
+    lines = w["thesis_lines"]
+    assert 2 <= len(lines) <= 3
+    assert lines[0].startswith("the quantum meta is picking up, so i think $PQC")
+    assert any(x.startswith("there's signs of") for x in lines)
+    if any("most importantly" in x for x in lines):
+        assert lines[-1].startswith("most importantly")
+        assert not any("most importantly" in x and "there's signs of" in x for x in lines)
+    assert all("vamp of" not in x.lower() and "check the ca" not in x.lower() for x in lines)
+    assert "vamp of" not in w["thesis"] and "vamp of" not in w["thesis_short"]
+    none = writeup.compose("X", "X", None, {}, None, None, "THIN", None, [], {}, {})
+    assert none["thesis_lines"] == ["no clear story yet."] and none["thesis"] == "no clear story yet."
+
+
+def test_more_payload_lists_evidence_wallets_and_notes_but_not_the_vamp():
+    posts = writeup.more_payload(
+        [{"kind": "post", "label": "X post by Ada (@neildevvv)", "title": "wojak is back", "url": "https://x.com/neildevvv/status/1"},
+         {"kind": "news", "label": "CoinDesk", "title": "Wojak runs", "url": "https://news.example/w"},
+         {"kind": "og", "label": "Original $WOJAK", "title": "the token this coin copies", "url": "https://example/og"}],
+        {"wallets": [{"address": "Abcd…wxyz", "label": "adam-1", "action": "holding"}]},
+        ["liquidity under $3K"],
+    )
+    assert posts and posts["has"] and posts["posts"][0]["handle"] == "neildevvv" and posts["posts"][0]["text"] == "wojak is back"
+    assert posts["news"][0]["title"] == "Wojak runs" and posts["wallets"][0]["label"] == "adam-1" and posts["notes"] == ["liquidity under $3K"]
+    assert "vamp" not in str(posts).lower() and "og" not in {x.get("kind") for x in (posts.get("posts") or [])}
+    assert writeup.more_payload([], None, []) is None and writeup.more_payload(None, {"wallets": []}, []) is None
+
+
+def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
+    html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard", "index.html"), encoding="utf-8").read()
+    assert "Show more" in html and "Show less" in html and "-webkit-line-clamp:3" in html
+    assert "toggleShowMore" in html and "wireShowMore" in html
+    assert "tierchips" not in html and "ST-EMERGING" not in html and "Why the story is rated" not in html
+    assert "getTiers" not in html and "badge ST-" not in html
+
 
 
 if __name__ == "__main__":
