@@ -36,7 +36,7 @@ JUNK_META = set("""viral views view boxes box version versions meta metas coin c
  people everyone everybody someone anyone guys fam frens gang wagmi ngmi send sent sending bought selling holding hold holder holders buyers sellers buying market volume liquidity
  price prices cap mcap token's dexscreener dextools birdeye jupiter raydium pumpswap photo image images picture pictures gif memes meme memecoin memecoins community team project
  projects official update updates news watch watching look looking really actually literally basically honestly finally already again always never maybe probably welcome best better
- good nice cool crazy insane huge massive epic legendary first latest brand fresh live right going gonna wanna gotta lets
+ good nice cool crazy insane huge massive epic legendary first latest brand fresh live right going gonna wanna gotta lets chain different
  which whose whom what where there their theirs theyre thats whats dont cant wont isnt doesnt didnt youre hasnt havent wasnt werent itll hes shes known doing calling causing called does done being having wallet wallets blockchain crypto transaction transactions nickname private public another longer companies company issue issues statement joint announce announces announced announcement article articles published report reports headline media wild times full week weeks month months year years days night morning evening hours minutes seconds soon later long short high higher lower down over under back next last ever
  wait waiting want wants need needs make makes making made take takes taking took come comes coming came goes went getting gets give gives giving gave tell tells told said says
  think thinks thought feel feels felt know knows knew seen sees show shows showing showed time feeling vibes vibe energy mood move moves moving ready keep keeps kept stay stays
@@ -86,9 +86,11 @@ def clusters(comps: list[dict]) -> dict:
             df.setdefault(k, []).append(c)
     out = {}
     for k, mem in df.items():
-        if k in STOP or k in JUNK_META:
+        if k in STOP or k in JUNK_META or k in _GENERIC_META:
             continue
         if len(k) < 5 and k not in ("gold", "iran", "fart", "pepe", "doge"):
+            continue
+        if " " not in k and (k in _GENERIC_META or k in JUNK_META):   # a single generic word is never a meta name
             continue
         if len(mem) < 3 or len(mem) > max(8, n * 0.5):
             continue
@@ -110,7 +112,8 @@ def meta_of(token: str, comps: list[dict]) -> dict | None:
 
 
 def top_meta(comps: list[dict]) -> dict | None:
-    cl = list(clusters(comps).values())
+    cl = [c for c in clusters(comps).values() if " " in (c.get("kw") or "") or ((c.get("kw") or "") not in _GENERIC_META and (c.get("kw") or "") not in JUNK_META and (c.get("kw") or "") not in STOP)]
+    cl = [c for c in cl if c.get("kw") and not (c["kw"] in _GENERIC_META or (len(c["kw"].split()) == 1 and c["kw"] in _GENERIC_META))]
     if not cl:
         return None
     c = max(cl, key=lambda c: (c["n"], sum((m.get("vol_h1") or 0) for m in c["members"])))
@@ -254,7 +257,7 @@ _PLAIN = [(r"\babandoned (?:their )?employment\b", "quit their jobs"), (r"\bempl
 _AUX = set("your you our we their they my his her him them very important older newer new a an the is are was were be been it its it's this that these those now can will has have had of to in on at for and or but with as by from not just so very more most".split())
 _SKIP_POST = re.compile(r"(?i)^(fun fact|did you know|gm\b|gn\b|good morning|good night|lol|lmao|\W*$)|\?\s*$")
 _CAT_DROP = re.compile(r"(?i)\b(themed?|ecosystem|solana|memes?|coins?|tokens?|pump\.?fun|launchpad|bags|\(.*?\))\b|[()]")
-_GENERIC_META = {"called", "something", "really", "thing", "things", "people", "today", "making", "using"}
+_GENERIC_META = {"called", "something", "really", "thing", "things", "people", "today", "making", "using",                 "chain", "different", "activity", "leads", "explore", "discover", "another", "others", "same",                 "similar", "whatever", "somehow", "stuff", "word", "words", "name", "names", "symbol", "symbols",                 "move", "moves", "play", "plays", "coin", "token", "meta", "narrative"}
 
 
 def _camel_words(name: str) -> list[str]:
@@ -505,6 +508,7 @@ def _post_clean(text: str) -> str:
     x = re.sub(r"(?<![A-Za-z0-9_])[@$][A-Za-z0-9_]+", " ", x)
     x = re.sub(r"(?i)^\s*rt\s*:?\s*", "", x)
     x = x.replace("#", "")
+    x = x.replace("|", " ")
     x = _EMOJI.sub(" ", x)
     return " ".join(x.split())
 
@@ -605,7 +609,7 @@ def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=N
     for key, whos in scores.items():
         n, text = len(whos), " ".join(key)
         if len(key) == 1:
-            if key[0] in own:                               # the coin's own name is the coin, not what X is talking about
+            if key[0] in own or key[0] in _GENERIC_META:    # the coin's own name, or a lone generic word, is not the subject
                 continue
             if n < 2 and key not in proper and (len(text) < 9 or text.endswith(_BAD_END)):
                 continue

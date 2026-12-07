@@ -261,6 +261,115 @@ def test_the_candidates_post_becomes_the_coins_evidence_and_found_on_x_tag():
     assert "found on" in html and 'includes("x_search")' in html and "${xTag(s)}" in html
 
 
+def _thesis(addr=A, lines=None, **kw):
+    return {"coin_id": addr, "lines": lines or ["there's chatter on x about quantum security, so i think $pqc could run as a quantum security play."], **kw}
+
+
+def test_written_theses_validate_store_replace_and_expire():
+    db = Store(os.path.join(tempfile.mkdtemp(), "x.db")).db
+    bad = [
+        {"lines": ["ok"]},                                                                      # no address
+        {"coin_id": "short", "lines": ["ok line here"]},
+        {"address": A, "lines": []},
+        {"address": A, "lines": ["x"] * 4},
+        {"address": A, "lines": ["x" * 221]},
+        {"address": A, "lines": ["this is a meme coin play"]},
+        {"address": A, "lines": ["a memecoin story"]},
+        {"address": A, "lines": ["why now this matters"]},
+        {"address": A, "lines": ["it holds if volume stays"]},
+        {"address": A, "lines": ["it dies if liquidity leaves"]},
+        {"address": A, "lines": ["a vamp of the original"]},
+        {"address": A, "lines": ["Early: just listed"]},
+        {"address": A, "lines": [123]},
+        "nope",
+    ]
+    good = _thesis(A, ["There's Chatter On X About Quantum Security, So I Think $PQC Could Run As A Quantum Security Play.",
+                       "there's signs of real buying, buys almost double sells in the last hour."],
+                   handle="@WatcherGuru", post_url="https://x.com/WatcherGuru/status/1")
+    out = xwatch.ingest(db, [], theses=bad + [good], now=NOW)
+    assert out["theses"] == {"accepted": 1, "rejected": len(bad), "replaced": 0} and out["accepted"] == 0
+    rec = xwatch.written_for(db, A, NOW)
+    assert rec and rec["fresh"] and rec["lines"][0].startswith("there's chatter on x about quantum security")   # lowercased
+    assert rec["handle"] == "WatcherGuru" and rec["post_url"].endswith("/1")
+    # replace
+    out2 = xwatch.ingest(db, [], theses=[_thesis(A, ["no clear story on x yet, it's just trading on momentum."])], now=NOW)
+    assert out2["theses"]["replaced"] == 1 and xwatch.written_for(db, A, NOW)["lines"] == ["no clear story on x yet, it's just trading on momentum."]
+    # older than 6 hours is kept on file but not used
+    old = NOW + timedelta(hours=7)
+    assert xwatch.written_for(db, A, old) is None and xwatch.written_of(db, A, old)["fresh"] is False
+    lv = {"writeup": {"thesis_lines": ["template line"], "thesis": "template line"}}
+    assert xwatch.apply_written(lv, A, db, NOW) == "written" and lv["writeup"]["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."] and lv["thesis_source"] == "written"
+    lv2 = {"writeup": {"thesis_lines": ["template line"], "thesis": "template line"}}
+    assert xwatch.apply_written(lv2, A, db, old) == "template" and lv2["writeup"]["thesis_lines"] == ["template line"] and lv2["thesis_source"] == "template"
+    # coin_id and address are equivalent
+    assert xwatch.clean_thesis({"address": B, "lines": ["a written line about the coin"]}, NOW)["address"] == B
+
+
+def test_ingest_http_accepts_theses_and_rejects_too_many():
+    s = Srv()
+    try:
+        code, out = s.req("/api/xwatch/ingest", {"theses": [_thesis()]})
+        assert code == 200 and out["theses"]["accepted"] == 1 and out["accepted"] == 0
+        assert s.req("/api/xwatch/ingest", {"theses": [_thesis()] * 61})[0] == 413
+        # mixed body still works
+        code, out = s.req("/api/xwatch/ingest", {"posts": [post(9)], "candidates": [], "theses": [_thesis(B, ["another written line about the other coin"])]})
+        assert code == 200 and out["accepted"] == 1 and out["theses"]["accepted"] == 1
+        q = s.req("/api/xwatch/thesis-queue")
+        assert q[0] == 200 and q[1] == {"coins": []}                                   # empty scan: empty queue, no auth
+    finally:
+        s.close()
+
+
+def test_thesis_queue_lists_non_junk_coins_in_every_tier_with_or_without_posts():
+    now = NOW
+    sigs = [
+        {"token": A, "symbol": "PQC", "name": "Post-Quantum Cat", "band": "low", "cap_usd": 8_000, "cap_kind": "FDV",
+         "liq": 5_000, "buys_h1": 20, "sells_h1": 10, "vol_h1": 9_000, "chg_h1": 12.0, "theme": "Tech / AI", "junk": False,
+         "card": {"more": {"has": True, "posts": [{"handle": "WatcherGuru", "text": "we need quantum security now", "url": "https://x.com/WatcherGuru/status/1"}]}}},
+        {"token": B, "symbol": "NON", "name": "No Post Coin", "band": "average", "cap_usd": 80_000, "liq": 20_000,
+         "buys_h1": 8, "sells_h1": 7, "vol_h1": 4_000, "chg_h1": -3.0, "theme": "Animal", "junk": False, "card": {"more": None}},
+        {"token": C, "symbol": "JNK", "name": "Junk Coin", "band": "higher", "cap_usd": 200_000, "liq": 1_000, "junk": True},
+    ]
+    db = Store(os.path.join(tempfile.mkdtemp(), "x.db")).db
+    xwatch.ingest(db, [], theses=[_thesis(A, ["there's chatter on x about quantum security, so i think $pqc could run as a quantum security play."])], now=now)
+    q = xwatch.thesis_queue(sigs, db, now)
+    assert [c["ticker"] for c in q] == ["PQC", "NON"]                                  # junk dropped; a coin with no X post is kept
+    a, b = q
+    assert a["address"] == A and a["band"] == "low" and a["mcap"] == 8_000 and a["liquidity"] == 5_000
+    assert a["buys_h1"] == 20 and a["sells_h1"] == 10 and a["vol_h1"] == 9_000 and a["chg_h1"] == 12.0 and a["theme"] == "Tech / AI"
+    assert a["posts"] == [{"handle": "WatcherGuru", "text": "we need quantum security now", "url": "https://x.com/WatcherGuru/status/1"}]
+    assert a["written"] is True and a["written_age_s"] == 0 and a["written_lines"][0].startswith("there's chatter")
+    assert b["ticker"] == "NON" and b["posts"] == [] and b["written"] is False and b["written_lines"] is None and b["written_age_s"] is None
+    # expired thesis: still listed, marked not written
+    late = xwatch.thesis_queue(sigs, db, now + timedelta(hours=7))
+    assert late[0]["written"] is False and late[0]["written_age_s"] >= 6 * 3600 and late[0]["written_lines"] is None
+
+
+def test_overview_prefers_a_fresh_written_thesis_and_marks_the_source():
+    from scanner.dashboard_data import overview
+    from test_scoring import pool
+    from scanner.scoring import score_pool
+    with tempfile.TemporaryDirectory() as d:
+        st = Store(os.path.join(d, "t.db"))
+        r = pool(token=A, symbol="PQC", name="Post-Quantum Cat", pool="P" * 32, price_usd=0.5, url="u", fdv=8_000.0)
+        r["sig"] = score_pool(r)
+        st.save_scan(NOW, "coingecko-pro", [r], [], [], 1)
+        o = overview(st, d)
+        row = next(s for s in o["signals"] if s["token"] == A)
+        assert row["thesis_source"] == "template" and row["card"]["lore"]["thesis_source"] == "template"
+        assert row["card"]["lore"]["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."]
+        written = ["people on x are talking about post-quantum wallets after @watcherguru posted, so i think $pqc could run as a quantum security play.",
+                   "there's signs of real buying, 20 buys vs 10 sells in the last hour."]
+        xwatch.ingest(st.db, [], theses=[_thesis(A, written)], now=NOW)
+        o2 = overview(st, d)
+        row2 = next(s for s in o2["signals"] if s["token"] == A)
+        assert row2["thesis_source"] == "written" and row2["card"]["lore"]["thesis_source"] == "written"
+        assert row2["card"]["lore"]["thesis_lines"] == written
+        assert "meme coin" not in " ".join(written)
+
+
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_") and callable(fn):

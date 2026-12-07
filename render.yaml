@@ -20,7 +20,7 @@ services:
       - key: TAILWIND_EMBEDDED_WATCHER
         value: "1"
       - key: TAILWIND_SCAN_INTERVAL
-        value: "300"
+        value: "600"
       - key: TAILWIND_DAILY_CALL_BUDGET
         value: "15000"
       - key: ALERTS_ENABLED

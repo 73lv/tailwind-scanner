@@ -14,6 +14,7 @@ from . import mcap as mc
 from . import filter as filt
 from . import hints as hn
 from . import smartwallets
+from . import xwatch
 from .enrich import profile
 from .themes import classify, category_theme, OTHER, INFO
 from datetime import datetime, timezone, timedelta
@@ -109,6 +110,7 @@ def _lore_row(lv: dict) -> dict:
     return {"strength": lv["strength"], "label": lv["label"], "points": lv["points"], "story": lv["story"], "sources": lv["sources"][:5],
             "play": lv["thesis"]["play"], "researched": lv["researched"], "first": wu.get("first"),
             "thesis": wu.get("thesis"), "thesis_lines": list(wu.get("thesis_lines") or []), "lead": wu.get("lead"),
+            "thesis_source": lv.get("thesis_source") or "template",
             "vamp": {k: (lv.get("vamp") or {}).get(k) for k in ("role", "badge", "og", "copies_n", "line")},
             "meta": ((lv.get("wu_args") or {}).get("meta") or {}).get("kw"), "evidence_hits": ((lv.get("evidence_theme") or {}).get("hits") or [])[:6]}
 
@@ -226,11 +228,14 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
         lv["thesis"]["conviction"] = th["conviction"]
         lore_mod.finish_writeup(lv, th["conviction"])
+        src = xwatch.apply_written(lv, s["token"], store.db, now)     # a handwritten thesis under 6 hours old beats the template
+        s["thesis_source"] = src
         st_ = _story(store, s, allnarr, sid, now, conf)
         s["narrative"] = {"hook": st_["hook"], "status": st_["confirmation"]["status"], "providers": st_["confirmation"]["providers"],
                           "theme": st_["theme"], "copycats": any(a["kind"] == "copycats" for a in st_["attention"])}
         s["card"] = plain.card_fields(s, st_, th["conviction"])        # plain-English fields for the card UI (the codes above are unchanged)
         s["card"]["lore"] = _lore_row(lv)
+        s["card"]["lore"]["thesis_source"] = src
         s["card"]["smart"] = smartwallets.card_view(s["smart"])
         s["card"]["profile"] = _profile_links(th)
         rec = store.lore_get(s["token"]) or {}
@@ -353,6 +358,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     lv["thesis"]["conviction"] = th_["conviction"]
     lv["thesis"]["conviction_basis"] = th_["conviction_basis"]
     lore_mod.finish_writeup(lv, th_["conviction"])
+    src = xwatch.apply_written(lv, token, store.db, now)
     lv.pop("wu_args", None)
     rec = rec or store.lore_get(token) or {}
     filt.stamp(tv, rug=rec.get("rug") if isinstance(rec, dict) else None)
@@ -361,7 +367,9 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     card["smart"] = smartwallets.card_view(tv.get("smart"))
     card["profile"] = _profile_links(th_)
     card["more"] = wu_mod.more_payload((lv.get("sources") or []), tv.get("smart"), tv.get("junk_reasons"))
-    return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
+    if isinstance(card.get("lore"), dict):
+        card["lore"]["thesis_source"] = src
+    return {"token": token, "ca": token, "thesis_source": src, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
             "summary": explain_signal(tv), "narrative": nv_, "plain": plain.plain_view(nv_, th_, tv), "card": card, "thesis": th_, "lore": lv,

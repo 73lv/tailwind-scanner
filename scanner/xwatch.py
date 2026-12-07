@@ -432,10 +432,15 @@ def refresh(store=None, fetch: bool = True, now: datetime | None = None, env=Non
 # ============================================================================================================================
 MAX_POSTS = 200
 MAX_CANDIDATES = 50
+MAX_THESES = 60
 MAX_BODY = 512 * 1024
 KEEP_H = 48
 NEG_TTL = 6 * 3600
 CAND_KEEP_D = 30
+THESIS_TTL_H = 6                    # a written thesis is used on the card for 6 hours
+THESIS_KEEP_H = 24                  # kept a day so the queue can say it expired
+MAX_LINE = 220
+BANNED_THESIS = re.compile(r"(?i)meme\s*coin|memecoin|why now|holds if|dies if|\bvamp\b|Early:")
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_:\-]{1,40}$")
 MINT_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
@@ -448,6 +453,7 @@ CREATE INDEX IF NOT EXISTS ix_xwatch_posts_ts ON xwatch_posts(created_at);
 CREATE TABLE IF NOT EXISTS xwatch_state(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS xwatch_candidates(address TEXT PRIMARY KEY, ticker TEXT, post_id TEXT, handle TEXT, text TEXT, url TEXT, created_at TEXT,
   received_at REAL, status TEXT DEFAULT 'new', processed_at REAL, note TEXT);
+CREATE TABLE IF NOT EXISTS xwatch_theses(address TEXT PRIMARY KEY, lines TEXT, post_url TEXT, handle TEXT, received_at REAL);
 """
 
 
@@ -545,6 +551,7 @@ def prune(db, now: datetime) -> int:
     cut = (now - timedelta(hours=KEEP_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
     n = db.execute("DELETE FROM xwatch_posts WHERE created_at < ?", (cut,)).rowcount
     db.execute("DELETE FROM xwatch_candidates WHERE received_at < ?", (now.timestamp() - CAND_KEEP_D * 86400,))
+    db.execute("DELETE FROM xwatch_theses WHERE received_at < ?", (now.timestamp() - THESIS_KEEP_H * 3600,))
     return n or 0
 
 
@@ -556,9 +563,10 @@ def _upsert_post(db, p: dict, now: datetime) -> None:
                (p["id"], p["handle"], p["text"], p["created_at"], p["url"], p["likes"], p["views"], p["matched_coin_id"], p["query"], now.timestamp()))
 
 
-def ingest(db, posts, candidates=None, now: datetime | None = None) -> dict:
+def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None) -> dict:
     """Validate and store a push from Buidl. Posts upsert by id (last 48h kept). Candidates (X-found contract addresses) are queued for the next
-    scan; each one also stores its post so the coin gets it as evidence. The caller has already enforced the 200 / 50 / 512KB limits."""
+    scan; each one also stores its post so the coin gets it as evidence. Optional `theses` (up to 60) are handwritten lines for a coin, stored
+    by mint address for 6 hours. The caller has already enforced the 200 / 50 / 60 / 512KB limits."""
     now = now or datetime.now(timezone.utc)
     ensure_tables(db)
     ok = bad = 0
@@ -588,11 +596,25 @@ def ingest(db, posts, candidates=None, now: datetime | None = None) -> dict:
             sp = clean_post({"id": cc["post_id"], "handle": cc["handle"], "text": cc["text"], "created_at": cc["created_at"], "url": cc["url"], "matched_coin_id": cc["address"]}, now)
             if sp:
                 _upsert_post(db, sp, now)
+    t_ok = t_bad = t_replaced = 0
+    for item in theses or []:
+        ct = clean_thesis(item, now)
+        if not ct:
+            t_bad += 1
+            continue
+        prev = db.execute("SELECT received_at FROM xwatch_theses WHERE address=?", (ct["address"],)).fetchone()
+        db.execute("INSERT INTO xwatch_theses(address,lines,post_url,handle,received_at) VALUES(?,?,?,?,?) "
+                   "ON CONFLICT(address) DO UPDATE SET lines=excluded.lines, post_url=excluded.post_url, handle=excluded.handle, received_at=excluded.received_at",
+                   (ct["address"], json.dumps(ct["lines"]), ct["post_url"], ct["handle"], now.timestamp()))
+        t_ok += 1
+        if prev:
+            t_replaced += 1
     _set_state(db, "last_ingest", now.timestamp())
     pruned = prune(db, now)
     db.commit()
     return {"ok": True, "accepted": ok, "rejected": bad, "pruned": pruned,
-            "candidates": {"new": c_new, "duplicate": c_dup, "invalid": c_bad}}
+            "candidates": {"new": c_new, "duplicate": c_dup, "invalid": c_bad},
+            "theses": {"accepted": t_ok, "rejected": t_bad, "replaced": t_replaced}}
 
 
 def ingested(db, now: datetime | None = None) -> list[dict]:
@@ -633,8 +655,135 @@ def terms_for(sigs: list[dict], limit: int = 30) -> list[dict]:
         name = s.get("name") or card.get("name") or s.get("symbol")
         label = writeup.humanize_meta(meta, name) if meta else None
         kws = coin_keywords(name, s.get("symbol"), (meta or {}).get("kw") if meta else None, [label])      # website / token-page words are not search terms
+
         out.append({"coin_id": s["token"], "ticker": s.get("symbol"), "name": name, "meta": label, "keywords": kws[:10]})
     return out
+
+
+def clean_thesis(item, now: datetime | None = None) -> dict | None:
+    """One handwritten thesis from the ingest body, or None if it fails validation.
+
+    {coin_id or address, lines: [1-3 strings], post_url?, handle?}. Lines are lowercased, stripped,
+    at most 220 characters, and must not contain the banned phrases."""
+    if not isinstance(item, dict):
+        return None
+    addr = str(item.get("coin_id") or item.get("address") or "").strip()
+    if not MINT_RE.match(addr):
+        return None
+    raw = item.get("lines")
+    if not isinstance(raw, list) or not (1 <= len(raw) <= 3):
+        return None
+    lines = []
+    for L in raw:
+        if not isinstance(L, str):
+            return None
+        t = " ".join(L.split()).lower().strip()
+        if not t or len(t) > MAX_LINE or BANNED_THESIS.search(t):
+            return None
+        lines.append(t)
+    handle = str(item.get("handle") or "").strip().lstrip("@")
+    url = item.get("post_url")
+    url = url if isinstance(url, str) and URL_RE.match(url) else None
+    return {"address": addr, "lines": lines, "post_url": url, "handle": handle if HANDLE_RE.match(handle) else None}
+
+
+def written_of(db, address: str, now: datetime | None = None) -> dict | None:
+    """The last handwritten thesis for this mint, even if it has expired. None if there is none."""
+    now = now or datetime.now(timezone.utc)
+    ensure_tables(db)
+    row = db.execute("SELECT lines, post_url, handle, received_at FROM xwatch_theses WHERE address=?", (address,)).fetchone()
+    if not row:
+        return None
+    try:
+        lines = json.loads(row[0])
+    except Exception:
+        return None
+    if not isinstance(lines, list) or not lines:
+        return None
+    age = now.timestamp() - float(row[3] or 0)
+    return {"address": address, "lines": [str(x) for x in lines[:3]], "post_url": row[1], "handle": row[2],
+            "received_at": float(row[3] or 0), "age_s": round(age), "fresh": 0 <= age < THESIS_TTL_H * 3600}
+
+
+def written_for(db, address: str, now: datetime | None = None) -> dict | None:
+    """The handwritten thesis for this mint when it is still under 6 hours old."""
+    rec = written_of(db, address, now)
+    return rec if rec and rec["fresh"] else None
+
+
+def apply_written(lv: dict, token: str, db, now: datetime | None = None) -> str:
+    """If a fresh handwritten thesis exists, put it on lv['writeup'] and return 'written'; otherwise 'template'."""
+    rec = written_for(db, token, now)
+    wu = lv.setdefault("writeup", {}) if isinstance(lv, dict) else None
+    if not wu:
+        return "template"
+    if rec:
+        from . import writeup as wu_mod
+        lines = rec["lines"]
+        th = " ".join(lines)
+        wu["thesis_lines"] = list(lines)
+        wu["thesis"] = th
+        wu["thesis_short"] = wu_mod.thesis_short(th)
+        wu["first"] = wu["thesis_short"]
+        wu["narrative"] = th
+        if isinstance(lv.get("story"), list):
+            lv["story"] = [th]
+        lv["thesis_source"] = "written"
+        lv["written_age_s"] = rec["age_s"]
+        return "written"
+    lv["thesis_source"] = "template"
+    return "template"
+
+
+def _queue_posts(s: dict) -> list[dict]:
+    """X posts already tied to the coin (Show more extras), as {handle, text, url}."""
+    more = ((s.get("card") or {}).get("more") or {}) if isinstance(s.get("card"), dict) else {}
+    out, seen = [], set()
+    for p in more.get("posts") or []:
+        if not isinstance(p, dict):
+            continue
+        url = p.get("url") or ""
+        key = url or (p.get("handle"), (p.get("text") or "")[:80])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"handle": p.get("handle"), "text": p.get("text") or p.get("label") or "", "url": url or None})
+    return out[:8]
+
+
+def thesis_queue(sigs: list[dict], db, now: datetime | None = None) -> list[dict]:
+    """Non-junk coins in every cap tier, with the numbers and X posts a writer needs, plus whether a handwritten thesis is already on file."""
+    now = now or datetime.now(timezone.utc)
+    ensure_tables(db)
+    out = []
+    for s in sigs:
+        if s.get("junk") or (s.get("card") or {}).get("junk"):
+            continue
+        addr = s.get("token") or s.get("ca")
+        if not addr:
+            continue
+        rec = written_of(db, addr, now)
+        out.append({
+            "address": addr,
+            "ticker": s.get("symbol"),
+            "name": s.get("name") or (s.get("card") or {}).get("name") or s.get("symbol"),
+            "band": s.get("band") or "low",
+            "mcap": s.get("cap_usd"),
+            "cap_kind": s.get("cap_kind"),
+            "liquidity": s.get("liq"),
+            "buys_h1": s.get("buys_h1"),
+            "sells_h1": s.get("sells_h1"),
+            "vol_h1": s.get("vol_h1"),
+            "chg_h1": s.get("chg_h1"),
+            "theme": s.get("theme"),
+            "posts": _queue_posts(s),
+            "written": bool(rec and rec["fresh"]),
+            "written_age_s": rec["age_s"] if rec else None,
+            "written_lines": rec["lines"] if rec and rec["fresh"] else None,
+        })
+    return out
+
+
 
 
 # ---- X search as a discovery source ---------------------------------------------------------------------------------------

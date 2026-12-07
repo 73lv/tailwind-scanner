@@ -108,6 +108,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"terms": xwatch.terms_for(ov.get("signals") or [], 30)})
                 finally:
                     store.db.close()
+            if u.path == "/api/xwatch/thesis-queue":            # no auth, read-only: non-junk coins in every tier a writer should cover
+                store = Store(self.server.db_path)
+                try:
+                    ov = overview(store, DATA, top=120, show_all=False)
+                    return self._json({"coins": xwatch.thesis_queue(ov.get("signals") or [], store.db)})
+                finally:
+                    store.db.close()
             if u.path == "/api/overview":
                 store = Store(self.server.db_path)
                 try:
@@ -304,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
         return (self.headers.get("Content-Type") or "").startswith("application/json")
 
     def _xwatch_ingest(self):
-        """POST /api/xwatch/ingest  header X-Ingest-Token  body {"posts":[...<=200], "candidates":[...<=50]}  (<=512KB). 404 when XWATCH_INGEST_TOKEN is unset."""
+        """POST /api/xwatch/ingest  header X-Ingest-Token  body {"posts":[...<=200], "candidates":[...<=50], "theses":[...<=60]}  (<=512KB). 404 when XWATCH_INGEST_TOKEN is unset."""
         if not xwatch.ingest_enabled():
             return self._json({"error": "not found"}, 404)
         if not self._limit("xingest", 60):
@@ -327,13 +334,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "bad json"}, 400)
         posts = body.get("posts", []) if isinstance(body, dict) else None
         cands = body.get("candidates", []) if isinstance(body, dict) else None
-        if not isinstance(posts, list) or not isinstance(cands, list):
-            return self._json({"error": "expected {posts:[...], candidates:[...]}"}, 400)
-        if len(posts) > xwatch.MAX_POSTS or len(cands) > xwatch.MAX_CANDIDATES:
-            return self._json({"error": "too many items", "max_posts": xwatch.MAX_POSTS, "max_candidates": xwatch.MAX_CANDIDATES}, 413)
+        theses = body.get("theses", []) if isinstance(body, dict) else None
+        if not isinstance(posts, list) or not isinstance(cands, list) or not isinstance(theses, list):
+            return self._json({"error": "expected {posts:[...], candidates:[...], theses:[...]}"}, 400)
+        if len(posts) > xwatch.MAX_POSTS or len(cands) > xwatch.MAX_CANDIDATES or len(theses) > xwatch.MAX_THESES:
+            return self._json({"error": "too many items", "max_posts": xwatch.MAX_POSTS, "max_candidates": xwatch.MAX_CANDIDATES, "max_theses": xwatch.MAX_THESES}, 413)
         store = Store(self.server.db_path)
         try:
-            return self._json(xwatch.ingest(store.db, posts, cands))
+            return self._json(xwatch.ingest(store.db, posts, cands, theses=theses))
         finally:
             store.db.close()
 

@@ -226,6 +226,20 @@ def test_overview_has_the_top_narrative_and_rows_carry_the_first_line():
         assert "thesis" in (o["signals"][0].get("lore") or lore_w or {}) or lore_w.get("first")
 
 
+def test_template_strips_pipes_and_drops_a_generic_single_word_meta():
+    assert "|" not in writeup._post_clean("foo | bar | baz quantum security")
+    lone = writeup.topic_of([{"handle": "a", "text": "this is a very different story today about nothing else really"}], "Foo", "FOO")
+    assert lone == (None, set())
+    # three coins sharing only 'chain' or 'different' do not become a header meta
+    def C(i, kw):
+        return {"token": f"T{i}", "symbol": f"S{i}", "name": f"N{i}", "kw": [kw], "vol_h1": 10, "cap": 8_000, "cat": None}
+    assert writeup.clusters([C(1, "chain"), C(2, "chain"), C(3, "chain")]) == {}
+    assert writeup.top_meta([C(1, "different"), C(2, "different"), C(3, "different"), C(4, "different")]) is None
+    # a real multi-word / distinctive keyword still clusters
+    cs = [C(i, "quantum") for i in (1, 2, 3)]
+    assert "quantum" in writeup.clusters(cs) and writeup.top_meta(cs)["kw"] == "quantum"
+
+
 def test_generic_words_are_not_metas_and_a_catalyst_must_contain_the_keyword():
     reset()
     cs = [comp(i, f"N{i}", kws=("right", "around"), cat="2027 is right around the corner") for i in (1, 2, 3, 4)]
@@ -280,7 +294,7 @@ def test_live_junk_topics_and_promo_catalysts_are_dropped():
     def lines(name, sym, text, handle):
         return writeup.compose(name, sym, None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": text, "handle": handle}})["thesis_lines"]
     hood = lines("Bitcoiner", "BITCOINER", "Sat The Cat leads Robinhood Chain’s 24h gainers, with Bitcoiner in second. Both pools are less than a day old.", "HoodFyn")
-    assert hood[0] == "there's chatter on x about robinhood chain, so i think $BITCOINER could run as a robinhood chain play."          # a verb never leads the subject
+    assert hood[0].startswith("there's chatter on x about robinhood") and "leads " not in hood[0] and " chain play" not in hood[0]
     none = ["no clear story on x yet, it's just trading on momentum."]
     assert lines("Sat", "SAT", "@DeltaXtc Good morning sir Megz  Sat the cat? Millions by the end of the day", "jerryguy00") == none
     assert lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors") == none                                      # never a vamp word
