@@ -217,8 +217,9 @@ def test_a_site_tagline_that_says_meme_coin_is_never_quoted():
 
 def test_dashboard_page_shows_the_blocks_the_top_narrative_and_no_relative_times():
     html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard", "index.html"), encoding="utf-8").read()
-    assert "Top narrative right now" in html and "W.narrative" in html and "W.lead" in html and "W.thesis" in html and "k.lore.first" in html
+    assert "Top narrative right now" in html and "W.thesis" in html and "W.lead" in html and "wuP(W.narrative)" not in html
     assert "x.ago" not in html and "just now" not in html                                                       # sources carry no relative time either
+    assert "<summary>More</summary>" in html and "Could not reach:" not in html
 
 
 def test_og_note_lists_each_vamp_ticker_once():

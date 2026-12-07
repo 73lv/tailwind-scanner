@@ -105,6 +105,7 @@ def _lore_row(lv: dict) -> dict:
     """What the coin table needs: strength, the 2-3 narrative lines, clickable sources and the one-line play (the rest is served by /api/token/<addr>)."""
     return {"strength": lv["strength"], "label": lv["label"], "points": lv["points"], "story": lv["story"], "sources": lv["sources"][:5],
             "play": lv["thesis"]["play"], "researched": lv["researched"], "first": lv["writeup"]["first"],
+            "thesis": (lv.get("writeup") or {}).get("thesis"), "lead": (lv.get("writeup") or {}).get("lead"),
             "vamp": {k: (lv.get("vamp") or {}).get(k) for k in ("role", "badge", "og", "copies_n", "line")}}
 
 

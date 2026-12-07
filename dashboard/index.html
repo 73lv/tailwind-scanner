@@ -43,7 +43,7 @@ input{background:var(--panel);border:1px solid var(--line);color:var(--txt);bord
 main{padding:6px 0 30px}
 /* coin list: CoinGecko-style rows */
 .list{margin-top:8px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel);box-shadow:var(--shadow)}
-.lh,.coin{display:grid;grid-template-columns:30px 26px minmax(0,1.7fr) 100px 72px 84px 84px 90px 150px;gap:10px;align-items:center}
+.lh,.coin{display:grid;grid-template-columns:30px 26px minmax(0,1.7fr) 100px 72px 84px 90px;gap:10px;align-items:center}
 .lh{padding:9px 16px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--mut);background:var(--panel2);border-bottom:1px solid var(--line);text-transform:uppercase}
 .lh .r,.coin .n{text-align:right}
 .coin{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
@@ -134,14 +134,14 @@ pre.raw{background:var(--code);border:1px solid var(--line);border-radius:10px;p
 .tiercard{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);cursor:pointer}.tiercard.on{border-color:var(--g);background:var(--gsoft)}
 .tiercard b{display:block;font-size:15px}.tiercard span{display:block;color:var(--mut);font-size:13px;margin-top:2px}.tiercard .ck{float:right;color:var(--ind2);font-weight:800}
 .steps{margin:8px 0 14px;padding-left:20px}.steps li{margin:4px 0}
-.trybar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;box-shadow:var(--shadow);font-size:13.5px}.trybar .btn{padding:6px 12px;font-size:13px}.trybar .tg1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.trybar .rt{margin-left:auto}
+.pbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 4px;font-size:13.5px}.pbar .btn{padding:6px 12px;font-size:13px}.pbar a{cursor:pointer;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}.tile{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px}.tile small{display:block;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}.tile b{font-size:20px}
 table.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}.tt th{text-align:left;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;padding:6px;border-bottom:1px solid var(--line)}.tt td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;white-space:normal}.tt td.r{text-align:right}.tt th.r{text-align:right}.tt .r{text-align:right;white-space:nowrap}.tt tr.clk,.tt td.clk{cursor:pointer}.tt tr.clk:hover{background:var(--hov)}
 /* footer */
 footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 24px 26px;display:flex;gap:16px;font-size:13px;color:var(--mut);flex-wrap:wrap;align-items:center;background:var(--panel2)}
 footer a{color:var(--txt);font-weight:600;cursor:pointer}
 .cgbadge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 12px;font-weight:600;color:var(--txt)}.cgbadge i{width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block}
-@media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 84px 66px 88px}.coin .line,.coin .nar,.coin .srcs,.coin .c3,.coin .bd{grid-column:2/-1;justify-content:flex-start}.coin .bd{order:5}}
+@media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 66px 88px}.coin .line,.coin .nar,.coin .c3{grid-column:2/-1}}
 @media(max-width:600px){#chips{flex-wrap:wrap;overflow:visible}#chips select{max-width:100%}.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.tiers3{grid-template-columns:1fr}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
 </style>
 </head>
@@ -154,8 +154,6 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
   <button class="hbtn g" id="alertbtn" onclick="openSheet('getalerts')">🔔 Get alerts</button>
 </header>
 <div class="wrap">
-  <div class="trybar" id="trybar"></div>
-  <div class="themes" id="themes" style="display:none"></div>
   <div class="chips" id="chips"></div>
   <div class="chips" id="tierchips" style="padding-top:0"></div>
   <div class="mut" id="capnote" style="font-size:12px;padding:0 2px 2px"></div>
@@ -164,7 +162,7 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
 <div id="drawer"><button class="x" onclick="closeD()" aria-label="Close">×</button><div id="dbody"></div></div>
 <div id="sheet"><button class="x" onclick="closeSheet()" aria-label="Close">×</button><div id="sbody"></div></div>
 <footer>
-  <a onclick="openSheet('track')">Track record</a><a onclick="openSheet('portfolio')">My paper portfolio</a><a onclick="openSheet('alerts')">Alerts preview</a><a id="paperlink" onclick="openSheet('paper')">Paper trades</a>
+  <a onclick="openSheet('track')">Track record</a><a onclick="openSheet('portfolio')">My portfolio</a><a onclick="openSheet('alerts')">Alerts preview</a><a id="paperlink" onclick="openSheet('paper')">Paper trades</a>
   <span class="sp"></span><span id="ref"></span>
   <a class="cgbadge" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"><i></i>Powered by CoinGecko API</a>
   <span id="disc">Not financial advice. Paper trade first.</span>
@@ -235,17 +233,17 @@ async function load(){
   try{DATA=await (await fetch(`/api/overview?top=60&tiers=${getTiers().join(",")}`)).json();}catch(e){DATA={error:true}}
   draw();if(DATA&&DATA.empty)setTimeout(load,10000)
 }
-async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}catch(e){ROT=null}if(TOPEN)drawThemes()}
+async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}catch(e){ROT=null}}
 async function loadAlerts(){try{ALR=await (await fetch("/api/alerts?limit=40")).json();}catch(e){ALR={error:true,alerts:[]}}if(S.v==="alerts")drawSheet()}
 
 /* ---------- header, themes strip, chips ---------- */
-function draw(){drawHeader();drawThemes();drawChips();drawView()}
+function draw(){drawHeader();drawChips();drawView()}
 function drawHeader(){const d=DATA;if(!d||d.empty||d.error){$("#headline").textContent=d&&d.empty?"Warming up: the first scan is running.":"Could not load data.";return}
   $("#wdot").className="dot"+(d.watcher.running?" on":"");$("#wdot").title=d.watcher.running?"Live: scanning every few minutes":"Watcher stopped";
   const tm=d.top_meta,tmL=tm?`<div style="font-weight:500;font-size:12.5px;margin-top:2px">🔥 Top narrative right now: <b>${esc(tm.name)}</b> · ${tm.n} coins · lead ${esc(tm.lead.symbol||"")}${tm.lead.cap?" "+esc(fmtc(tm.lead.cap))+" mcap":""}${tm.lead.vol_h1?", "+esc(fmtc(tm.lead.vol_h1))+" 1h volume":""}${tm.lead.liq?", "+esc(fmtc(tm.lead.liq))+" liquidity":""}</div>`:"";$("#headline").innerHTML=esc((d.headline||{}).text||"")+tmL;$("#headline").className="";
   $("#ref").textContent=`Scan ${Math.round(d.scan.age_s/60)} min ago · ${lagos(d.scan.ts)} Lagos`}
 function themeCounts(){const m={};((DATA||{}).signals||[]).forEach(s=>{if(realTheme(s.theme))m[s.theme]=(m[s.theme]||0)+1});return m}
-function drawThemes(){const el=$("#themes"),d=DATA;if(!d||d.empty||d.error||!(d.narratives||[]).length){el.style.display="none";return}
+function drawThemes(){const el=$("#themes");if(!el)return;const d=DATA;if(!d||d.empty||d.error||!(d.narratives||[]).length){el.style.display="none";return}
   el.style.display="";el.className="themes"+(TOPEN?" open":"");
   const n=d.narratives.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).slice(0,8);
   const pills=n.map(t=>{const lab=(t.velocity||{}).new?"NEW":(t.velocity||{}).label||"STEADY",a=ARROW[lab]||ARROW.STEADY;
@@ -265,24 +263,31 @@ function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).f
   $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
    `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]||0})</option>`).join("")}</select>`;
   const on=getTiers(),sc=((DATA||{}).story||{}).counts||{};
-  $("#chips").innerHTML+=`<label class="nostory" title="Coins where no description, post, news or feed hint says what the coin is are hidden by default"><input type="checkbox" ${NOSTORY?"checked":""} onchange="toggleNoStory()"> Show coins with no story${sc.NONE?` (${sc.NONE})`:""}</label>`;
+  const hid=(((DATA||{}).signals)||[]).filter(isHidden).length||(sc.hidden||sc.NONE||0);
+  $("#chips").innerHTML+=`<label class="nostory" title="By default the list hides junk coins (thin liquidity, risky mint or holders, or no clear story). Turn this on to see them."><input type="checkbox" ${SHOWALL?"checked":""} onchange="toggleShowAll()"> Show all${hid?` (${hid} hidden)`:""}</label>`;
   $("#tierchips").innerHTML=`<span class="lb">Market cap</span>`+TIERS.map(([k,l,r])=>`<button class="ch ${on.includes(k)?"on":""}" onclick="toggleTier('${k}')" title="${esc(l+" · "+r+" · tap to add or remove")}">${l} <small>${r}${cp[k]!=null?` · ${cp[k]}`:""}</small></button>`).join("");
-  $("#capnote").textContent=cp.coins?`${((DATA.story||{}).counts||{}).STRONG||0} strong · ${((DATA.story||{}).counts||{}).EMERGING||0} emerging · ${((DATA.story||{}).counts||{}).THIN||0} thin stories · ${((DATA.story||{}).counts||{}).NONE||0} with no clear story (hidden unless you tick the box) · ${cp.shown} shown · ${cp.early_n} early (under ${money(cp.early)}) · ${cp.micro||0} under ${money(cp.min)} not listed · market cap is FDV when CoinGecko has no market cap yet`:""}
+  $("#capnote").textContent=cp.coins?`${cp.shown} coins · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
 const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
   confirmed:"No coin has been backed by an outside source (news, trending, DexScreener, social) yet. Only the best coins are checked each scan.",new:"No coin is under 6 hours old right now."};
-let NOSTORY=false;try{NOSTORY=localStorage.getItem("tw_nostory")==="1"}catch(e){}
-function toggleNoStory(){NOSTORY=!NOSTORY;try{localStorage.setItem("tw_nostory",NOSTORY?"1":"0")}catch(e){}drawChips();drawView()}
+let SHOWALL=false;try{SHOWALL=localStorage.getItem("tw_showall")==="1"}catch(e){}
+function toggleShowAll(){SHOWALL=!SHOWALL;try{localStorage.setItem("tw_showall",SHOWALL?"1":"0")}catch(e){}drawChips();drawView()}
+function isHidden(s){const c=s.card||{};return !!(s.junk||s.hidden||c.junk||c.hidden||(s.filter&&(s.filter.junk||s.filter.hidden)))}
 function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
   if(c==="hot")l=l.filter(s=>s.card.hot);else if(c==="confirmed")l=l.filter(s=>["CONFIRMED","PARTIAL"].includes(s.card.confirm_code));
   else if(c==="new")l=l.filter(s=>(s.age_h??99)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
   if(S.theme)l=l.filter(s=>s.theme===S.theme);
-  if(!NOSTORY&&c!=="watch")l=l.filter(s=>(s.card.strength||"")!=="NONE");
+  if(!SHOWALL&&c!=="watch")l=l.filter(s=>!isHidden(s)&&(s.card.strength||"")!=="NONE");
   const seen=new Set();l=l.filter(s=>!seen.has(s.ca)&&seen.add(s.ca));
   return l.sort((a,b)=>c==="new"?a.age_h-b.age_h:b.card.rank-a.card.rank)}
 const realTheme=t=>t&&!/^other|unthemed/i.test(t)?t:"";
-const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coin</span><span class="r hm2">Price</span><span class="r">1h</span><span class="r">Mcap</span><span class="r hm">Liquidity</span><span class="r hm">Last scans</span><span class="r hm">Signal</span></div>`;
+const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coin</span><span class="r hm2">Price</span><span class="r">1h</span><span class="r">Mcap</span><span class="r hm">Liquidity</span></div>`;
+function clipStory(t,n){t=String(t||"").replace(/\s+/g," ").trim();if(t.length<=n)return t;return t.slice(0,n-1).replace(/\s+\S*$/,"").replace(/[,;:.…]+$/,"")+"…"}
+function sentences(t,n){t=String(t||"").trim();if(!t)return "";const p=t.match(/[^.!?]+[.!?]+(?:["”']\s|\s|$)|[^.!?]+$/g)||[t];return p.slice(0,n).join(" ").replace(/\s+/g," ").trim()}
+function thesisText(k){k=k||{};const w=(k.lore&&k.lore.writeup)||k.writeup||{};return (w.thesis||k.thesis||(k.lore&&k.lore.thesis)||k.lore&&k.lore.first||k.line||"").toString().replace(/^Thesis:\s*/i,"")}
+function storyLine(k){return clipStory(thesisText(k),120)}
+function asBlock(label,t){t=String(t||"").trim();if(!t)return "";if(!new RegExp("^"+label+":","i").test(t))t=label+": "+t;return t}
 const logo=(s,cls)=>`<span class="lg">${safeUrl(s.image)?`<img src="${esc(s.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}${esc((s.symbol||"?").replace(/[^A-Za-z0-9]/g,"").slice(0,1).toUpperCase()||"?")}</span>`;
 function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font-size:11px">new</span>`;const w=84,h=30,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;
   const pts=v.map((x,i)=>(i*w/(v.length-1)).toFixed(1)+","+(h-3-((x-mn)/rg)*(h-6)).toFixed(1));
@@ -290,15 +295,14 @@ function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font
 const SRCICON={og:"↩ ",post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
 const srcShort=x=>({post:"post by "+((x.label.match(/\(@([^)]+)\)/)||[])[1]?"@"+x.label.match(/\(@([^)]+)\)/)[1]:"X"),site:"website"}[x.kind]||x.label.replace(/ \(.*\)$/,""));
 const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(x.label+": "+x.title)}" onclick="event.stopPropagation()">${SRCICON[x.kind]||"🔗 "}${esc(srcShort(x))} ↗</a>`;
-function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0;
+function coinCard(s,i){const k=s.card;
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
-   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${vampB((s.card.lore||{}).vamp)}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
+   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${vampB((s.card.lore||{}).vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is">${esc(k.strength_label)}</span>`:""}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
-   <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
-   <div class="bd">${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is: a fresh catalyst, independent sources, social presence, a live trend">${esc(k.strength_label)}</span>`:""}<span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
-   ${k.lore?`<div class="nar"><div>${esc(k.lore.first||(k.lore.story||[])[0]||"")}</div></div>${(k.lore.sources||[]).filter(x=>safeUrl(x.url)).length?`<div class="srcs">${k.lore.sources.filter(x=>safeUrl(x.url)).slice(0,4).map(srcChip).join("")}</div>`:""}`:`<div class="line">${esc(k.line)}</div>`}
-   <div class="c3">${caShort(s.ca)}${k.early?`<span class="tag early" title="Market cap under the early sweet spot">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?`<span class="tag tier" title="Market-cap tier">${esc(k.tier_label)}</span>`:""}${k.hint?`<span class="tag hint ${k.hint.risk?"risk":""} ${k.hint.level==="weak"?"weak":""}" title="${esc((k.hint.level==="weak"?"Weak match (by name): ":"Narrative watch: ")+k.hint.text)}">📡 ${esc(k.hint.risk?k.hint.label:k.hint.level==="weak"?"Related meta":k.hint.label)}</span>`:""}${th?`<span class="tag">${esc(th)}</span>`:""}<span class="tag">${esc(k.stage)}</span></div></div>`}
+   <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div>
+   <div class="nar"><div>${esc(storyLine(k))}</div></div>
+   <div class="c3">${caShort(s.ca)}</div></div>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
   if(d.error){v.innerHTML=`<div class="empty">Could not load data. Retrying…</div>`;return}
@@ -316,18 +320,13 @@ function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Bo
     p.twitter?`<a href="https://x.com/${encodeURIComponent(p.twitter)}" target="_blank" rel="noopener noreferrer">X @${esc(p.twitter)} ↗</a>`:"",
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean)}
 function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.paid?" · paid, not proof":""}</span></li>`}
-function narrativeBlock(d){const L=d.lore,k=d.card||{},p=d.plain||{story:[],why:[]};
-  if(!L)return `<div class="sec story"><h3>The story</h3>${ul(p.story)}</div><div class="sec why"><h3>Why it could run</h3>${ul(p.why)}</div><div class="sec exit"><h3>When to get out</h3>${ul(p.exit)}</div>`;
-  const T=L.thesis||{};
-  const li=a=>(a||[]).length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<div class="mut" style="font-size:13.5px">Nothing found.</div>`;
-  /* order: narrative, the play, why it can run, what must happen next, what kills it, conviction. Sources come last (loreSources). */
-  const W=L.writeup||{};
-  return `<div class="sec th"><p class="wu">${wuP(W.narrative)}</p>${W.lead?`<p class="wu">${wuP(W.lead)}</p>`:""}${W.thesis?`<p class="wu">${wuP(W.thesis)}</p>`:""}
-   <div style="margin:8px 0 0"><span class="badge ST-${esc(L.strength)}" style="text-transform:none;letter-spacing:0">${esc(L.label)}</span> ${(L.viral&&L.viral.is)?`<span class="tag" style="color:var(--blue);border-color:var(--blue)">Viral</span>`:""}</div></div>`}
+function writeupBlock(d){const L=d.lore||{},W=L.writeup||d.writeup||{},k=d.card||{};
+  const thesis=W.thesis||(typeof d.thesis==="string"?d.thesis:""),lead=W.lead||"";
+  if(!thesis&&!lead)return "";
+  return `<div class="sec th">${thesis?`<p class="wu">${wuP(asBlock("Thesis",thesis))}</p>`:""}${lead?`<p class="wu">${wuP(asBlock("Lead",lead))}</p>`:""}</div>`}
 function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
   return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>
-   ${Object.keys(L.failed||{}).length?`<div class="mut" style="font-size:12px;margin-bottom:6px">Could not reach: ${Object.entries(L.failed).map(([k,v])=>esc(k.replace("_"," ")+" ("+v+")")).join(", ")}. It is retried on the next scans, so the rating can improve.</div>`:""}
-   <details style="margin:4px 0 8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why the story is rated ${esc(L.label.toLowerCase())} (${L.points} points)</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details>`}
+   <details style="margin:4px 0 8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why the story is rated ${esc((L.label||"the story").toLowerCase())}${L.points!=null?` (${L.points} points)`:""}</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details>`}
 async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open"); $("#dbody").innerHTML=`<div class="empty">Loading…</div>`;
   let d;try{d=await (await fetch("/api/token/"+tok)).json()}catch(e){d={error:"Could not load this coin."}}
   if(d.error){$("#dbody").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return}
@@ -337,18 +336,19 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   const links=profLinks((d.thesis||{}).profile);
   const outside=(p.sources||[]).length?`<ul>${p.sources.map(srcRow).join("")}</ul>`:"";
   const ctx=(p.context||[]).length?`<div class="mut" style="font-size:12px;margin-top:8px">Related, but not about this coin (not counted):</div><ul>${p.context.map(srcRow).join("")}</ul>`:"";
-  const unav=Object.entries(p.unavailable||{}).map(([k,v])=>`${k.replace("_"," ")} (${v})`).join(", ");
-  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${vampB(((d.lore||{}).vamp))}<span class="badge ${esc(k.conviction_code)}">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}">${esc(k.confirm)}</span><span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
-  <div class="mut" style="margin-top:2px">${esc(d.name||"")}${realTheme(th)?` · <span class="tag">${esc(th)}</span>`:""} <span class="tag">${esc(k.stage||"")}</span>${k.early?` <span class="tag early">🌱 Early</span>`:""}${k.tier&&k.tier!=="low"?` <span class="tag tier">${esc(k.tier_label)}</span>`:""}</div>
+  const L=d.lore||{};
+  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${vampB(L.vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}">${esc(k.strength_label||L.label||"")}</span>`:""}<span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
+  <div class="mut" style="margin-top:2px">${esc(d.name||"")}</div>
   ${caFull(d.ca)}
   <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>
   ${d.cap_kind==="FDV"?`<div class="mut" style="font-size:12px;margin-top:4px">Shown as FDV: no market cap yet from CoinGecko. For pump.fun coins nearly all supply circulates, so FDV is close to market cap.</div>`:""}
-  ${narrativeBlock(d)}
-  ${trackLine(d.ca)}${paperBoxHtml(d)}
-  <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
-  <div class="sec"><h3>Sources</h3>${loreSources(d)}${outside||`<div class="mut" style="font-size:14px">${esc(p.sources_note||"")}</div>`}${outside?`<div class="mut" style="font-size:12px">${esc(p.sources_note||"")}</div>`:""}${ctx}${unav?`<div class="mut" style="font-size:11.5px;margin-top:6px">Could not reach: ${esc(unav)}.</div>`:""}
-   <div style="margin-top:8px;font-size:13.5px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">Chart ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></div></div>
-  <details class="md"><summary>More data</summary>
+  ${writeupBlock(d)}
+  ${paperBoxHtml(d)}
+  <div style="margin:8px 0;font-size:13.5px"><a href="https://www.geckoterminal.com/solana/pools/${esc(d.pool)}" target="_blank" rel="noopener">Chart ↗</a> · <a href="https://solscan.io/token/${esc(d.token)}" target="_blank" rel="noopener">Solscan ↗</a> · <a href="${esc(d.jupiter_link)}" target="_blank" rel="noopener">Jupiter ↗</a></div>
+  <details class="md"><summary>More</summary>
+   ${trackLine(d.ca)}
+   <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
+   <div class="sec"><h3>Sources</h3>${loreSources(d)}${outside||((p.sources_note&&!/could not reach|HTTP\s*\d/i.test(p.sources_note))?`<div class="mut" style="font-size:14px">${esc(p.sources_note)}</div>`:"")}${outside&&p.sources_note&&!/could not reach|HTTP\s*\d/i.test(p.sources_note)?`<div class="mut" style="font-size:12px">${esc(p.sources_note)}</div>`:""}${ctx}</div>
    <div class="mut" style="font-size:13px;margin:4px 0 8px">${esc(d.summary||"")}</div>
    <div class="mut" style="font-size:12px">Price, 5-minute candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""}</div>${candles(c)}
    <div class="mut" style="font-size:12px;margin-top:10px">Score history (per scan)</div>${spark((d.history||[]).map(x=>x.score),70,"#38bdf8","rgba(56,189,248,.12)")}
@@ -376,7 +376,7 @@ function enterBox(d){return `  <div class="box"><div style="display:flex;align-i
 let TRACK=null, PX={}, PXT=0;
 const PFEE=0.005, PSTART=1000;
 async function loadTrack(){try{TRACK=await (await fetch("/api/track")).json()}catch(e){TRACK=null}drawTry();if(S.v==="track")drawSheet()}
-function drawTry(){const b=$("#trybar");if(!b)return;const s=TRACK&&TRACK.summary;
+function drawTry(){const b=$("#trybar");if(!b)return;const s=TRACK&&TRACK.summary;/* home try-bar removed: Paper buy + My portfolio live on the coin and in the footer */
   const tr=s&&s.closed?`<span>📈 <b>Track record</b>: ${s.closed} closed calls · <b>${s.win_rate}%</b> won · avg <b class="${s.avg_return>=0?"pos":"neg"}">${pct(s.avg_return,1)}</b> · ${s.open} open</span>`:`<span>📈 <b>Track record</b>: every Watch / Strong pick is paper-traded automatically</span>`;
   b.innerHTML=`<div class="tg1">${tr}<button class="btn sec" onclick="openSheet('track')">See every call</button></div><div class="tg1 rt"><span>🧪 <b>Try it</b>: paper trade with $1,000 of pretend money</span><button class="btn" onclick="openSheet('portfolio')">My paper portfolio</button></div>`}
 const money2=x=>(x<0?"-":"")+"$"+Math.abs(x).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -421,14 +421,9 @@ function paperSell(ca){const p=PF(),i=p.pos.findIndex(x=>x.ca===ca);if(i<0)retur
 function paperReset(){if(!confirm("Reset your paper portfolio to $1,000 and clear all positions?"))return;try{localStorage.removeItem("tw_paper_v1")}catch(e){}if(S.v==="portfolio")drawSheet();drawPbox()}
 function pmsg(t,c){const e=$("#sheet.open #pmsg2")||$("#drawer #pmsg2");if(e)e.innerHTML=`<span class="${c}">${t}</span>`}
 function buyCustom(){const e=$("#pamt");if(!e||!window._pd)return;paperBuy(window._pd.ca,window._pd.sym,window._pd.name,window._pd.price,parseFloat(e.value))}
-function drawPbox(){const e=$("#pbox"),d=window._pd;if(!e||!d)return;const p=PF(),q=p.pos.find(x=>x.ca===d.ca),px=pxOf(d.ca)??d.price,v=q?posVal(q,px):null;
-  const keep=$("#pmsg2")?$("#pmsg2").innerHTML:"";
-  e.innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>🧪 Paper trade this coin</b><span class="mut" style="font-size:12px">Paper trading, no real money · no wallet, no signing</span></div>
-   <div class="mut" style="font-size:13px;margin:6px 0">Pretend cash: <b style="color:var(--txt)">${money2(p.cash)}</b> · buys at the latest scan price ${fmtp(d.price)}</div>
-   ${q?`<div class="sum" style="margin:6px 0"><span>You hold <b>${money2(q.cost)}</b> in</span><span>Now worth <b>${money2(v)}</b></span><span class="${v>=q.cost?"pos":"neg"}"><b>${pct((v/q.cost-1)*100,1)}</b> (${money2(v-q.cost)})</span><button class="btn sec" onclick="paperSell('${esc(d.ca)}')">Sell all</button></div>`:""}
-   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${[50,100,250].map(a=>`<button class="btn" onclick="paperBuy(window._pd.ca,window._pd.sym,window._pd.name,window._pd.price,${a})">Paper buy $${a}</button>`).join("")}
-    <input id="pamt" type="number" min="1" step="1" placeholder="Other $" style="width:96px"><button class="btn sec" onclick="buyCustom()">Buy</button><a class="mut" style="font-size:13px;cursor:pointer;margin-left:6px" onclick="openSheet('portfolio')">My portfolio →</a></div>
-   <div id="pmsg2" style="font-size:13px;margin-top:6px">${keep}</div>`}
+function drawPbox(){const e=$("#pbox"),d=window._pd;if(!e||!d)return;const keep=$("#pmsg2")?$("#pmsg2").innerHTML:"";
+  if(!(d.price>0)){e.innerHTML=`<div class="pbar"><a onclick="openSheet('portfolio')">My portfolio</a></div>`;return}
+  e.innerHTML=`<div class="pbar"><button class="btn" onclick="paperBuy(window._pd.ca,window._pd.sym,window._pd.name,window._pd.price,100)">Paper buy $100</button><a onclick="openSheet('portfolio')">My portfolio</a><span id="pmsg2" style="font-size:13px">${keep}</span></div>`}
 function paperBoxHtml(d){window._pd={ca:d.ca,sym:d.symbol,name:d.name,price:d.price};if(d.price>0)PX[d.ca]={price:d.price,ts:new Date().toISOString()};return `<div class="box" id="pbox"></div>`}
 function pfShare(){const p=PF(),o={s:p.start,c:Math.round(p.cash*100)/100,p:p.pos.slice(0,30).map(q=>[q.ca,q.sym,Math.round(q.cost*100)/100,q.qty]),h:p.hist.slice(0,15).map(h=>[h.sym,Math.round(h.cost*100)/100,Math.round(h.out*100)/100])};
   const b=btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return location.origin+location.pathname+"#v=shared&p="+b}
@@ -443,7 +438,7 @@ function viewPortfolio(v){const p=PF(),T=pfTotals(p),pl=T.total-p.start;
   <h3 style="margin:14px 0 6px">Open positions</h3>
   ${p.pos.length?`<div class="scroll"><table class="tt"><thead><tr><th>Coin</th><th class="r">Put in</th><th class="r">Worth now</th><th class="r">P&amp;L</th><th></th></tr></thead><tbody>${p.pos.map(q=>{const px=pxOf(q.ca),val=posVal(q,px),r=val==null?null:(val/q.cost-1)*100;
     return `<tr><td class="clk" onclick="closeSheet();openD('${esc(q.ca)}')"><b>${esc(q.sym)}</b></td><td class="r">${money2(q.cost)}</td><td class="r">${val==null?"?":money2(val)}</td><td class="r ${(r||0)>=0?"pos":"neg"}"><b>${r==null?"-":pct(r,1)}</b></td><td class="r"><button class="btn sec" onclick="paperSell('${esc(q.ca)}')">Sell</button></td></tr>`}).join("")}</tbody></table></div>`
-   :`<div class="empty"><div style="font-size:30px">🧪</div><b>You have $${PSTART.toLocaleString()} of pretend cash and no positions.</b><br>Open any coin from the list, scroll to <b>Paper trade this coin</b>, and tap <b>Paper buy $100</b>. Your profit or loss then updates with every scan. Nothing real is ever spent.<br><br><button class="btn" onclick="closeSheet()">Pick a coin</button></div>`}
+   :`<div class="empty"><div style="font-size:30px">🧪</div><b>You have $${PSTART.toLocaleString()} of pretend cash and no positions.</b><br>Open any coin from the list and tap <b>Paper buy $100</b>. Your profit or loss then updates with every scan. Nothing real is ever spent.<br><br><button class="btn" onclick="closeSheet()">Pick a coin</button></div>`}
   ${p.hist.length?`<h3 style="margin:16px 0 6px">Closed by you</h3><div class="scroll"><table class="tt"><tbody>${p.hist.slice(0,15).map(h=>`<tr><td><b>${esc(h.sym)}</b></td><td class="r">${money2(h.cost)} → ${money2(h.out)}</td><td class="r ${h.out>=h.cost?"pos":"neg"}"><b>${pct((h.out/h.cost-1)*100,1)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
   <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn sec" onclick="copyShare()">Share read-only link</button><button class="btn sec" onclick="paperReset()">Reset to $1,000</button></div>
   <input id="shareurl" readonly style="display:none;margin-top:8px;font-size:12px"><div id="sharemsg" class="mut" style="font-size:12.5px;margin-top:4px"></div>

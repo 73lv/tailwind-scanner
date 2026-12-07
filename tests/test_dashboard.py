@@ -99,11 +99,14 @@ def test_http_server_routes_and_no_secrets():
         assert "config" in al and "alerts" in al and "sample" in al and "TELEGRAM_BOT_TOKEN" not in json.dumps(al)
         for tag in ('id="chips"', "Hot now", "Confirmed", "Watchlist", "Alerts preview", "Paper trades", "Themes", "tw_watch", "All themes", "THEME_LIST", '"Gaming"', '"Politics / Celebrity"', '"Finance / DeFi"', '"Tech / AI"', '"Animal"'):
             assert tag in html, tag
-        for gone in ('id="tabs"', 'class="tab"', "#tab=", "viewNarr", "Narrative rotation"):                  # no Narratives tab / page any more
+        for gone in ('id="tabs"', 'class="tab"', "#tab=", "viewNarr", "Narrative rotation", 'id="themes"', 'id="trybar"', "Could not reach:"):
             assert gone not in html, gone
+        assert "Show all" in html and "<summary>More</summary>" in html and "Paper buy $100" in html
         card_js = html[html.index("function coinCard"):html.index("function drawView")]
         for jargon in ("accel", "pace", "EXTENDED", "BUILDING", "HIGH"):                                      # no jargon on the card
             assert jargon not in card_js, jargon
+        for clutter in ("srcs", "k.stage", "k.early", "k.hint"):
+            assert clutter not in card_js, clutter
         for bad in ("/api/token/short", "/api/token/..%2f..%2fetc%2fpasswd", "/nope"):
             try:
                 urllib.request.urlopen(base + bad); assert False

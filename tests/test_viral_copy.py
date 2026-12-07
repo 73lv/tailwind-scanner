@@ -88,11 +88,11 @@ def test_telegram_puts_the_full_address_in_a_tap_to_copy_code_span():
         assert f"<code>{ca}</code>" in m["text"], trig
 
 
-def test_detail_shows_three_blocks_and_sources_come_last():
-    assert "<b>thesis:</b>" not in HTML and "wuP(W.narrative)" in HTML and "wuP(W.lead)" in HTML and "wuP(W.thesis)" in HTML
-    i = HTML.index("wuP(W.narrative)")
-    assert i < HTML.index("wuP(W.lead)") < HTML.index("wuP(W.thesis)") < HTML.index("loreSources(d)") < HTML.index("Warning signs")
-    assert "k.lore.first" in HTML and "Top narrative right now" in HTML
+def test_detail_shows_thesis_and_lead_and_sources_sit_in_more():
+    assert "wuP(W.narrative)" not in HTML and 'asBlock("Thesis"' in HTML and 'asBlock("Lead"' in HTML
+    body = HTML[HTML.index("async function openD"):HTML.index("function enterBox")]
+    assert body.index("writeupBlock(d)") < body.index("<summary>More</summary>") < body.index("loreSources(d)") < body.index("Warning signs")
+    assert "Could not reach:" not in HTML and "Top narrative right now" in HTML
 
 
 def test_thesis_has_no_age_launchpad_or_poster_and_age_sits_in_the_header():
@@ -108,7 +108,7 @@ def test_thesis_has_no_age_launchpad_or_poster_and_age_sits_in_the_header():
     assert [plain.age_badge(x) for x in (0.05, 0.5, 1.2, 38.0, 55 * 24, None)] == ["⏱ 3m", "⏱ 30m", "⏱ 1h", "⏱ 38h", "⏱ 55d", ""]
     m = _re.search(r"const ageB=", HTML)
     assert m and HTML.count("${ageB(s.age_h)}") == 1 and HTML.count("${ageB(d.age_h)}") == 1                 # coin row and detail header
-    assert HTML.index("ageB(d.age_h)") < HTML.index("narrativeBlock(d)}") and "${age(d.age_h)} old" not in HTML
+    assert HTML.index("ageB(d.age_h)") < HTML.index("writeupBlock(d)}") and "${age(d.age_h)} old" not in HTML
 
 
 if __name__ == "__main__":

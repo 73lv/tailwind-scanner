@@ -171,7 +171,7 @@ def test_public_api_track_and_prices_and_the_page_has_the_paper_trading_ui():
         code, _, _ = pub.req(base + "/api/paper/open", {"token": "x"})
         assert code in (403, 404)                                                            # still no server-side trades on the public site
         html = urllib_get(base + "/")
-        for mark in ("Paper trading, no real money", "tw_paper_v1", "Paper buy", "Track record", "Share read-only link", "Reset to $1,000", "Try it"):
+        for mark in ("Paper trading, no real money", "tw_paper_v1", "Paper buy $100", "Track record", "Share read-only link", "Reset to $1,000", "My portfolio"):
             assert mark in html, mark
         srv.shutdown()
     finally:
