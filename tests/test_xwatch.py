@@ -133,7 +133,7 @@ def test_watchlist_post_ranks_above_a_cited_x_post_in_the_thesis():
     w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING", None, [], {}, ev)
     th = w["thesis"]
     assert "so i think $PQC" in th
-    assert "@elonmusk" in th and "following @elonmusk's post" in th
+    assert "@elonmusk posted about quantum security" in th
     assert "survives Q-day" not in th
     assert "per the X post" not in th
     assert w["lead"] == ""

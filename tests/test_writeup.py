@@ -58,7 +58,7 @@ def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
     assert set(w) >= {"thesis", "lead", "thesis_short", "first"}
     th = w["thesis"]
     assert "so i think $PQC" in th
-    assert "following" in th and ("X post" in th or "post about" in th or "@" in th)
+    assert "posted about" in th and "@" in th and "following" not in th
     assert "quantum-resistant encryption" in th or "quantum" in th
     assert "The cat that survives Q-day" not in th and "survives Q-day" not in w["first"]
     assert "holds" not in th.lower() and "dies if" not in th.lower()

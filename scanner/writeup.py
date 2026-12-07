@@ -2,7 +2,9 @@
 
   thesis        2-3 lowercase sentences in this shape (easy to adjust in thesis()):
                 '<context>, so i think $TICKER <could run / has room / is the play> as <angle>.
-                 there\'s signs of <real data>, and most importantly, <catalyst> following <source>.'
+                 there\'s signs of <real data>, and most importantly, @handle posted about <what happened>.'
+                (news: '..., <headline>, following a CoinDesk report'; a post that is not a clear, related event is skipped.)
+                The meta is always a readable name (humanize_meta), 'a' / 'an' is picked by sound (_art).
                 A vamp adds: 'it\'s a vamp of $OG, so check the ca.'
   thesis_short  the first clause up to and including the 'so i think' opportunity, <=110 chars.
   lead          always empty: the Lead block was removed. The card still shows the four numbers.
@@ -23,7 +25,7 @@ STOP = set("""coin coins token tokens meme memes memecoin memecoins solana sol p
  more than what when they their there been were would could should only over some very like also than then them here after before good best new now one two inu cat dog ai
  crypto cryptocurrency bitcoin btc market price live news breaking today people world first time year years week days next last
  right around corner work works worked finished started starting getting ups downs everything nothing something anything while still never always every other those these being make made makes build building built community project projects launch launched launching join welcome together future home love life power money free much many most well even back going come coming take look need want know think feel see seen way ways keep made let lets make real true big small hold holding holders buy buying sell selling moon trade trading chart charts team dev devs
- based launchpad bags launches pad vault token
+ based launchpad bags launches pad vault token called calls call says said saying
  http https www com org net app io xyz site page twitter status telegram discord github medium""".split())
 VENUES = {"pumpswap": "PumpSwap", "pumpfun": "pump.fun", "raydium": "Raydium", "meteora": "Meteora", "orca": "Orca", "fluxbeam": "FluxBeam", "lifinity": "Lifinity",
           "moonshot": "Moonshot", "heaven": "Heaven", "bonk": "Bonk", "letsbonk": "LetsBONK.fun"}
@@ -280,24 +282,177 @@ def pick_evidence(ev: dict | None, name: str | None = None, symbol: str | None =
     return None
 
 
+_VOWEL_SOUND_NO = re.compile(r"(?i)^(uni|use|usu|eu|one|once|ubi|ura)")
+_CONSONANT_SOUND_YES = re.compile(r"(?i)^(hour|honest|honou?r|heir|x\b|f\b|l\b|m\b|n\b|r\b|s\b|h\b)")
+
+
+def _art(phrase: str) -> str:
+    """'a' or 'an' for the phrase that follows ('an ai play', 'a quantum play', 'an hour')."""
+    w = (phrase or "").strip()
+    if not w:
+        return "a"
+    if _CONSONANT_SOUND_YES.match(w):
+        return "an"
+    if re.match(r"(?i)[aeiou]", w) and not _VOWEL_SOUND_NO.match(w):
+        return "an"
+    return "a"
+
+
 def _following(evd: dict | None) -> str | None:
-    """Source clause only (the hook sits in 'most importantly, <hook>'): 'following @elonmusk's post' / 'following a CoinDesk report'."""
+    """Source clause for news / social evidence: 'following a CoinDesk report'. A post names its author inside the event instead."""
     if not evd:
         return None
-    kind, handle, src = evd.get("kind"), evd.get("handle"), evd.get("source")
-    if kind == "watchlist" and handle:
-        return f"following @{handle.lstrip('@')}'s post"
-    if kind == "post":
-        if handle:
-            return f"following @{handle.lstrip('@')}'s post"
-        return "following an X post"
+    kind, src = evd.get("kind"), evd.get("source")
     if kind == "news":
         name = (src or "news").strip() or "news"
-        art = "an" if re.match(r"(?i)[aeiou]", name) else "a"
-        return f"following {art} {name} report"
+        return f"following {_art(name)} {name} report"
     if kind == "social" and src:
         return f"following {src}"
     return None
+
+
+# ---- plain-word meta names and a plain-words event ------------------------------------------------------------------
+_PLAIN = [(r"\babandoned (?:their )?employment\b", "quit their jobs"), (r"\bemployment\b", "jobs"), (r"\bcryptocurrenc(?:y|ies)\b", "crypto"),
+          (r"\butili[sz]ing\b", "using"), (r"\bpurchas(?:e|ed|ing)\b", "buy")]
+_AUX = set("your you our we their they my his her him them very important older newer new a an the is are was were be been it its it's this that these those now can will has have had of to in on at for and or but with as by from not just so very more most".split())
+_SKIP_POST = re.compile(r"(?i)^(fun fact|did you know|gm\b|gn\b|good morning|good night|lol|lmao|\W*$)|\?\s*$")
+_CAT_DROP = re.compile(r"(?i)\b(themed?|ecosystem|solana|memes?|coins?|tokens?|pump\.?fun|launchpad|bags|\(.*?\))\b|[()]")
+_GENERIC_META = {"called", "something", "really", "thing", "things", "people", "today", "making", "using"}
+
+
+def _camel_words(name: str) -> list[str]:
+    return re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+", name or "")
+
+
+def _segment(kw: str, vocab: set[str]) -> list[str] | None:
+    """Split a glued lowercase slug into known words (vocab = words seen in names / evidence), fewest words first."""
+    n = len(kw)
+    best: list[list[str] | None] = [None] * (n + 1)
+    best[0] = []
+    for i in range(1, n + 1):
+        for j in range(max(0, i - 14), i):
+            w = kw[j:i]
+            if best[j] is not None and w in vocab and (best[i] is None or len(best[j]) + 1 < len(best[i])):
+                best[i] = best[j] + [w]
+    out = best[n]
+    return out if out and 2 <= len(out) <= 4 else None
+
+
+def category_label(t: dict | None, enrich: dict | None = None) -> str | None:
+    """A plain category word from the coin's CoinGecko category names ('Quantum Themed' -> 'quantum'), else None."""
+    names = list((t or {}).get("cg_categories") or []) + list((enrich or {}).get("cg_categories") or [])
+    for n in names:
+        s = _CAT_DROP.sub(" ", str(n))
+        s = re.sub(r"\s*[/&]\s*", " and ", s)
+        s = " ".join(s.lower().split()).strip(" -and")
+        if 3 <= len(s) <= 24 and not s.startswith("pump"):
+            return s
+    return None
+
+
+def humanize_meta(meta: dict | None, name: str | None = None, ev: dict | None = None) -> str | None:
+    """A readable name for the meta, never a glued slug. Order: given label/display name, the slug itself when it is a plain word,
+    the slug split on the CamelCase words of the coin / cluster names, a split on words seen in the evidence. None if still unreadable."""
+    if not meta:
+        return None
+    for k in ("label", "display", "display_name"):
+        if meta.get(k):
+            return str(meta[k]).strip().lower()
+    kw = str(meta.get("kw") or "").strip().lower()
+    if not kw or kw in _GENERIC_META or re.search(r"(.)\1\1", kw):      # 'gyaaaat' is a ticker joke, not a meta name
+        return None
+    names = [name] + [m.get("name") or m.get("symbol") for m in (meta.get("members") or []) if isinstance(m, dict)]
+    for nm in names:
+        ws = [w.lower() for w in _camel_words(nm or "")]
+        for i in range(len(ws)):
+            for j in range(i + 1, len(ws) + 1):
+                if "".join(ws[i:j]) == kw and j - i >= 2 and j - i <= 4:
+                    return " ".join(ws[i:j])
+    if len(kw) <= 12:
+        return kw
+    vocab = {w.lower() for nm in names for w in _camel_words(nm or "") if len(w) >= 2}
+    texts = []
+    evd = ev or {}
+    for x in ((evd.get("post") or {}).get("text") if isinstance(evd.get("post"), dict) else None, evd.get("headline")):
+        texts.append(x or "")
+    vocab |= {w for tx in texts for w in re.findall(r"[a-z]{3,}", tx.lower())}
+    vocab |= {"economically", "exploited", "traders", "trader", "quantum", "resistant", "security", "meta", "gold", "frog", "dog", "cat", "space", "cow"}
+    seg = _segment(kw, vocab)
+    return " ".join(seg) if seg else None
+
+
+def _clause(text: str) -> str | None:
+    """'about how gen z traders abandoned employment to trade ...' -> 'how gen z traders quit their jobs to trade' (plain words, no quotes)."""
+    x = _tidy(text, 220)
+    m = re.search(r"\babout\s+((?:how\s+)?.{12,}?)(?:\s+(?:only|but|and then|while|because)\b|[.!?;]|$)", x, re.I)
+    if not m:
+        return None
+    c = scrub(m.group(1)).strip(" ,;:-")
+    for pat, rep in _PLAIN:
+        c = re.sub(pat, rep, c, flags=re.I)
+    words = c.split()
+    if len(words) < 4:
+        return None
+    if len(words) > 12:
+        c = " ".join(words[:12])
+    return c
+
+
+def _topic_in(text: str, keys: set[str]) -> str | None:
+    """A short noun phrase around the first related word of the text ('quantum security'), None when nothing related is there."""
+    for seg in re.split(r"[.!?;:,\n]+|\s[-–—]\s", scrub(text).lower()):
+        toks = re.findall(r"[a-z][a-z0-9'’-]*", seg)
+        for i, tk in enumerate(toks):
+            base = re.sub(r"['’]s$", "", tk).rstrip("s")
+            if len(base) >= 4 and any(base.startswith(k) for k in keys):
+                lo = i - 1 if i > 0 and toks[i - 1] not in _AUX and len(toks[i - 1]) >= 3 and not toks[i - 1].endswith(("ing", "ed", "ly")) else i
+                hi = i + 1
+                if i + 1 < len(toks) and not re.search(r"['’]s$", tk) and toks[i + 1] not in _AUX and len(toks[i + 1]) >= 4 and not toks[i + 1].endswith(("ing", "ed", "ly")):
+                    hi = i + 2
+                return " ".join(re.sub(r"['’]s$", "", w) for w in toks[lo:hi]) or None
+    return None
+
+
+def event_clause(evd: dict | None, name: str | None, sym: str | None, meta_label: str | None = None, meta: dict | None = None, topics: list | None = None) -> str | None:
+    """What happened, in plain words, or None when the evidence is not a clear event about this coin.
+
+    post / watchlist: '@handle posted about how gen z traders quit their jobs to trade' / '@elonmusk posted about quantum security'
+    news / social:    the headline itself, then the caller adds 'following a CoinDesk report'.
+    A fragment, a fun fact, a question or a post that says nothing related to the coin is skipped (None)."""
+    if not evd:
+        return None
+    kind, text = evd.get("kind"), (evd.get("text") or "")
+    handle = (evd.get("handle") or "").lstrip("@")
+    if kind in ("news", "social"):
+        h = (evd.get("hook") or "").strip()
+        return h if len(h.split()) >= 4 else None
+    t0 = _tidy(text, 220)
+    if len(t0.split()) < 5 or _SKIP_POST.search(t0):
+        return None
+    who = f"@{handle} posted" if handle else "an X post was"
+    c = _clause(text)
+    if c:
+        return f"{who} about {c}"
+    keys = {k for k in (str((meta or {}).get("kw") or "").lower(), (meta_label or "").lower()) if len(k) >= 4}
+    for w in re.findall(r"[A-Za-z]{4,}", " ".join(_camel_words(name or "")) + " " + (sym or "")):
+        keys.add(w.lower())
+    keys |= {str(x).lower() for x in (topics or []) if len(str(x)) >= 4}      # words the coin's own evidence is about ('cryptography')
+    keys -= STOP | _GENERIC_META
+    if not keys:
+        return None
+    ph = _topic_in(text, keys)
+    return f"{who} about {ph}" if ph else None
+
+
+def _topic_label(evd: dict | None) -> str | None:
+    """A short subject phrase from a clear event, used only when the meta slug is unreadable ('gen z traders')."""
+    c = _clause((evd or {}).get("text") or "")
+    if not c:
+        return None
+    c = re.sub(r"(?i)^how\s+", "", c)
+    m = re.match(r"(.+?)\s+(?:quit|left|are|is|were|was|just|have|has|had|will|can|can't|cannot|could|may|buy|bought|sell|sold|ended|end|plan|announced|launched)\b", c)
+    subj = (m.group(1) if m else " ".join(c.split()[:3])).strip()
+    return subj if 2 <= len(subj.split()) <= 5 else None
 
 
 def _signs(t: dict | None, dex: dict | None = None) -> str | None:
@@ -348,27 +503,19 @@ def _verb(t: dict | None, strength: str | None) -> str:
     return "has room"
 
 
-def _angle(name: str | None, sym: str, meta: dict | None, evd: dict | None) -> str:
-    if meta and meta.get("kw"):
-        return f"a {meta['kw']} play"
-    hook = (evd or {}).get("hook") or ""
-    # a short noun phrase from the hook, already paraphrased
-    if hook and len(hook.split()) <= 6:
-        return f"a {hook} play"
-    # last distinctive word of the name
-    words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9-]*", name or "") if w.lower() not in {"the", "coin", "inu", "cat", "dog", "token"}]
-    if words and len(words[0]) >= 4:
-        return f"a {words[0].lower()} play"
+def _angle(name: str | None, sym: str, label: str | None) -> str:
+    """'a quantum play' / 'an ai play'. label is the readable meta / topic / category, or None."""
+    if label:
+        return f"{_art(label)} {label} play"
+    words = [w for w in _camel_words(name or "") if len(w) >= 2 and w.lower() not in {"the", "coin", "inu", "cat", "dog", "token"}]
+    if words and len(" ".join(words[:2])) <= 20:
+        ph = " ".join(w.lower() for w in words[:2])
+        return f"{_art(ph)} {ph} play"
     return "the story on its chart"
 
 
-def _context(meta: dict | None, evd: dict | None) -> str:
-    if meta and meta.get("kw"):
-        return f"the {meta['kw']} meta is picking up"
-    hook = (evd or {}).get("hook") or ""
-    if hook and len(hook) <= 40:
-        return f"talk of {hook} is picking up"
-    return "attention is picking up around this one"
+def _context(label: str | None) -> str:
+    return f"the {label} meta is picking up" if label else "attention is picking up around this one"
 
 
 def _vamp_sentence(vm: dict | None) -> str | None:
@@ -452,10 +599,11 @@ def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict,
     """2-3 lowercase sentences in Adam's thesis style. tagline / conviction / confirmation are ignored (signature kept).
 
     Structure, easy to adjust in one place:
-      1. '<context>, so i think $TICKER <could run|has room|is the play> as <angle>.'
-      2. 'there's signs of <real data>, and most importantly, <catalyst> following <source>.'
+      1. '<context>, so i think $TICKER <could run|has room|is the play> as <a|an> <angle> play.'
+      2. 'there's signs of <real data>, and most importantly, @handle posted about <what happened>.'
+         (news: '..., <headline>, following a CoinDesk report'). Skipped when the post is not a clear, related event.
       3. optional vamp: 'it's a vamp of $OG ($cap), so check the ca.'
-    Thin evidence (no watchlist / cited post / news): one honest line, never a fake 'i think'.
+    The meta is always a readable name (humanize_meta), never a glued slug. Thin evidence: one honest line, never a fake 'i think'.
     """
     ev = ev or {}
     evd = pick_evidence(ev, name, sym, ev.get("token"))
@@ -467,40 +615,45 @@ def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict,
     if evd and evd.get("source") and evd["kind"] == "news":
         proper.append(str(evd["source"]))
 
-    if not evd:
-        if meta and meta.get("kw"):
-            line = f"no clear story yet, it's just trading on the {meta['kw']} meta."
-        else:
-            line = "no clear story yet."
+    # a readable name for the story: the meta (humanized), else what the evidence is about, else the coin's category
+    label = humanize_meta(meta, name, ev)
+    event = event_clause(evd, name, sym, label, meta, ev.get('topics')) if evd else None
+    if (not label or len(label) > 22) and event:       # unreadable or too long to say twice: name the story by what the evidence is about
+        label = _topic_label(evd) or label
+    if not label and event:
+        m_ = re.search(r"(?:posted|was) about (.+)$", event)
+        if m_ and 1 <= len(m_.group(1).split()) <= 3:
+            label = m_.group(1)
+    if not label:
+        label = category_label(t, ev.get("enrich") if isinstance(ev, dict) else None)
+
+    if not evd or (not label and not event):
+        kw = humanize_meta(meta, name, ev)
+        line = f"no clear story yet, it's just trading on the {kw} meta." if kw else "no clear story yet."
         if vamp:
             line = line.rstrip(".") + ". " + vamp
         out = _lc_keep(line, proper)
         return _trim(_BANNED.sub("", out), 320)
 
-    ctx = _context(meta, evd)
+    ctx = _context(label)
     verb = _verb(t or {}, strength)
     # 'is the play' when we have a named meta and weaker numbers
-    if (strength or "") not in ("STRONG", "EMERGING") and meta and not ((t or {}).get("buys_h1") and (t or {}).get("sells_h1")):
+    if (strength or "") not in ("STRONG", "EMERGING") and label and not ((t or {}).get("buys_h1") and (t or {}).get("sells_h1")):
         verb = "is the play"
-    angle = _angle(name, sym, meta, evd)
-    s1 = f"{ctx}, so i think {tick} {verb} as {angle}."
+    s1 = f"{ctx}, so i think {tick} {verb} as {_angle(name, sym, label)}."
 
     signs = _signs(t or {}, dex)
-    follow = _following(evd)
-    # 'and most importantly, <catalyst> following <source>'
-    important = f"and most importantly, {evd['hook']}, {follow}" if follow else None
-    if signs and important:
-        s2 = f"{signs}, {important}."
-    elif important:
-        s2 = f"most importantly, the story is {evd['hook']} {follow}."
+    follow = _following(evd) if event and evd["kind"] in ("news", "social") else None
+    if signs and event:
+        s2 = f"{signs}, and most importantly, {event}{', ' + follow if follow else ''}."
+    elif event:
+        s2 = f"most importantly, {event}{', ' + follow if follow else ''}."
     elif signs:
         s2 = f"{signs}."
     else:
         s2 = None
 
     parts = [s1] + ([s2] if s2 else []) + ([vamp] if vamp else [])
-    if evd and evd.get("kind") in ("post",):
-        proper = list(proper) + ["X"]
     out = _lc_keep(" ".join(parts), proper)
     out = re.sub(r"\s{2,}", " ", out).strip()
     out = re.sub(r"\s+([,.])", r"\1", out)
