@@ -1,0 +1,732 @@
+"""Curated X watchlist: recent posts from a fixed list of accounts, matched to coins.
+
+A mention is a post that names this coin by contract address, $TICKER, or a
+multi-word name. A catalyst is a watchlist post whose distinctive key phrase
+matches the coin's name or theme even if the coin itself is not named
+(Elon posts about quantum security -> a quantum coin).
+
+Uses X API v2 recent search with X_BEARER_TOKEN (never logged or printed).
+Account timelines are fetched in batched `from:a OR from:b` queries under the
+512-character query limit and cached for 6 hours, so one scan makes only a
+few requests. Without a token the module no-ops: empty evidence and the
+status line 'X watchlist: needs X API key'.
+
+Without X_BEARER_TOKEN the module reads posts that Buidl (the main bot) pushes to POST /api/xwatch/ingest
+(table xwatch_posts, last 48h). Same matching, same evidence shape; the status line is then
+'X watchlist: fed by Buidl, last update <relative>'.
+
+Relevance is strict: a post counts for a coin only when it clearly refers to that coin's subject (its $TICKER, its
+contract address, its exact name, 2+ of its distinctive keywords, or a post pushed for that coin whose text still contains
+at least one keyword). A popular post from a big account is never attached just because it is popular.
+"""
+from __future__ import annotations
+import os, re, json, hmac, hashlib, time, urllib.parse
+from datetime import datetime, timezone, timedelta
+from . import confirm
+
+# 49 handles. Grouped the way Adam's list is maintained.
+WATCH_ACCOUNTS = (
+    # Breaking/viral news
+    "Breaking911", "nypost", "DailyLoud", "unusual_whales", "MarioNawfal",
+    "spectatorindex", "KobeissiLetter", "CollinRugg", "zerohedge", "DegenerateNews",
+    # Pop culture
+    "PopCrave", "TMZ", "Dexerto",
+    # People whose posts get coined
+    "elonmusk", "realDonaldTrump", "cz_binance", "sama", "MrBeast", "kanyewest", "JeffBezos",
+    # Elon/Bezos orbit
+    "cb_doge", "SpaceX", "Tesla", "blueorigin",
+    # AI and tech
+    "OpenAI", "AnthropicAI", "grok", "nvidia", "testingcatalog",
+    # Crypto news
+    "WatcherGuru", "WuBlockchain", "solana", "Cointelegraph",
+    # Viral/memes/animals
+    "AMAZlNGNATURE", "dodo", "Yoda4ever", "pubity", "historyinmemes",
+    "FearedBuck", "NoContextHumans", "AutismCapital", "kirawontmiss",
+    # Prediction markets
+    "Polymarket",
+    # Memecoin/on-chain
+    "Pumpfun", "a1lon9", "blknoiz06", "lookonchain", "MustStopMurad", "CryptoWizardd",
+)
+WATCH_SET = {h.lower() for h in WATCH_ACCOUNTS}
+
+MAX_QUERY = 512
+LOOKBACK_H = 48
+TTL = 6 * 3600
+FAIL_TTL = 20 * 60
+NEEDS_KEY = "X watchlist: needs X API key"
+
+# Words that never make a catalyst match on their own (generic English + crypto filler).
+STOP = set("""
+    a an the and or but if as at by for from in into of on off to up with without about after before
+    over under again just now then than so very more most other some any each all both few many much
+    this that these those it its it's i we you they he she his her their our my me us them is are was
+    were be been being do does did have has had will would can could should may might must
+    today tonight yesterday tomorrow week month year time people world new first last next
+    like want need say says said get got make made go going went come came see saw look looking
+    know think thought love good great big real true right still even back out here there
+    post tweet video clip photo news breaking alert update live watch check
+    crypto cryptocurrency coin coins token tokens solana sol meme memecoin pump pumpfun
+    defi nft blockchain onchain bitcoin ethereum btc eth usd market markets trading trade
+    launch launched justinu buy sell moon gem rocket
+""".split()) | confirm.COMMON
+
+STATE: dict = {"posts": [], "status": {}}
+
+
+def watch_queries(accounts=None, limit: int = MAX_QUERY) -> list[str]:
+    """Batch `from:handle` ORs so each query (plus the retweet filter) stays under `limit` characters."""
+    accounts = list(accounts or WATCH_ACCOUNTS)
+    def q(handles: list[str]) -> str:
+        return "(" + " OR ".join(f"from:{h}" for h in handles) + ") -is:retweet"
+    batches, cur = [], []
+    for h in accounts:
+        trial = cur + [h]
+        if cur and len(q(trial)) > limit:
+            batches.append(q(cur))
+            cur = [h]
+        else:
+            cur = trial
+    if cur:
+        batches.append(q(cur))
+    return batches
+
+
+def mention_why(text: str, name: str | None, symbol: str | None, mint: str | None) -> str | None:
+    """CA, $TICKER, or a multi-word name. Bare tickers and generic single-word names never match."""
+    if not text:
+        return None
+    if mint and len(mint) >= 32 and mint in text:
+        return "contract address"
+    sym = (symbol or "").strip()
+    if sym and re.search(rf"(?<![A-Za-z0-9])\${re.escape(sym)}(?![A-Za-z0-9])", text, re.I):
+        return f"cashtag ${sym}"
+    nm = (name or "").strip()
+    if nm and " " in nm and re.search(rf"(?<![A-Za-z0-9]){re.escape(nm)}(?![A-Za-z0-9])", text, re.I):
+        return f"name “{name}”"
+    return None
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", (text or "").lower())
+
+
+def key_phrases(text: str) -> list[str]:
+    """Distinctive phrases in a post, longest first. Stopwords and short generic words are dropped."""
+    words = [w for w in _words(text) if w not in STOP and not w.isdigit()]
+    out: list[str] = []
+    for n in (3, 2):
+        for i in range(len(words) - n + 1):
+            out.append(" ".join(words[i:i + n]))
+    for w in words:
+        if len(w) >= 6:
+            out.append(w)
+    # unique, longest first
+    seen, uniq = set(), []
+    for p in out:
+        if p not in seen:
+            seen.add(p)
+            uniq.append(p)
+    return uniq
+
+
+GENERIC_KW = set("""coin coins token tokens sol solana pump pumpfun the and meme memes memecoin inu cat cats dog dogs ai official
+    crypto community project base based launchpad bags launches vault wallet trade trading chart price market""".split())
+_CAMEL = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+")
+
+
+def _kw_ok(w: str) -> bool:
+    return len(w) >= 4 and w not in STOP and w not in GENERIC_KW and not w.isdigit()
+
+
+def coin_keywords(name: str | None, symbol: str | None = None, meta_kw: str | None = None, extra=None) -> list[str]:
+    """The distinctive story words of a coin: from its name (CamelCase and hyphen parts too), its meta and lore keywords.
+    Generic words ('coin', 'sol', 'pump', 'the', 'ai' alone) are dropped. Lowercase, de-duplicated, in order."""
+    out: list[str] = []
+    def add(w):
+        w = str(w or "").lower().strip(" -_.,")
+        if _kw_ok(w) and w not in out:
+            out.append(w)
+    for nm in (name,):
+        raw = str(nm or "")
+        for tok in re.findall(r"[A-Za-z0-9]+", raw):
+            parts = _CAMEL.findall(tok)
+            for w in (parts if len(parts) > 1 else [tok]):          # a glued CamelCase name contributes its words, not the slug
+                add(w)
+    for w in re.findall(r"[a-z0-9]+", str(meta_kw or "").lower()):
+        add(w)
+    for x in (extra or []):
+        for w in re.findall(r"[a-z0-9]+", str(x or "").lower()):
+            add(w)
+    s = (symbol or "").lower()
+    if len(s) >= 5:
+        add(s)
+    return out
+
+
+def _text_words(text: str) -> set[str]:
+    ws = set(_words(text))
+    for w in list(ws):
+        if "-" in w:
+            ws.update(w.split("-"))
+        if w.endswith("s") and len(w) > 4:
+            ws.add(w[:-1])
+    return ws
+
+
+def keyword_hits(text: str, keywords) -> list[str]:
+    ws = _text_words(text)
+    return [k for k in dict.fromkeys(keywords or []) if k in ws]
+
+
+def name_match(text: str, name: str | None) -> bool:
+    """The coin's exact name: a multi-word name, or one distinctive word of 6+ letters ('Quantumlana'), on word boundaries."""
+    nm = (name or "").strip()
+    if not nm:
+        return False
+    single = " " not in nm
+    if single and (len(nm) < 6 or nm.lower() in STOP or nm.lower() in GENERIC_KW):
+        return False
+    return bool(re.search(rf"(?<![A-Za-z0-9]){re.escape(nm)}(?![A-Za-z0-9])", text or "", re.I))
+
+
+def relevance(text: str, name: str | None, symbol: str | None, mint: str | None, keywords=None, matched: bool = False) -> tuple[str, str] | None:
+    """('mention'|'catalyst', why) when the post is clearly about this coin, else None."""
+    if not text:
+        return None
+    w = mention_why(text, name, symbol, mint)
+    if w:
+        return "mention", w
+    if name_match(text, name):
+        return "mention", f"name “{name}”"
+    hits = keyword_hits(text, keywords)
+    if len(hits) >= 2:
+        return "catalyst", "catalyst: " + " + ".join(hits[:3])
+    if matched and hits:
+        return "catalyst", f"catalyst: {hits[0]} (searched for this coin)"
+    return None
+
+
+def catalyst_why(text: str, name: str | None, symbol: str | None, theme: str | None = None,
+                 keywords=None, matched: bool = False) -> str | None:
+    """Strict: a post counts as a catalyst only with 2+ of the coin's distinctive keywords (or 1 when it was pushed for this coin).
+    The coin's theme label alone never matches, and a mention (CA / $TICKER / name) is a mention, not a catalyst."""
+    if mention_why(text, name, symbol, None) or name_match(text, name):
+        return None
+    r = relevance(text, name, symbol, None, coin_keywords(name, symbol, extra=keywords) if keywords is not None else coin_keywords(name, symbol), matched)
+    return r[1] if r and r[0] == "catalyst" else None
+
+
+def _item(post: dict, kind: str, why: str) -> dict:
+    handle = post.get("handle") or "unknown"
+    pid = post.get("id") or ""
+    text = post.get("text") or ""
+    ts = post.get("created_at") or post.get("ts")
+    return {
+        "provider": "x_watch",
+        "label": f"X post by @{handle}",
+        "kind": kind,
+        "title": text[:200],
+        "text": text,
+        "url": post.get("url") or (f"https://x.com/{handle}/status/{pid}" if pid else None),
+        "ts": ts,
+        "created_at": ts,
+        "source": f"@{handle}",
+        "handle": handle,
+        "id": pid,
+        "likes": post.get("likes"),
+        "views": post.get("views"),
+        "why": why,
+        "tier": "watchlist" if str(handle).lower() in WATCH_SET else "post",
+        "matched_coin_id": post.get("matched_coin_id"),
+        "query": post.get("query"),
+    }
+
+
+def for_coin(c: dict, now: datetime | None = None, posts: list | None = None) -> dict:
+    """Match cached posts to one coin, strictly. -> {mentions, catalysts}.
+
+    A post counts only when it clearly refers to this coin: its contract address, $TICKER, exact name, 2+ of its
+    distinctive keywords, or (for a post pushed for this coin) 1 keyword. Watchlist handles first, then other accounts."""
+    now = now or datetime.now(timezone.utc)
+    posts = posts if posts is not None else STATE.get("posts") or []
+    name, symbol, mint = c.get("name"), c.get("symbol"), c.get("token")
+    extra = list(c.get("keywords") or [])
+    ev = c.get("theme_evidence") or []
+    if isinstance(ev, list):
+        for e in ev:
+            if isinstance(e, dict) and e.get("kw"):
+                extra.append(e["kw"])
+            elif isinstance(e, str):
+                extra.append(e)
+    kws = coin_keywords(name, symbol, c.get("meta_kw"), extra + [c.get("concept_word")])
+    mentions, catalysts, seen = [], [], set()
+    cutoff = now - timedelta(hours=LOOKBACK_H)
+    for p in posts:
+        pid = p.get("id")
+        if pid and pid in seen:
+            continue
+        ts = p.get("created_at") or p.get("ts")
+        try:
+            dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+            if dt < cutoff:
+                continue
+        except Exception:
+            pass
+        matched = bool(mint and p.get("matched_coin_id") == mint)
+        r = relevance(p.get("text") or "", name, symbol, mint, kws, matched)
+        if not r:
+            continue
+        if pid:
+            seen.add(pid)
+        (mentions if r[0] == "mention" else catalysts).append(_item(p, r[0], r[1]))
+    rank = lambda it: 0 if it["tier"] == "watchlist" else 1          # watchlist accounts first
+    mentions.sort(key=rank)
+    catalysts.sort(key=rank)
+    return {"mentions": mentions, "catalysts": catalysts}
+
+
+def _parse_search(body) -> list[dict]:
+    if isinstance(body, str):
+        try:
+            body = json.loads(body)
+        except Exception:
+            return []
+    if not isinstance(body, dict):
+        return []
+    users = {u.get("id"): u for u in (body.get("includes") or {}).get("users") or [] if isinstance(u, dict)}
+    out = []
+    for t in body.get("data") or []:
+        if not isinstance(t, dict):
+            continue
+        u = users.get(t.get("author_id")) or {}
+        handle = (u.get("username") or "").lstrip("@")
+        if handle.lower() not in WATCH_SET and handle:
+            # keep it only if it really came from the watchlist (API should already have filtered)
+            continue
+        if not handle:
+            continue
+        pm = t.get("public_metrics") or {}
+        out.append({
+            "id": str(t.get("id") or ""),
+            "text": t.get("text") or "",
+            "created_at": t.get("created_at"),
+            "handle": handle,
+            "name": u.get("name"),
+            "likes": pm.get("like_count"),
+            "views": pm.get("impression_count"),
+        })
+    return out
+
+
+def _rel(seconds: float) -> str:
+    s = max(0, int(seconds))
+    if s < 90:
+        return "just now"
+    if s < 3600:
+        return f"{s // 60} min ago"
+    if s < 86400:
+        return f"{s // 3600}h ago"
+    return f"{s // 86400}d ago"
+
+
+def _refresh_ingested(store, env, now) -> dict:
+    """No X API key: read the posts Buidl pushed to /api/xwatch/ingest. Without any (and the endpoint off) it is the old no-op."""
+    db = getattr(store, "db", None)
+    enabled = bool(ingest_token(env))
+    posts, last = [], None
+    if db is not None:
+        try:
+            posts = ingested(db, now)
+            last = last_ingest(db)
+        except Exception:
+            posts = []
+    if not enabled and not posts:
+        STATE.update({"posts": [], "status": _needs_key_status()})
+        return STATE["status"]
+    when = _rel(now.timestamp() - last) if last else "none yet"
+    status = {"ok": True, "n": len(posts), "why": None, "fed": True, "requests": 0,
+              "line": f"X watchlist: fed by Buidl, last update {when}"}
+    STATE.update({"posts": posts, "status": status})
+    return status
+
+
+def _needs_key_status() -> dict:
+    return {"ok": False, "n": 0, "why": "needs X API key", "line": NEEDS_KEY, "requests": 0}
+
+
+def status_line() -> str:
+    st = STATE.get("status") or {}
+    return st.get("line") or (NEEDS_KEY if not st else f"X watchlist: {st.get('n', 0)} posts")
+
+
+def _http(url: str, token: str) -> tuple[int, str]:
+    return confirm._http_get(url, {"Authorization": f"Bearer {token}"}, 12.0)
+
+
+def refresh(store=None, fetch: bool = True, now: datetime | None = None, env=None, http=None) -> dict:
+    """Load recent watchlist posts into STATE. Cached 6h. No-ops without X_BEARER_TOKEN."""
+    now = now or datetime.now(timezone.utc)
+    env = env if env is not None else os.environ
+    token = (env.get("X_BEARER_TOKEN") or "").strip()
+    if not token:
+        return _refresh_ingested(store, env, now)
+
+    queries = watch_queries()
+    cache_key = "sig:xwatch:v1"
+    if store is not None:
+        hit = store.src_get(cache_key, TTL)
+        if hit is not None and isinstance(hit, dict) and "posts" in hit:
+            STATE.update({"posts": hit["posts"], "status": {**hit.get("status", {}), "cached": True}})
+            return STATE["status"]
+        fail = store.src_get("sigfail:xwatch", FAIL_TTL)
+        if fail is not None and not fetch:
+            STATE.update({"posts": [], "status": {"ok": False, "n": 0, "why": fail.get("why") or "failed", "line": f"X watchlist: {fail.get('why') or 'failed'}", "requests": 0}})
+            return STATE["status"]
+        if not fetch:
+            STATE.update({"posts": [], "status": {"ok": False, "n": 0, "why": "not fetched yet", "line": "X watchlist: not fetched yet", "requests": 0}})
+            return STATE["status"]
+    elif not fetch:
+        STATE.update({"posts": [], "status": {"ok": False, "n": 0, "why": "not fetched yet", "line": "X watchlist: not fetched yet", "requests": 0}})
+        return STATE["status"]
+
+    getter = http or (lambda url: _http(url, token))
+    start = (now - timedelta(hours=LOOKBACK_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    posts, reqs, errors = [], 0, []
+    for q in queries:
+        url = ("https://api.x.com/2/tweets/search/recent?max_results=100"
+               + "&tweet.fields=created_at,public_metrics,author_id"
+               + "&expansions=author_id&user.fields=username,name"
+               + "&start_time=" + urllib.parse.quote(start)
+               + "&query=" + urllib.parse.quote(q))
+        try:
+            st_code, body = getter(url)
+        except Exception as e:
+            errors.append(type(e).__name__)
+            continue
+        reqs += 1
+        if st_code != 200 or not body:
+            errors.append(f"HTTP {st_code}" if st_code else "unreachable")
+            continue
+        posts.extend(_parse_search(body))
+
+    # de-dupe by id
+    seen, uniq = set(), []
+    for p in posts:
+        if p["id"] and p["id"] not in seen:
+            seen.add(p["id"])
+            uniq.append(p)
+        elif not p["id"]:
+            uniq.append(p)
+
+    if uniq or not errors:
+        status = {"ok": True, "n": len(uniq), "why": None, "line": f"X watchlist: {len(uniq)} posts from {len(WATCH_ACCOUNTS)} accounts",
+                  "requests": reqs, "queries": len(queries)}
+        if store is not None:
+            store.src_put(cache_key, {"posts": uniq, "status": status})
+        STATE.update({"posts": uniq, "status": status})
+        return status
+
+    why = errors[0]
+    status = {"ok": False, "n": 0, "why": why, "line": f"X watchlist: {why}", "requests": reqs}
+    if store is not None:
+        store.src_put("sigfail:xwatch", {"why": why})
+    STATE.update({"posts": [], "status": status})
+    return status
+
+
+# ============================================================================================================================
+# Posts pushed by Buidl (POST /api/xwatch/ingest), X-search candidates, and the terms the checker searches for
+# ============================================================================================================================
+MAX_POSTS = 200
+MAX_CANDIDATES = 50
+MAX_BODY = 512 * 1024
+KEEP_H = 48
+NEG_TTL = 6 * 3600
+CAND_KEEP_D = 30
+HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
+ID_RE = re.compile(r"^[A-Za-z0-9_:\-]{1,40}$")
+MINT_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+URL_RE = re.compile(r"^https://(?:www\.)?(?:x|twitter)\.com/[A-Za-z0-9_/\-?=&.%]{1,200}$")
+
+_DDL = """
+CREATE TABLE IF NOT EXISTS xwatch_posts(id TEXT PRIMARY KEY, handle TEXT, text TEXT, created_at TEXT, url TEXT, likes INTEGER, views INTEGER,
+  matched_coin_id TEXT, query TEXT, received_at REAL);
+CREATE INDEX IF NOT EXISTS ix_xwatch_posts_ts ON xwatch_posts(created_at);
+CREATE TABLE IF NOT EXISTS xwatch_state(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS xwatch_candidates(address TEXT PRIMARY KEY, ticker TEXT, post_id TEXT, handle TEXT, text TEXT, url TEXT, created_at TEXT,
+  received_at REAL, status TEXT DEFAULT 'new', processed_at REAL, note TEXT);
+"""
+
+
+def ensure_tables(db) -> None:
+    db.executescript(_DDL)
+
+
+def ingest_token(env=None) -> str:
+    return ((env if env is not None else os.environ).get("XWATCH_INGEST_TOKEN") or "").strip()
+
+
+def ingest_enabled(env=None) -> bool:
+    return bool(ingest_token(env))
+
+
+def check_token(given: str | None, env=None) -> bool:
+    """Constant-time compare against XWATCH_INGEST_TOKEN. False when the env var is unset (endpoint disabled) or the header is missing/wrong."""
+    want = ingest_token(env)
+    if not want or not given:
+        return False
+    return hmac.compare_digest(hashlib.sha256(want.encode()).digest(), hashlib.sha256(str(given).strip().encode()).digest())
+
+
+def _parse_ts(s) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def _int(x):
+    try:
+        v = int(x)
+        return v if v >= 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def clean_post(p, now: datetime) -> dict | None:
+    """One validated post from the body, or None. Any handle is accepted (watchlist handles are tagged later by tier)."""
+    if not isinstance(p, dict):
+        return None
+    pid = str(p.get("id") or "").strip()
+    handle = str(p.get("handle") or "").strip().lstrip("@")
+    text = p.get("text")
+    if not ID_RE.match(pid) or not HANDLE_RE.match(handle) or not isinstance(text, str) or not text.strip():
+        return None
+    ts = _parse_ts(p.get("created_at"))
+    if ts is None or ts < now - timedelta(hours=KEEP_H):
+        return None
+    ts = min(ts, now)
+    url = p.get("url") if isinstance(p.get("url"), str) and URL_RE.match(p["url"]) else (f"https://x.com/{handle}/status/{pid}" if pid.isdigit() else None)
+    mc = p.get("matched_coin_id")
+    return {"id": pid, "handle": handle, "text": text.strip()[:1500], "created_at": ts.strftime("%Y-%m-%dT%H:%M:%SZ"), "url": url,
+            "likes": _int(p.get("likes")), "views": _int(p.get("views")),
+            "matched_coin_id": mc if isinstance(mc, str) and MINT_RE.match(mc) else None,
+            "query": str(p.get("query"))[:200] if p.get("query") else None}
+
+
+def clean_candidate(c, now: datetime) -> dict | None:
+    if not isinstance(c, dict):
+        return None
+    addr = str(c.get("address") or "").strip()
+    if not MINT_RE.match(addr):
+        return None
+    handle = str(c.get("handle") or "").strip().lstrip("@")
+    pid = str(c.get("post_id") or "").strip()
+    ticker = re.sub(r"[^A-Za-z0-9_$]", "", str(c.get("ticker") or "").lstrip("$"))[:20] or None
+    ts = _parse_ts(c.get("created_at")) or now
+    if ts < now - timedelta(hours=KEEP_H):
+        return None
+    ts = min(ts, now)
+    text = c.get("text") if isinstance(c.get("text"), str) else ""
+    if not pid or not ID_RE.match(pid):
+        pid = "cand:" + addr[:20]
+    return {"address": addr, "ticker": ticker, "post_id": pid, "handle": handle if HANDLE_RE.match(handle) else None, "text": text.strip()[:1500],
+            "url": c.get("url") if isinstance(c.get("url"), str) and URL_RE.match(c["url"]) else (f"https://x.com/{handle}/status/{pid}" if handle and pid.isdigit() and HANDLE_RE.match(handle) else None),
+            "created_at": ts.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def _set_state(db, k: str, v) -> None:
+    db.execute("INSERT OR REPLACE INTO xwatch_state(k,v) VALUES(?,?)", (k, str(v)))
+
+
+def last_ingest(db) -> float | None:
+    r = db.execute("SELECT v FROM xwatch_state WHERE k='last_ingest'").fetchone()
+    try:
+        return float(r[0]) if r else None
+    except (TypeError, ValueError):
+        return None
+
+
+def prune(db, now: datetime) -> int:
+    cut = (now - timedelta(hours=KEEP_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    n = db.execute("DELETE FROM xwatch_posts WHERE created_at < ?", (cut,)).rowcount
+    db.execute("DELETE FROM xwatch_candidates WHERE received_at < ?", (now.timestamp() - CAND_KEEP_D * 86400,))
+    return n or 0
+
+
+def _upsert_post(db, p: dict, now: datetime) -> None:
+    db.execute("INSERT INTO xwatch_posts(id,handle,text,created_at,url,likes,views,matched_coin_id,query,received_at) VALUES(?,?,?,?,?,?,?,?,?,?) "
+               "ON CONFLICT(id) DO UPDATE SET handle=excluded.handle, text=excluded.text, created_at=excluded.created_at, url=excluded.url, likes=excluded.likes, "
+               "views=excluded.views, matched_coin_id=COALESCE(excluded.matched_coin_id, xwatch_posts.matched_coin_id), query=COALESCE(excluded.query, xwatch_posts.query), "
+               "received_at=excluded.received_at",
+               (p["id"], p["handle"], p["text"], p["created_at"], p["url"], p["likes"], p["views"], p["matched_coin_id"], p["query"], now.timestamp()))
+
+
+def ingest(db, posts, candidates=None, now: datetime | None = None) -> dict:
+    """Validate and store a push from Buidl. Posts upsert by id (last 48h kept). Candidates (X-found contract addresses) are queued for the next
+    scan; each one also stores its post so the coin gets it as evidence. The caller has already enforced the 200 / 50 / 512KB limits."""
+    now = now or datetime.now(timezone.utc)
+    ensure_tables(db)
+    ok = bad = 0
+    for p in posts or []:
+        cp = clean_post(p, now)
+        if cp:
+            _upsert_post(db, cp, now)
+            ok += 1
+        else:
+            bad += 1
+    c_new = c_dup = c_bad = 0
+    for c in candidates or []:
+        cc = clean_candidate(c, now)
+        if not cc:
+            c_bad += 1
+            continue
+        row = db.execute("SELECT status, processed_at FROM xwatch_candidates WHERE address=?", (cc["address"],)).fetchone()
+        if row:
+            c_dup += 1
+            if row[0] in ("not_found", "out_of_range") and now.timestamp() - (row[1] or 0) >= NEG_TTL:     # the negative cache is over: look again
+                db.execute("UPDATE xwatch_candidates SET status='new' WHERE address=?", (cc["address"],))
+        else:
+            db.execute("INSERT INTO xwatch_candidates(address,ticker,post_id,handle,text,url,created_at,received_at,status) VALUES(?,?,?,?,?,?,?,?, 'new')",
+                       (cc["address"], cc["ticker"], cc["post_id"], cc["handle"], cc["text"], cc["url"], cc["created_at"], now.timestamp()))
+            c_new += 1
+        if cc["handle"] and cc["text"]:                                     # the post that carries the address is the coin's evidence (matches by CA)
+            sp = clean_post({"id": cc["post_id"], "handle": cc["handle"], "text": cc["text"], "created_at": cc["created_at"], "url": cc["url"], "matched_coin_id": cc["address"]}, now)
+            if sp:
+                _upsert_post(db, sp, now)
+    _set_state(db, "last_ingest", now.timestamp())
+    pruned = prune(db, now)
+    db.commit()
+    return {"ok": True, "accepted": ok, "rejected": bad, "pruned": pruned,
+            "candidates": {"new": c_new, "duplicate": c_dup, "invalid": c_bad}}
+
+
+def ingested(db, now: datetime | None = None) -> list[dict]:
+    """Posts of the last 48h, newest first, in the shape _parse_search returns (plus url / matched_coin_id / query)."""
+    now = now or datetime.now(timezone.utc)
+    ensure_tables(db)
+    cut = (now - timedelta(hours=KEEP_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = db.execute("SELECT id,handle,text,created_at,url,likes,views,matched_coin_id,query FROM xwatch_posts WHERE created_at >= ? ORDER BY created_at DESC LIMIT 3000", (cut,)).fetchall()
+    return [{"id": r[0], "handle": r[1], "text": r[2], "created_at": r[3], "url": r[4], "likes": r[5], "views": r[6], "matched_coin_id": r[7], "query": r[8]} for r in rows]
+
+
+def status(db, env=None, now: datetime | None = None) -> dict:
+    """GET /api/xwatch/status (no auth): {enabled, posts_48h, last_ingest_at, candidates_*}."""
+    now = now or datetime.now(timezone.utc)
+    ensure_tables(db)
+    cut = (now - timedelta(hours=KEEP_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    n = db.execute("SELECT COUNT(*) FROM xwatch_posts WHERE created_at >= ?", (cut,)).fetchone()[0]
+    last = last_ingest(db)
+    cnt = dict(db.execute("SELECT status, COUNT(*) FROM xwatch_candidates GROUP BY status").fetchall())
+    total = sum(cnt.values())
+    return {"enabled": ingest_enabled(env), "posts_48h": n,
+            "last_ingest_at": datetime.fromtimestamp(last, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if last else None,
+            "candidates_received": total, "added": cnt.get("added", 0), "out_of_range": cnt.get("out_of_range", 0),
+            "not_found": cnt.get("not_found", 0), "pending": cnt.get("new", 0)}
+
+
+def terms_for(sigs: list[dict], limit: int = 30) -> list[dict]:
+    """The terms Buidl searches X for: the shown coins (in range, clean first), each with its distinctive story words."""
+    from . import writeup
+    ranked = sorted([s for s in sigs if s.get("token")], key=lambda s: bool(s.get("junk") or (s.get("card") or {}).get("junk")))
+    out = []
+    for s in ranked[:limit]:
+        card = s.get("card") if isinstance(s.get("card"), dict) else {}
+        lore = card.get("lore") or s.get("lore_view") or s.get("lore") or {}
+        lore = lore if isinstance(lore, dict) else {}
+        wa = lore.get("wu_args") if isinstance(lore.get("wu_args"), dict) else {}
+        meta = wa.get("meta") or ({"kw": lore["meta"]} if lore.get("meta") else None)
+        name = s.get("name") or card.get("name") or s.get("symbol")
+        label = writeup.humanize_meta(meta, name) if meta else None
+        hits = list(lore.get("evidence_hits") or (lore.get("evidence_theme") or {}).get("hits") or [])
+        kws = coin_keywords(name, s.get("symbol"), (meta or {}).get("kw") if meta else None, [label] + hits)
+        out.append({"coin_id": s["token"], "ticker": s.get("symbol"), "name": name, "meta": label, "keywords": kws[:10]})
+    return out
+
+
+# ---- X search as a discovery source ---------------------------------------------------------------------------------------
+def _mark_cand(db, addr: str, status: str, now: datetime, note: str | None = None) -> None:
+    db.execute("UPDATE xwatch_candidates SET status=?, processed_at=?, note=? WHERE address=?", (status, now.timestamp(), note, addr))
+
+
+def lookup_row(client, addr: str, now: datetime) -> dict | None:
+    """One CoinGecko onchain call: the pools that trade this token. -> a scan row (source 'x_search') for the deepest pool, or None."""
+    from .collect import normalise
+    resp = client.token_pools(addr)
+    if not resp or not isinstance(resp, dict):
+        return None
+    tokens = {i["id"]: i["attributes"] for i in resp.get("included", []) if i.get("type") == "token" and isinstance(i.get("attributes"), dict)}
+    best = None
+    for pool in resp.get("data") or []:
+        try:
+            base = ((pool.get("relationships") or {}).get("base_token") or {}).get("data", {}).get("id", "")
+            if base != f"solana_{addr}":
+                continue
+            r = normalise(pool, tokens, "x_search", now)
+        except Exception:
+            continue
+        if r and r.get("token") == addr and (best is None or r["liq"] > best["liq"]):
+            best = r
+    return best
+
+
+def discover(client, store, rows: list[dict], now: datetime | None = None, log=print, env=None) -> dict:
+    """Second discovery source: contract addresses found on X. Looks up the queued candidates (max XWATCH_CAND_MAX per scan, negative results cached 6h),
+    applies the cap range, and appends the survivors to `rows` as normal coins with sources ['x_search']. Junk rules, safety, confirm and the thesis
+    run afterwards exactly as for every other coin. Coins added earlier (last 48h) are refreshed each scan so they keep updating."""
+    from . import mcap
+    from . import filter as filt
+    env = env if env is not None else os.environ
+    now = now or datetime.now(timezone.utc)
+    db = store.db
+    ensure_tables(db)
+    cap = int(env.get("XWATCH_CAND_MAX", 15) or 15)
+    by_tok = {r["token"]: r for r in rows}
+    out = {"looked": 0, "added": 0, "known": 0, "out_of_range": 0, "not_found": 0}
+    pending = [r[0] for r in db.execute("SELECT address FROM xwatch_candidates WHERE status='new' ORDER BY received_at LIMIT 200")]
+    again = [r[0] for r in db.execute("SELECT address FROM xwatch_candidates WHERE status='added' AND received_at > ? ORDER BY received_at DESC LIMIT 30", (now.timestamp() - KEEP_H * 3600,))]
+    for addr in pending + again:
+        was_new = addr in pending
+        if addr in by_tok:                                              # already tracked by the pool sources: just tag it
+            srcs = by_tok[addr].setdefault("sources", [])
+            if "x_search" not in srcs:
+                srcs.append("x_search")
+            if was_new:
+                _mark_cand(db, addr, "added", now, "already tracked")
+                out["known"] += 1
+            continue
+        neg = store.src_get(f"xcand:neg:{addr}", NEG_TTL)
+        if neg is not None:
+            st = neg.get("status") or "not_found"
+            _mark_cand(db, addr, st, now, "cached")
+            out[st] = out.get(st, 0) + (1 if was_new else 0)
+            continue
+        if out["looked"] >= cap:
+            continue
+        out["looked"] += 1
+        try:
+            r = lookup_row(client, addr, now)
+        except Exception:
+            r = None
+        if not r:
+            store.src_put(f"xcand:neg:{addr}", {"status": "not_found"})
+            _mark_cand(db, addr, "not_found", now)
+            out["not_found"] += 1
+            continue
+        mcap.mark([r])
+        reason = filt.cap_reason(r)
+        if reason:
+            store.src_put(f"xcand:neg:{addr}", {"status": "out_of_range", "cap": r.get("cap_usd")})
+            _mark_cand(db, addr, "out_of_range", now, reason)
+            out["out_of_range"] += 1
+            continue
+        rows.append(r)
+        by_tok[addr] = r
+        _mark_cand(db, addr, "added", now)
+        out["added"] += 1 if was_new else 0
+        out["refreshed"] = out.get("refreshed", 0) + (0 if was_new else 1)
+    db.commit()
+    if any(out.values()):
+        log(f"  X search discovery: {out['looked']} looked up, {out['added']} added, {out['out_of_range']} out of range, {out['not_found']} not found, {out['known']} already tracked")
+    return out

@@ -16,7 +16,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
 from scanner.dashboard_data import overview, token_detail, rotation, top_pick
 from scanner.paper import Ledger
-from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded
+from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -92,12 +92,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self._app_info())
             if u.path == "/api/tg/status":
                 return self._json(self._tg_status())
+            if u.path == "/api/xwatch/status":                  # no auth, read-only: how the X watchlist feed is doing
+                store = Store(self.server.db_path)
+                try:
+                    return self._json(xwatch.status(store.db))
+                finally:
+                    store.db.close()
+            if u.path == "/api/xwatch/terms":                   # no auth, read-only: what to search X for (the shown coins and their story words)
+                store = Store(self.server.db_path)
+                try:
+                    ov = overview(store, DATA, top=120, tiers=("low",), show_all=True)
+                    return self._json({"terms": xwatch.terms_for(ov.get("signals") or [], 30)})
+                finally:
+                    store.db.close()
             if u.path == "/api/overview":
                 store = Store(self.server.db_path)
                 try:
+                    raw_all = (q.get("show_all", [None])[0])
+                    # default includes junk (flagged) so the UI Show all toggle can reveal them; ?show_all=0 returns the clean list only
+                    show_all = True if raw_all is None else (raw_all or "").strip().lower() not in ("0", "false", "no", "off")
                     return self._json(overview(store, DATA, lookback=int(q.get("lookback", ["30"])[0]),
                                                top=min(int(q.get("top", ["25"])[0]), 120),
-                                               tiers=mcap.parse_tiers(q.get("tiers", ["low"])[0])))
+                                               tiers=mcap.parse_tiers(q.get("tiers", ["low"])[0]),
+                                               show_all=show_all))
                 finally:
                     store.db.close()
             m = re.fullmatch(r"/api/token/([A-Za-z0-9]{20,60})", u.path)
@@ -133,7 +150,7 @@ class Handler(BaseHTTPRequestHandler):
                     conf_ = {"coins_checked": sum(now_.values()), "now": now_, "without_the_new_providers": was_, "coins_per_provider": by_}
                 finally:
                     store_.db.close()
-                return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "confirmation": conf_, "attribution": "Google Trends RSS, public Telegram previews, crypto press RSS, pump.fun"})
+                return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "confirmation": conf_, "attribution": "Google Trends RSS, X watchlist, crypto press RSS, pump.fun"})
             if u.path == "/api/track":                         # public auto track record: every Watch / Strong pick, paper-traded by fixed rules
                 from scanner import track as _tk
                 store = Store(self.server.db_path)
@@ -275,6 +292,39 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return (self.headers.get("Content-Type") or "").startswith("application/json")
 
+    def _xwatch_ingest(self):
+        """POST /api/xwatch/ingest  header X-Ingest-Token  body {"posts":[...<=200], "candidates":[...<=50]}  (<=512KB). 404 when XWATCH_INGEST_TOKEN is unset."""
+        if not xwatch.ingest_enabled():
+            return self._json({"error": "not found"}, 404)
+        if not self._limit("xingest", 60):
+            return
+        if not xwatch.check_token(self.headers.get("X-Ingest-Token")):
+            return self._json({"error": "unauthorized"}, 401)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._json({"error": "bad length"}, 400)
+        if n <= 0:
+            return self._json({"error": "empty body"}, 400)
+        if n > xwatch.MAX_BODY:
+            self.close_connection = True
+            return self._json({"error": "body too large", "max_bytes": xwatch.MAX_BODY}, 413)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return self._json({"error": "bad json"}, 400)
+        posts = body.get("posts", []) if isinstance(body, dict) else None
+        cands = body.get("candidates", []) if isinstance(body, dict) else None
+        if not isinstance(posts, list) or not isinstance(cands, list):
+            return self._json({"error": "expected {posts:[...], candidates:[...]}"}, 400)
+        if len(posts) > xwatch.MAX_POSTS or len(cands) > xwatch.MAX_CANDIDATES:
+            return self._json({"error": "too many items", "max_posts": xwatch.MAX_POSTS, "max_candidates": xwatch.MAX_CANDIDATES}, 413)
+        store = Store(self.server.db_path)
+        try:
+            return self._json(xwatch.ingest(store.db, posts, cands))
+        finally:
+            store.db.close()
+
     def do_POST(self):
         u = urlparse(self.path)
         m = re.fullmatch(r"/tg/webhook/([0-9a-f]{32})", u.path)
@@ -292,6 +342,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             return self._json({"ok": True})
+        if u.path == "/api/xwatch/ingest":                      # server-to-server: its own auth (X-Ingest-Token), no browser origin check
+            return self._xwatch_ingest()
         if not self._same_origin():
             return self._json({"error": "forbidden"}, 403)
         if u.path == "/api/tg/link":                             # 'Get alerts on Telegram': a one-time deep link carrying the chosen tiers

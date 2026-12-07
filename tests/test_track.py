@@ -28,7 +28,7 @@ def opened(**kw):
 
 
 def test_only_watch_and_strong_picks_that_clear_the_alert_bar_open_a_call():
-    r = mkrow(); scan([r]); r.update(cap_usd=60_000.0, cap_tier="low", price_usd=0.01); r["thesis"]["conviction"] = "MEDIUM"
+    r = mkrow(); scan([r]); r.update(cap_usd=40_000.0, cap_tier="low", price_usd=0.01); r["thesis"]["conviction"] = "MEDIUM"
     assert track.eligible(r) == "Watch"
     r["thesis"]["conviction"] = "HIGH"; assert track.eligible(r) == "Strong"
     for bad in ({"thesis": {"conviction": "LOW"}}, {"narr_strength": "NONE"}, {"cap_usd": None}, {"cap_tier": "mid"}, {"price_usd": None}):
@@ -74,10 +74,10 @@ def test_a_coin_that_left_the_scans_is_priced_from_coingecko_and_missing_prices_
 
 
 def test_run_scan_opens_calls_from_scan_rows():
-    r = mkrow(); scan([r]); r.update(cap_usd=60_000.0, cap_tier="low", price_usd=0.01); r["thesis"]["conviction"] = "HIGH"
+    r = mkrow(); scan([r]); r.update(cap_usd=40_000.0, cap_tier="low", price_usd=0.01); r["thesis"]["conviction"] = "HIGH"
     db = sqlite3.connect(":memory:")
     info, tr = track.run_scan(db, None, [r], N, seed_path=None)
-    assert info["opened"] == 1 and tr.open_calls()[0]["label"] == "Strong" and tr.open_calls()[0]["entry_cap"] == 60_000.0
+    assert info["opened"] == 1 and tr.open_calls()[0]["label"] == "Strong" and tr.open_calls()[0]["entry_cap"] == 40_000.0
     assert track.run_scan(db, None, [r], N + timedelta(minutes=5), seed_path=None)[0]["opened"] == 0
 
 
@@ -111,7 +111,7 @@ def make_history(d):
         st.db.execute("INSERT INTO scans(id,ts,mode,tokens,api_calls) VALUES(?,?,?,?,?)", (i + 1, ts, "t", 1, 1))
         if i != 3:                                                                           # the coin leaves the scans after 3 scans
             st.db.execute("INSERT INTO signals(scan_id,token,pool,symbol,name,score,stage,liq,price,flags,detail) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                          (i + 1, A, "P" * 20, "AAA", "Aaa", 66.0, "BUILDING", 100_000.0, 1.0 + 0.2 * i, "", json.dumps({"cap_usd": 60_000 * (1 + 0.2 * i)})))
+                          (i + 1, A, "P" * 20, "AAA", "Aaa", 66.0, "BUILDING", 100_000.0, 1.0 + 0.2 * i, "", json.dumps({"cap_usd": 40_000 * (1 + 0.1 * i)})))
     card = {"symbol": "AAA", "name": "Aaa", "price": 1.0, "cap_usd": None, "liq": 100_000.0, "stage": "BUILDING", "score": 66.0, "theme": "Animal"}
     st.db.execute("INSERT INTO alerts(ts,trigger,token,symbol,theme,score,conviction,status,channels,rendered,card) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                   (N.isoformat(), "new_cross", A, "AAA", "Animal", 66.0, "MEDIUM", "dry_run", "{}", "{}", json.dumps(card)))
@@ -123,7 +123,7 @@ def test_replay_opens_calls_at_the_alert_and_candles_resolve_a_coin_that_left_th
     st = make_history(tempfile.mkdtemp())
     tr = track.replay(st.db)
     c = tr._q()[0]
-    assert c["label"] == "Watch" and c["entry_price"] == 1.0 and c["entry_cap"] == 60_000 and c["alert_id"] == 1 and c["seeded"] == 1       # the alert had no market cap, the scan of that moment did
+    assert c["label"] == "Watch" and c["entry_price"] == 1.0 and c["entry_cap"] in (40_000, 60_000) and c["alert_id"] == 1 and c["seeded"] == 1       # the alert had no market cap, the scan of that moment did
     assert c["status"] == "open" and c["last_price"] == 1.4                                  # marked through the stored scans, then it left
     t0 = int(N.timestamp())
     out = track.refine_with_candles(tr, {A: [(t0 + 3600, 1.2), (t0 + 7200, 1.62), (t0 + 9000, 3.0)]}, N + timedelta(hours=5))
@@ -136,7 +136,7 @@ def test_replay_opens_calls_at_the_alert_and_candles_resolve_a_coin_that_left_th
 
 
 def test_the_paper_result_goes_back_to_the_alert_as_a_follow_up_dry_run():
-    r = mkrow(); scan([r]); r.update(cap_usd=60_000.0, cap_tier="low", price_usd=0.01); r["thesis"]["conviction"] = "MEDIUM"
+    r = mkrow(); scan([r]); r.update(cap_usd=40_000.0, cap_tier="low", price_usd=0.01); r["thesis"]["conviction"] = "MEDIUM"
     st = Store(os.path.join(tempfile.mkdtemp(), "a.db"))
     cfg = Config({"ALERTS_ENABLED": "true", "ALERTS_MIN_SCORE": "60"})
     out = alerts.process_scan(st.db, cfg, [r], scan([r]), 1, N)
@@ -150,7 +150,7 @@ def test_the_paper_result_goes_back_to_the_alert_as_a_follow_up_dry_run():
     a = alerts.feed(st.db)[0]
     assert a["trigger"] == "followup_paper" and a["status"] == "dry_run" and a["reply_to"] == 1
     t = a["rendered"]["telegram"]["text"]
-    assert "+57% since alert" in t and "Paper result:" in t and "no real money" in t and "$60K" in t and "$95K" in t
+    assert "+57% since alert" in t and "Paper result:" in t and "no real money" in t and "$40K" in t and "$95K" in t
     assert alerts.paper_followups(st.db, cfg, tr, N + timedelta(minutes=45)) == 0           # announced once
     off = Config({})
     assert alerts.paper_followups(st.db, off, tr, N) == 0

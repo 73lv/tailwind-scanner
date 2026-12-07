@@ -25,11 +25,11 @@ from email.utils import parsedate_to_datetime
 from .themes import category_theme
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
-PROVIDERS = ["coingecko_trending", "coingecko_news", "google_news", "crypto_rss", "telegram", "pumpfun", "cryptopanic", "dexscreener", "reddit", "x", "narrative_watch"]
-CHEAP = ("crypto_rss", "telegram", "pumpfun")          # read from the shared, cached pages (scanner/signals.py): free to run on every candidate
-SIG_V = 1                                              # bump when a provider is added: older stored checks are then redone
+PROVIDERS = ["coingecko_trending", "coingecko_news", "google_news", "crypto_rss", "x_watch", "pumpfun", "cryptopanic", "dexscreener", "reddit", "x", "narrative_watch"]
+CHEAP = ("crypto_rss", "x_watch", "pumpfun")          # shared cached pages / one watchlist refresh: cheap to run on every top candidate
+SIG_V = 2                                              # bump when a provider is added: older stored checks are then redone
 PROVIDER_LABEL = {"coingecko_trending": "CoinGecko trending", "coingecko_news": "CoinGecko news", "google_news": "Google News",
-                  "cryptopanic": "CryptoPanic", "crypto_rss": "Crypto press", "telegram": "Public Telegram channels", "pumpfun": "pump.fun live", "dexscreener": "DexScreener", "reddit": "Reddit", "x": "X", "narrative_watch": "Narrative watch"}
+                  "cryptopanic": "CryptoPanic", "crypto_rss": "Crypto press", "x_watch": "X watchlist", "pumpfun": "pump.fun live", "dexscreener": "DexScreener", "reddit": "Reddit", "x": "X", "narrative_watch": "Narrative watch"}
 GAP = {"news.google.com": 1.2, "api.dexscreener.com": 0.3, "www.reddit.com": 2.0, "cryptopanic.com": 1.0, "api.x.com": 1.0,
        "pro-api.coingecko.com": 0.2, "api.coingecko.com": 1.0}
 TTL = {"coin": 45 * 60, "lists": 10 * 60, "fail": 30 * 60}
@@ -265,7 +265,7 @@ class Sources:
     # -- free narrative sources (scanner/signals.py): read from the cached shared pages, no per-coin request -------------------
     def _sig(self, which: str):
         from . import signals
-        st = (signals.STATE.get("status") or {}).get({"crypto_rss": "crypto_rss", "telegram": "telegram", "pumpfun": "pumpfun"}[which]) or {}
+        st = (signals.STATE.get("status") or {}).get({"crypto_rss": "crypto_rss", "pumpfun": "pumpfun"}[which]) or {}
         if not st.get("ok"):
             self.failed[which] = st.get("why") or "not loaded"
             return signals, False
@@ -277,20 +277,26 @@ class Sources:
             return [], False
         return [self._m("crypto_rss", "news", it["title"], it["url"], it["ts"], it["source"], it["why"]) for it in sg.feed_matches(c.get("name"), c.get("symbol"), c.get("token"))], True
 
-    def telegram(self, c):
-        sg, ok = self._sig("telegram")
-        if not ok:
+    def x_watch(self, c):
+        """Posts from the curated X account list (scanner/xwatch.py). Cached at the scan level; no per-coin request."""
+        from . import xwatch
+        st = xwatch.STATE.get("status") or {}
+        if st.get("why") == "needs X API key" or st.get("line") == xwatch.NEEDS_KEY:
+            return [], None
+        if not st.get("ok") and not xwatch.STATE.get("posts"):
+            self.failed["x_watch"] = st.get("why") or "not loaded"
             return [], False
-        m = sg.tg_mentions(c.get("token"), c.get("symbol"))
-        if c.get("dup_symbol"):                              # copycats share the ticker, so a ticker mention cannot say which coin it is: only the address counts
-            m = {**m, "ticker": []}
-        if not (m["ca"] or len(m["ticker"]) >= 2):          # one $TICKER mention alone is noise (copycats share tickers); a contract address counts alone
-            return [], True
-        chans = m["ca"] + [x for x in m["ticker"] if x not in m["ca"]]
-        out = self._m("telegram", "social", f"Mentioned in {len(chans)} public Telegram channel{'s' if len(chans) != 1 else ''}", f"https://t.me/s/{chans[0]}", self.now.isoformat(),
-                      "Telegram", "contract address" if m["ca"] else "cashtag")
-        out.update({"channels": chans, "n_ca": len(m["ca"]), "n_ticker": len(m["ticker"])})
-        return [out], True
+        data = xwatch.for_coin(c, now=self.now)
+        out = []
+        for kind in ("mentions", "catalysts"):
+            for p in data.get(kind) or []:
+                m = self._m("x_watch", p.get("kind") or kind.rstrip("s"), p.get("text") or p.get("title"), p.get("url"),
+                            p.get("created_at") or p.get("ts"), p.get("source") or p.get("label"), p.get("why") or kind.rstrip("s"))
+                m.update({"handle": p.get("handle"), "text": p.get("text"), "likes": p.get("likes"), "views": p.get("views"),
+                          "created_at": p.get("created_at") or p.get("ts"), "x_kind": p.get("kind")})
+                out.append(m)
+        self._x_watch = data
+        return out, True
 
     def pumpfun(self, c):
         sg, ok = self._sig("pumpfun")
@@ -381,9 +387,10 @@ class Sources:
         """c: token, symbol, name, theme, coingecko_coin_id, sources (onchain list names), concept_query/concept_word (optional).
         -> confirmation dict (see module docstring)."""
         self.failed = {}
+        self._x_watch = None
         matches, answered, skipped = [], [], {}
         for prov, fn in (("coingecko_trending", self.coingecko_trending), ("coingecko_news", self.coingecko_news), ("google_news", self.google_news),
-                         ("crypto_rss", self.crypto_rss), ("telegram", self.telegram), ("pumpfun", self.pumpfun),
+                         ("crypto_rss", self.crypto_rss), ("x_watch", self.x_watch), ("pumpfun", self.pumpfun),
                          ("cryptopanic", self.cryptopanic), ("dexscreener", self.dexscreener), ("reddit", self.reddit), ("x", self.x_search)):
             if cheap and prov not in CHEAP:
                 continue
@@ -410,8 +417,17 @@ class Sources:
         src = c.get("sources") or []
         onchain = {"trending": sorted({s.split("_", 1)[1] for s in src if s.startswith("trending_")}, key=lambda w: ["5m", "1h", "6h", "24h"].index(w) if w in ("5m", "1h", "6h", "24h") else 9),
                    "new_pool": any(s.startswith("new_p") for s in src), "categories": [s[4:] for s in src if s.startswith("cat:")]}
+        from . import xwatch as _xw
+        xw = getattr(self, "_x_watch", None)
+        if xw is None:
+            try:
+                xw = _xw.for_coin(c, now=self.now)
+            except Exception:
+                xw = {"mentions": [], "catalysts": []}
+        self._x_watch = None
         return {"status": status, "count": n, "providers": providers, "sources": matches, "context": ctx, "onchain": onchain,
-                "answered": answered, "failed": dict(self.failed), "skipped": skipped, "checked_at": self.now.isoformat(), "sig_v": SIG_V}
+                "answered": answered, "failed": dict(self.failed), "skipped": skipped, "checked_at": self.now.isoformat(), "sig_v": SIG_V,
+                "x_watch": xw}
 
     def theme_trending_categories(self, c):
         d = self._cget("cg:trending", TTL["lists"])
@@ -443,11 +459,13 @@ def merge_cheap(old: dict | None, cheap: dict) -> dict:
     res["answered"] = sorted((set(old.get("answered") or []) - set(CHEAP)) | set(cheap["answered"]))
     res["failed"] = {**{k: v for k, v in (old.get("failed") or {}).items() if k not in CHEAP}, **{k: v for k, v in (cheap.get("failed") or {}).items() if k in CHEAP}}
     res["sig_v"], res["checked_at"] = SIG_V, cheap["checked_at"]
+    if "x_watch" in cheap:
+        res["x_watch"] = cheap["x_watch"]
     return recount(res)
 
 
 def confirm_rows(store, client, rows: list[dict], scan_id=None, max_checks: int = 10, min_score: float = 35.0, ttl_min: float = 45, log=print, top_n: int = 40) -> dict:
-    """Check the best rows of a scan. The first max_checks get every provider (cached); up to top_n get the cheap shared-page providers (Telegram, crypto press,
+    """Check the best rows of a scan. The first max_checks get every provider (cached); up to top_n get the cheap shared-page providers (X watchlist, crypto press,
     pump.fun) too, at no extra request. Sets r['confirmation'] on every row that has one (fresh or from the last stored check). Returns counters.
     Disabled with SOURCES_ENABLED=false; the free narrative sources alone with SIGNALS_ENABLED=false."""
     env = os.environ
@@ -461,6 +479,9 @@ def confirm_rows(store, client, rows: list[dict], scan_id=None, max_checks: int 
         from . import signals
         try:
             stats["signals"] = {k: (v.get("ok"), v.get("n")) for k, v in signals.refresh(store, fetch=True).items()}
+            from . import xwatch
+            stats["x_watch"] = xwatch.refresh(store, fetch=True)
+            stats["signals"]["x_watch"] = (bool(stats["x_watch"].get("ok")), stats["x_watch"].get("n") or 0)
             sig_on = any(ok for ok, _ in stats["signals"].values())           # nothing reachable: no cheap top-ups (they would only say 'unknown')
         except Exception as e:                              # the free sources must never break a scan
             log(f"  free narrative sources unavailable: {type(e).__name__}")
@@ -497,5 +518,5 @@ def confirm_rows(store, client, rows: list[dict], scan_id=None, max_checks: int 
         r["confirmation"] = res
         stats["checked"] += 1
         done += 1
-    log(f"  confirmation: {stats['checked']} checked, {stats['reused']} reused from cache, {stats['cheap']} topped up with Telegram / press / pump.fun" + (f", failed sources: {src.failed}" if src.failed else ""))
+    log(f"  confirmation: {stats['checked']} checked, {stats['reused']} reused from cache, {stats['cheap']} topped up with X watchlist / press / pump.fun" + (f", failed sources: {src.failed}" if src.failed else ""))
     return stats

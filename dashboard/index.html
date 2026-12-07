@@ -68,6 +68,7 @@ a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius
 .tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;background:var(--panel)}
 .tag.early{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.over{color:var(--warn);border-color:var(--warn)}.coin.dim{opacity:.62}
 .agb{font-size:11px;font-weight:700;color:var(--ind2);background:var(--gsoft);border:1px solid var(--g);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}
+.xf{font-size:10.5px;color:var(--mut,#8a8f98);border:1px solid var(--line,#2a2f38);border-radius:99px;padding:0 6px;white-space:nowrap;margin-left:6px;vertical-align:1px}
 .vmp{font-size:11px;font-weight:700;color:var(--bad);background:var(--panel);border:1px solid var(--bad);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}.vmp.og{color:var(--warn);border-color:var(--warn)}
 .tag.tier{color:var(--blue);border-color:var(--blue)}
 .tag.hint{color:var(--blue);border-color:var(--blue);background:var(--blue-bg)}.tag.hint.risk{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}.tag.hint.weak{opacity:.8}
@@ -172,7 +173,8 @@ const $=s=>document.querySelector(s);
 const money=x=>x==null?"-":x>=1e9?"$"+(x/1e9).toFixed(1)+"B":x>=1e6?"$"+(x/1e6).toFixed(1)+"M":x>=1e3?"$"+(x/1e3).toFixed(1)+"K":"$"+Math.round(x);
 const vampB=v=>!v||!v.badge?"":v.role==="vamp"?`<span class="vmp" title="${esc(v.line||"A copy of an earlier token on the same story")}">🧛 Vamp</span>`:`<span class="vmp og" title="${esc((v.line||"First launched on this story")+"")}">👑 OG${v.copies_n?` · ${v.copies_n}`:""}</span>`;
 const fmtc=n=>n>=1e6?"$"+(n/1e6).toFixed(1)+"M":n>=1e3?"$"+(n/1e3).toFixed(n>=1e5?0:1)+"K":"$"+Math.round(n);
-const wuP=t=>esc(t||"").replace(/^(Lead:|Thesis:)/,"<b>$1</b>");
+const wuP=t=>esc(t||"").replace(/^(Thesis:)/,"<b>$1</b>");
+const xTag=s=>(s&&Array.isArray(s.sources)&&s.sources.includes("x_search"))?`<span class="xf" title="Found through X search, not the pool lists">found on 𝕏</span>`:"";
 const ageB=h=>h==null?"":`<span class="agb" title="How old the coin is (time since its pool was created)">⏱ ${h<1?Math.max(1,Math.round(h*60))+"m":h<48?Math.round(h)+"h":Math.round(h/24)+"d"}</span>`;
 const age=h=>h==null?"-":h<1?Math.round(h*60)+"m":h<48?h.toFixed(1)+"h":(h/24).toFixed(1)+"d";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -298,7 +300,7 @@ const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" re
 function coinCard(s,i){const k=s.card;
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
-   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${vampB((s.card.lore||{}).vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is">${esc(k.strength_label)}</span>`:""}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
+   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}" title="How strong the coin-specific story is">${esc(k.strength_label)}</span>`:""}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div>
    <div class="nar"><div>${esc(storyLine(k))}</div></div>
@@ -321,9 +323,9 @@ function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Bo
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean)}
 function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.paid?" · paid, not proof":""}</span></li>`}
 function writeupBlock(d){const L=d.lore||{},W=L.writeup||d.writeup||{},k=d.card||{};
-  const thesis=W.thesis||(typeof d.thesis==="string"?d.thesis:""),lead=W.lead||"";
-  if(!thesis&&!lead)return "";
-  return `<div class="sec th">${thesis?`<p class="wu">${wuP(asBlock("Thesis",thesis))}</p>`:""}${lead?`<p class="wu">${wuP(asBlock("Lead",lead))}</p>`:""}</div>`}
+  const thesis=W.thesis||(typeof d.thesis==="string"?d.thesis:"");
+  if(!thesis)return "";
+  return `<div class="sec th"><p class="wu">${wuP(thesis)}</p></div>`}
 function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
   return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>
    <details style="margin:4px 0 8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why the story is rated ${esc((L.label||"the story").toLowerCase())}${L.points!=null?` (${L.points} points)`:""}</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details>`}
@@ -337,7 +339,7 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   const outside=(p.sources||[]).length?`<ul>${p.sources.map(srcRow).join("")}</ul>`:"";
   const ctx=(p.context||[]).length?`<div class="mut" style="font-size:12px;margin-top:8px">Related, but not about this coin (not counted):</div><ul>${p.context.map(srcRow).join("")}</ul>`:"";
   const L=d.lore||{};
-  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${vampB(L.vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}">${esc(k.strength_label||L.label||"")}</span>`:""}<span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
+  $("#dbody").innerHTML=`<div class="dh">${logo(d)}<span class="sym">${esc(d.symbol)}</span>${ageB(d.age_h)}${xTag(d)}${vampB(L.vamp)}${k.strength?`<span class="badge ST-${esc(k.strength)}">${esc(k.strength_label||L.label||"")}</span>`:""}<span class="sp"></span>${starBtn(d.ca,d.symbol,d.name,d.price)}</div>
   <div class="mut" style="margin-top:2px">${esc(d.name||"")}</div>
   ${caFull(d.ca)}
   <div class="nums" style="grid-template-columns:repeat(4,1fr)"><div title="${esc(d.cap_kind==="FDV"?"CoinGecko has no market cap for this fresh coin yet, so this is FDV (price x total supply). For pump.fun coins nearly all supply is in circulation, so FDV is about the same as market cap.":"Market cap from GeckoTerminal")}"><small>${esc(k.cap_label||"MCap")}</small><b>${esc(k.cap)}</b></div><div><small>Liquidity</small><b>${money(d.liq)}</b></div><div><small>Holders</small><b>${e.holder_count!=null?Number(e.holder_count).toLocaleString():"?"}</b></div><div><small>Price, 1h</small><b class="${(d.chg_h1??0)>=0?"pos":"neg"}">${d.chg_h1!=null?pct(d.chg_h1):"?"}</b></div></div>
