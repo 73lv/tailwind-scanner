@@ -76,6 +76,20 @@ def test_news_keeps_the_source_clause_and_bans_still_hold():
         assert "\n" not in out and ("$" in out)
 
 
+def test_own_account_posts_amounts_and_weak_buying():
+    # the coin's own account talking about itself is not a catalyst
+    out = th("SOLCRAFT", "SOLCRAFT", {"kw": "solcraft", "n": 3}, {"text": "We just shipped solcraft turns today for everyone here", "handle": "solcraftpf"})
+    assert "most importantly" not in out and "@solcraftpf" not in out
+    # dollar amounts keep their K / M / B
+    out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, vm={"role": "vamp", "og": {"symbol": "LAURA", "cap": 3_600_000.0}})
+    assert "($3.6M)" in out and "($3.6m)" not in out
+    # 10690 buys vs 10670 sells is not 'real buying'
+    out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, t={**T, "buys_h1": 10690, "sells_h1": 10670, "vol_h1": 17000.0})
+    assert "real buying" not in out and "traded in the last hour" in out
+    out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, t={**T, "buys_h1": 130, "sells_h1": 100})
+    assert "130 buys vs 100 sells" in out
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_") and callable(fn):
