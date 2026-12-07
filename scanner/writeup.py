@@ -433,6 +433,9 @@ def event_clause(evd: dict | None, name: str | None, sym: str | None, meta_label
     t0 = _tidy(text, 220)
     if len(t0.split()) < 5 or _SKIP_POST.search(t0):
         return None
+    own = [w.lower() for w in _camel_words(name or "") + [sym or ""] if len(w) >= 4]
+    if handle and any(w in handle.lower() for w in own):          # the coin's own account talking about itself is not a catalyst
+        return None
     who = f"@{handle} posted" if handle else "an X post was"
     c = _clause(text)
     if c:
@@ -484,7 +487,7 @@ def _signs(t: dict | None, dex: dict | None = None) -> str | None:
             return f"there's signs of strong demand, {buys} buys and no sells in the last hour"
         if sells > 0 and buys >= int(sells * 1.7):
             return f"there's signs of real buying, buys almost double sells in the last hour"
-        if buys > sells:
+        if buys >= sells * 1.15:
             return f"there's signs of real buying, {buys} buys vs {sells} sells in the last hour"
         if vol:
             return f"there's signs of fresh attention, {mc.fmt(vol)} traded in the last hour"
@@ -538,7 +541,7 @@ def _lc_keep(s: str, proper: list[str] | None = None) -> str:
         k = f"\x00{len(hold)}\x00"
         hold[k] = m.group(0)
         return k
-    tmp = re.sub(r"\$[A-Za-z0-9_]+|@[A-Za-z0-9_]+", stash, s)
+    tmp = re.sub(r"\$[A-Za-z0-9_]+(?:\.\d+[KMBkmb]?)?|@[A-Za-z0-9_]+", stash, s)
     for name in sorted({n for n in (proper or []) if n and len(n) > 1}, key=len, reverse=True):
         tmp = re.sub(re.escape(name), stash, tmp, flags=re.I)
     tmp = tmp.lower()
