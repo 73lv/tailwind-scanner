@@ -275,6 +275,22 @@ def test_og_note_lists_each_vamp_ticker_once():
     assert writeup._copy_note("X", {**vm, "copies": [{"symbol": "ABC"}]}, []) == "It is the OG: the vamp $ABC came after it, so use only this CA."
 
 
+def test_live_junk_topics_and_promo_catalysts_are_dropped():
+    t = {"buys_h1": 10, "sells_h1": 10}
+    def lines(name, sym, text, handle):
+        return writeup.compose(name, sym, None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": text, "handle": handle}})["thesis_lines"]
+    hood = lines("Bitcoiner", "BITCOINER", "Sat The Cat leads Robinhood Chain’s 24h gainers, with Bitcoiner in second. Both pools are less than a day old.", "HoodFyn")
+    assert hood[0] == "there's chatter on x about robinhood chain, so i think $BITCOINER could run as a robinhood chain play."          # a verb never leads the subject
+    none = ["no clear story on x yet, it's just trading on momentum."]
+    assert lines("Sat", "SAT", "@DeltaXtc Good morning sir Megz  Sat the cat? Millions by the end of the day", "jerryguy00") == none
+    assert lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors") == none                                      # never a vamp word
+    assert lines("BackPay", "BackPay", "I just joined the queue to claim $BACKPAY My spot in the queue: #21,400 Get paid for your X activity", "Lfuadbr") == none
+    promo = lines("QRL", "QRL", "Quantum-resistant since 2018. The world’s most secure and awesome digital asset storage for everyone entirely free.", "Atlantis_Ex")
+    assert all("awesome" not in x and "free" not in x for x in promo) and not any(x.startswith("most importantly") for x in promo)
+    stub = lines("Cat", "CAT", "In Thailand, a cat bit police officers and was booked as a known delinquent complete with a full", "Rainmaker1973")
+    assert not any(x.startswith("most importantly") and x.rstrip(".").endswith(("with a full", " a full")) for x in stub)
+
+
 def test_meta_keywords_never_include_actions_or_adverbs():
     ks = writeup.keywords("Gemma-Chan", "GEMMA", ["Gemma-Chan is blowing up rn, quickly spreading, ai mascot girl"])
     assert "blowing" not in ks and "quickly" not in ks and "mascot" in ks and "spreading" not in ks

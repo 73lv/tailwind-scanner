@@ -43,6 +43,8 @@ JUNK_META = set("""viral views view boxes box version versions meta metas coin c
  such same each both many much more most less least lots lot bunch plenty around across along through within without between against during while until since because though although
  whole entire total totally absolutely completely definitely seriously clearly obviously simply just only even still yet already
  holy fuck fucking fucked shit shitty damn hell okay ok wtf omg lol lmao bro dude man read reads reading symbol symbols name names word words rn nobody somehow literally everything anything nothing
+ leads lead leading explore explores discover discovers join joins joined claim claims scan scans scanned vamp vamps vamped million millions billion billions thousand thousands hundred
+ activity queue spot spots solanas charity bonk
  running runs ran play plays played playing work works worked working start starts started starting end ends ended ending open opens opened opening close closes closed closing
  happen happens happened happening things thing something nothing anything everything someone anyone everyone""".split())
 
@@ -617,6 +619,10 @@ def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=N
     return (" ".join(best), set(best)) if best else (None, set())
 
 
+_HYPE = re.compile(r"(?i)\b(free|awesome|insane|finally|vibes?|clean|amazing|incredible|massive|huge|entirely|world.s most|ultimate|lore|vamp\w*|million\w*|billion\w*|end of the day|next \d*x|moon\w*|gems?)\b")
+_DANGLING = {"a", "an", "the", "of", "with", "for", "to", "in", "on", "at", "by", "from", "full", "and", "or", "but", "its", "his", "her", "their", "our", "my", "your", "this", "that"}
+
+
 def paraphrase(text: str, topic_words: set[str], name: str | None = None, sym: str | None = None, topic: str | None = None) -> str | None:
     """What a post says, in plain lowercase words, for 'posted about ...'. None when it is a shill, first-person, a question or too thin to restate."""
     clean = _post_clean(text)
@@ -637,6 +643,8 @@ def paraphrase(text: str, topic_words: set[str], name: str | None = None, sym: s
             continue
         if re.search(r"(?i)meme\s?coin|memes?\b", " ".join(words)):
             continue
+        if _HYPE.search(" ".join(words)) or words[-1].lower().strip(",") in _DANGLING:
+            continue                                              # promo talk, a hype idiom or a clause that stops mid-thought is not restated
         if len(words) > 13:                                       # a long sentence is cut only at a comma or a conjunction, never mid-clause
             cut = max([i for i, w in enumerate(words[:13]) if w.endswith(",")] or [-1])
             if cut >= 4:
