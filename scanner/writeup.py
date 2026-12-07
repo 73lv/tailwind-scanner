@@ -47,8 +47,16 @@ JUNK_META = set("""viral views view boxes box version versions meta metas coin c
  happen happens happened happening things thing something nothing anything everything someone anyone everyone""".split())
 
 
+_ING_OK = ("mining", "gaming", "staking", "banking", "farming", "building", "trading", "betting", "lending", "streaming", "hacking")
+
+
+def _verbish(w: str) -> bool:
+    """'blowing', 'quickly': an action or adverb is never a meta keyword."""
+    return (len(w) >= 6 and w.endswith("ing") and w not in _ING_OK) or (len(w) >= 5 and w.endswith("ly"))
+
+
 def _tokens(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z][a-z0-9]{3,}", (text or "").lower()) if w not in STOP and w not in JUNK_META}
+    return {w for w in re.findall(r"[a-z][a-z0-9]{3,}", (text or "").lower()) if w not in STOP and w not in JUNK_META and not _verbish(w)}
 
 
 def keywords(name: str, symbol: str, texts: list[str]) -> list[str]:

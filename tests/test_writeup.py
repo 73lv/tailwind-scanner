@@ -275,6 +275,11 @@ def test_og_note_lists_each_vamp_ticker_once():
     assert writeup._copy_note("X", {**vm, "copies": [{"symbol": "ABC"}]}, []) == "It is the OG: the vamp $ABC came after it, so use only this CA."
 
 
+def test_meta_keywords_never_include_actions_or_adverbs():
+    ks = writeup.keywords("Gemma-Chan", "GEMMA", ["Gemma-Chan is blowing up rn, quickly spreading, ai mascot girl"])
+    assert "blowing" not in ks and "quickly" not in ks and "mascot" in ks and "spreading" not in ks
+
+
 def test_topic_skips_profanity_and_filler_words():
     t = {"buys_h1": 10, "sells_h1": 10}
     def lines(name, sym, text, handle):
@@ -333,6 +338,7 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     assert 'const BANDS=[["low","Low","$2K–$15K"],["average","Average","$50K–$150K"],["higher","Higher","$150K–$500K"]]' in html
     assert 'band=h.get("band")||"low"' in html and "function pickBand" in html and 'class="seg"' in html and 'aria-label="Market cap tier"' in html
     assert 'if(c!=="watch")l=l.filter(s=>bandOf(s)===S.band)' in html and "bandOf(s)===S.band&&isHidden(s)" in html
+    assert "function tierEmpty" in html and "coins in the ${bd[1]} tier" in html
     assert "<button class=\"ch ${S.band===k" in html and "Early" not in html[html.index("const BANDS"):html.index("function pickTheme")]
 
 

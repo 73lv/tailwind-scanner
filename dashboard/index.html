@@ -203,6 +203,8 @@ let S=parseHash(), DATA=null, ROT=null, ALR=null, SHOWN=25, TOPEN=false;
 function pick(chip){S.chip=chip;SHOWN=25;setHash({chip});drawChips();drawView()}
 function pickBand(b){S.band=b;SHOWN=25;setHash({band:b});drawChips();drawView()}
 function bandOf(s){return s.band||"low"}
+function tierEmpty(){const bd=BANDS.find(b=>b[0]===S.band)||BANDS[0],hid=(DATA.signals||[]).filter(s=>bandOf(s)===S.band&&isHidden(s)).length,lq=(((DATA.cap||{}).bands||{})[S.band]||{}).min_liq;
+  return `No coins in the ${bd[1]} tier (${bd[2]}) match right now.`+(hid&&!SHOWALL?` ${hid} more ${hid===1?"is":"are"} hidden as junk (liquidity under $${Math.round((lq||0)/1000)}K, risky holders or no clear story). Tick “Show all” to see ${hid===1?"it":"them"}.`:"")}
 function pickTheme(t){S.theme=t||"";SHOWN=25;setHash({theme:S.theme});drawThemes();drawChips();drawView()}
 
 /* ---------- watchlist (localStorage) ---------- */
@@ -265,8 +267,8 @@ function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).f
   const sc=((DATA||{}).story||{}).counts||{};
   const hid=(((DATA||{}).signals)||[]).filter(s=>bandOf(s)===S.band&&isHidden(s)).length;
   $("#chips").innerHTML+=`<label class="nostory" title="By default the list hides junk coins (thin liquidity, risky mint or holders, or no clear story). Turn this on to see them."><input type="checkbox" ${SHOWALL?"checked":""} onchange="toggleShowAll()"> Show all${hid?` (${hid} hidden)`:""}</label>`;
-  const nb=(((DATA||{}).signals)||[]).filter(s=>bandOf(s)===S.band).length;
-  $("#capnote").textContent=cp.coins?`${nb} ${S.band} cap coins · market cap is FDV when CoinGecko has no market cap yet`:""}
+  const bd=BANDS.find(b=>b[0]===S.band)||BANDS[0],nb=(((DATA||{}).signals)||[]).filter(s=>bandOf(s)===S.band&&(SHOWALL||!isHidden(s))).length;
+  $("#capnote").textContent=cp.coins?`${nb} coins in the ${bd[1]} tier (${bd[2]}) · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
 const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
@@ -330,7 +332,7 @@ function drawView(){const v=$("#view"),d=DATA;
   if(d.error){v.innerHTML=`<div class="empty">Could not load data. Retrying…</div>`;return}
   if(d.empty){v.innerHTML=`<div class="empty"><div style="font-size:30px">⏳</div>The first scan is running. This page fills in by itself in a minute or two.</div>`;return}
   const l=filtered();let h="";
-  if(!l.length){h=`<div class="empty">${S.chip==="watch"?`<div style="font-size:30px">☆</div>${Object.keys(WL()).length?"None of your starred coins are on the latest scan.":"Your watchlist is empty. Tap the ☆ on a coin to follow it (saved in this browser only)."}`:esc(CHIPEMPTY[S.chip]||`No coins in the ${(BANDS.find(b=>b[0]===S.band)||[])[1]||"Low"} tier (${(BANDS.find(b=>b[0]===S.band)||[])[2]||""}) match right now.`)}${S.theme?`<br><br><button class="btn sec" onclick="pickTheme('')">Show all themes</button>`:""}</div>`}
+  if(!l.length){h=`<div class="empty">${S.chip==="watch"?`<div style="font-size:30px">☆</div>${Object.keys(WL()).length?"None of your starred coins are on the latest scan.":"Your watchlist is empty. Tap the ☆ on a coin to follow it (saved in this browser only)."}`:esc(CHIPEMPTY[S.chip]||tierEmpty())}${S.theme?`<br><br><button class="btn sec" onclick="pickTheme('')">Show all themes</button>`:""}</div>`}
   else h=`<div class="list">${HASH_COLS}${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
   if(S.chip==="watch"){const w=WL(),have=new Set((d.signals||[]).map(s=>s.ca)),off=Object.keys(w).filter(k=>!have.has(k));
     if(off.length)h+=`<h2>Not on the latest scan</h2><div style="display:flex;gap:6px;flex-wrap:wrap">${off.map(k=>`<button class="ch" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <span class="mut" style="font-size:11px">${esc(shortCA(k))}</span></button>`).join("")}</div>`}
