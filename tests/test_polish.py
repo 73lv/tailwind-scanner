@@ -84,6 +84,29 @@ def test_line_two_needs_buys_of_at_least_1_15x_sells_and_amounts_stay_real():
     assert writeup._lc_keep("worth ($3.6M) now") == "worth ($3.6M) now"
 
 
+def test_real_live_posts_give_readable_subjects_or_the_honest_line():
+    cases = [
+        ("Bitcoin Cat", "BCAT", "adam3us", "it's a great meme. #bitcoin cat swallowing the world. hyperbitcoinization!",
+         ["there's chatter on x about hyperbitcoinization, so i think $BCAT could run as a hyperbitcoinization play.", "most importantly, @adam3us posted about bitcoin cat swallowing the world."]),
+        ("PAW AND ORDER", "PAWORDER", "Rainmaker1973", "In Thailand, a cat that repeatedly sank its teeth into police officers was officially booked as a 'known delinquent' at the station \u2014\u2026",
+         ["there's chatter on x about police officers, so i think $PAWORDER could run as a police officers play."]),
+        ("ixiaospeed", "\u5c0f\u901f", "thealexmorgan15", 'The comment are already starting to meme him Theyre calling him "ixiaospeed" just like when he released his new shoe.', None),
+        ("tusla", "tusla", "igetsjiggy6767", "maybe it needs tweet to go Tesla just failed to merge with SpaceX causing the stock to literally GIGA NUKE One of these has to run", "no-line-3"),
+        ("SATOSHI", "SATOSHI", "PolyBlotter", 'Update: Polymarket answered. a transaction from a wallet whose "Satoshi" label Arkham removes or reassigns does not count the "Satoshi\u2026', "no-line-3"),
+    ]
+    for name, sym, handle, text, want in cases:
+        out = lines(name, sym, xev((handle, text)), t={})
+        j = " ".join(out)
+        assert not re.search(r"\b(which|whose|theyre|thats|calling|causing|doing|private|wallet)\b.* play\.", out[0]), out
+        assert "answered." not in j and not j.endswith("does.") and "maybe" not in j and "it needs" not in j, out
+        if isinstance(want, list):
+            assert out == want, out
+        elif want == "no-line-3":
+            assert all("most importantly" not in l for l in out), out
+        else:
+            assert out == ["no clear story on x yet, it's just trading on momentum."], out
+
+
 def test_vamp_never_appears_and_the_format_rules_hold():
     ev = xev(("elonmusk", "We need quantum security now."))
     out = lines("Post-Quantum Cat", "PQC", ev, vm={"role": "vamp", "og": {"symbol": "Laura", "cap": 7700.0}})

@@ -37,7 +37,7 @@ JUNK_META = set("""viral views view boxes box version versions meta metas coin c
  price prices cap mcap token's dexscreener dextools birdeye jupiter raydium pumpswap photo image images picture pictures gif memes meme memecoin memecoins community team project
  projects official update updates news watch watching look looking really actually literally basically honestly finally already again always never maybe probably welcome best better
  good nice cool crazy insane huge massive epic legendary first latest brand fresh live right going gonna wanna gotta lets
- longer another companies company issue issues statement joint announce announces announced announcement article articles published report reports headline media wild times full week weeks month months year years days night morning evening hours minutes seconds soon later long short high higher lower down over under back next last ever
+ which whose whom what where there their theirs theyre thats whats dont cant wont isnt doesnt didnt youre hasnt havent wasnt werent itll hes shes known doing calling causing called does done being having wallet wallets blockchain crypto transaction transactions nickname private public another longer companies company issue issues statement joint announce announces announced announcement article articles published report reports headline media wild times full week weeks month months year years days night morning evening hours minutes seconds soon later long short high higher lower down over under back next last ever
  wait waiting want wants need needs make makes making made take takes taking took come comes coming came goes went getting gets give gives giving gave tell tells told said says
  think thinks thought feel feels felt know knows knew seen sees show shows showing showed time feeling vibes vibe energy mood move moves moving ready keep keeps kept stay stays
  such same each both many much more most less least lots lot bunch plenty around across along through within without between against during while until since because though although
@@ -482,6 +482,7 @@ _SHILL = re.compile(r"(?i)\b(i|i'm|im|i've|ive|i'll|my|mine|me|we|we're|our|ours
 _FINITE = re.compile(r"(?i)\b(is|are|was|were|be|been|has|have|had|will|can|could|would|should|may|might|must|just|now|got|get|gets|going|do|does|did|need|needs|just|says|said|say|announced|announces|launches|plans|wants|shows|makes|made|takes|took|goes|went|becomes|became|breaks|break|hits|hit)\b")
 _LEAD_JUNK = {"and", "but", "so", "then", "also", "just", "now", "wow", "yes", "yeah", "ok", "okay", "look", "hey", "breaking", "update", "alert", "news", "well", "still", "plus", "because", "while", "when", "if", "that", "this", "these", "those", "it", "its", "it's", "there", "here", "the"}
 _TAIL_JUNK = {"now", "today", "tonight", "says", "said", "say", "and", "or", "but", "of", "to", "in", "on", "at", "for", "with", "the", "a", "an", "is", "are", "was", "were", "that", "this", "as", "by", "from", "so", "then", "than", "into"}
+_AMBIG = re.compile(r"(?i)\b(he|she|him|her|his|hers|they|them|their|it|its|it's|this|these|those|maybe|literally|lol|lmao|rn|ngl|imo|tbh|idk|bro|bruh|wtf|omg|gonna|wanna|gotta)\b")
 _BAD_END = ("ly", "ed", "ing", "ful", "ous", "able", "ish", "ive", "ily")
 HONEST_LINE = "no clear story on x yet, it's just trading on momentum."
 
@@ -551,6 +552,8 @@ def _qualifies(w: str, raw: str, own: set[str], allow_own: bool = False) -> bool
         return False
     if len(w) >= 5 and w.endswith(("ed", "ly")):                 # verbs and adverbs are not subjects
         return False
+    if len(w) >= 6 and w.endswith("ing") and w not in ("mining", "gaming", "staking", "banking", "farming", "building"):
+        return False
     if w in own and not allow_own:
         return False
     return True
@@ -565,9 +568,11 @@ def _segments(clean: str):
 
 def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=None) -> tuple[str | None, set[str]]:
     """What the coin's X posts are about, as a readable phrase ('quantum security'), and the words it is made of. (None, set()) when no post names a clear subject.
-    Generic and promo words are never a subject. The coin's own name is only a subject when two different accounts use it (or inside a two-word phrase)."""
+    Generic, promo and function words are never a subject; neither are verbs and adverbs. The coin's own name is only a subject when two different accounts use it
+    (or inside a two-word phrase). A lone word from a single post must be a proper noun ('SpaceX') or a long, specific word."""
     own = _own_words(name, sym)
     scores: dict[tuple, set] = {}
+    proper: set[tuple] = set()
     for i, q in enumerate(posts):
         clean = _post_clean(q["text"])
         if len(clean.split()) < 3 or sum(ch.isascii() for ch in clean) < 0.8 * len(clean):
@@ -575,10 +580,13 @@ def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=N
         who = (q.get("handle") or "").lower() or f"anon{i}"
         for toks in _segments(clean):
             ws = [re.sub(r"['’]s$", "", t.lower()) for t in toks]
-            good = [_qualifies(w, t, own, True) for w, t in zip(ws, toks)]
+            good = [_qualifies(w, t, own, True) and "'" not in w and "’" not in w for w, t in zip(ws, toks)]
+            caps = [(j > 0 and t[:1].isupper()) or t.isupper() and len(t) >= 3 or bool(re.search(r"[a-z][A-Z]", t)) for j, t in enumerate(toks)]
             for j, w in enumerate(ws):
                 if good[j]:
                     scores.setdefault((w,), set()).add(who)
+                    if caps[j]:
+                        proper.add((w,))
                 if good[j] and j + 1 < len(ws) and good[j + 1] and not (w in own and ws[j + 1] in own):
                     scores.setdefault((w, ws[j + 1]), set()).add(who)
                     if j + 2 < len(ws) and good[j + 2]:
@@ -589,7 +597,9 @@ def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=N
         if len(key) == 1:
             if key[0] in own and n < 2:
                 continue
-            if n < 2 and (len(text) < 6 or text.endswith(_BAD_END)):
+            if n < 2 and key not in proper and (len(text) < 9 or text.endswith(_BAD_END)):
+                continue
+            if n < 2 and key in proper and len(text) < 5:
                 continue
         if len(text) < 5:
             continue
@@ -606,34 +616,43 @@ def paraphrase(text: str, topic_words: set[str], name: str | None = None, sym: s
         return None
     if len(_SHILL.findall(clean)) >= 2:                      # a shill post is not restated
         return None
+    post_words = set(re.findall(r"[a-z]+", clean.lower().replace("'s", "")))
+    if topic_words and not (topic_words & post_words):       # the catalyst must be a post about the subject named in line 1
+        return None
     cands = []
     for seg in re.split(r"(?<!\d)[.!?]+(?!\d)|[;\n]+|\s[-–—]\s|:\s", clean):
         seg = re.sub(r"(?i)^\W*(?:we|i|you|everyone|people)\s+(?:really\s+|all\s+|urgently\s+)?(?:need|needs|want|wants|should|must|think about|talk about|are talking about)\s+(?:to\s+)?(?:talk about\s+|think about\s+)?", "", seg.strip())
         words = seg.strip(" ,;:-–—\"'“”()[]").split()
         while words and words[0].lower().strip(",") in _LEAD_JUNK:
             words.pop(0)
-        if len(words) < 2 or _SHILL.search(" ".join(words)) or _SKIP_POST.search(" ".join(words)) or re.search(r"\d", " ".join(words)):
+        if len(words) < 2 or _SHILL.search(" ".join(words)) or _AMBIG.search(" ".join(words)) or _SKIP_POST.search(" ".join(words)) or re.search(r"\d", " ".join(words)):
             continue
         if re.search(r"(?i)meme\s?coin|memes?\b", " ".join(words)):
             continue
-        if len(words) > 13:
+        if len(words) > 13:                                       # a long sentence is cut only at a comma or a conjunction, never mid-clause
             cut = max([i for i, w in enumerate(words[:13]) if w.endswith(",")] or [-1])
-            words = words[:cut + 1] if cut >= 4 else words[:13]
+            if cut >= 4:
+                words = words[:cut + 1]
+            else:
+                conj = [i for i, w in enumerate(words[:13]) if i >= 5 and w.lower() in ("and", "but", "which", "that", "while", "before", "after", "because", "so", "then", "as", "where", "when")]
+                if not conj:
+                    continue
+                words = words[:conj[-1]]
         words = [w.rstrip(",") if i == len(words) - 1 else w for i, w in enumerate(words)]
         while words and words[-1].lower().strip(",") in _TAIL_JUNK:
             words.pop()
         low = [w.lower().strip(",") for w in words]
         content = [w for w in low if len(w) >= 4 and w not in STOP and w not in JUNK_META and w not in _AUX and w.isascii()]
-        if len(words) < 2 or len(set(content)) < 2:
+        if len(words) < 5 and (_FINITE.search(" ".join(words)) or any(w.lower().endswith("ed") and len(w) > 4 for w in words)):
+            continue                                              # a short clause with a verb is a fragment ('polymarket answered')
+        if len(words) < 2 or not (len(set(content)) >= 2 or any(len(c) >= 8 for c in content)):
             continue
         hit = any(re.sub(r"[^a-z]", "", w) in topic_words for w in low) if topic_words else False
-        if topic_words and not hit:
-            continue                                           # the catalyst must be about the subject named in line 1
-        cands.append((-len(content), " ".join(low)))
+        cands.append((0 if hit else 1, -len(content), " ".join(low)))
     if not cands:
         return None
     cands.sort()
-    clause = scrub(cands[0][1]).strip(" ,;:-")
+    clause = scrub(cands[0][2]).strip(" ,;:-")
     clause = re.sub(r"\s+", " ", clause)
     for pat, rep in _PLAIN:
         clause = re.sub(pat, rep, clause, flags=re.I)
