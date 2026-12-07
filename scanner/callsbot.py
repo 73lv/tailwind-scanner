@@ -43,8 +43,17 @@ def _env(env, key) -> str:
     return ((env if env is not None else os.environ).get(key) or "").strip()
 
 
+# Render / typo fallbacks: the canonical name is TELEGRAM_BOT_TOKEN.
+TOKEN_KEYS = ("TELEGRAM_BOT_TOKEN", "Telegram_bot_token", "Telegram_bot_father")
+
+
 def token(env=None) -> str:
-    return _env(env, "TELEGRAM_BOT_TOKEN")
+    """Bot token from TELEGRAM_BOT_TOKEN, or the typo'd Render names if that is unset. Never log the value."""
+    for k in TOKEN_KEYS:
+        v = _env(env, k)
+        if v:
+            return v
+    return ""
 
 
 def username(env=None) -> str:

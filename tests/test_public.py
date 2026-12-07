@@ -10,7 +10,7 @@ KEY = "SENTINEL-COINGECKO-KEY-123"
 TOK = "123456:TEST-TOKEN-not-real"
 
 
-_TG_KEYS = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET")
+_TG_KEYS = ("TELEGRAM_BOT_TOKEN", "Telegram_bot_token", "Telegram_bot_father", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET")
 def _hold_tg():
     return {k: os.environ[k] for k in _TG_KEYS if k in os.environ}
 def _restore_tg(prev):

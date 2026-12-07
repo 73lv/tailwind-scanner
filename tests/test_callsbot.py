@@ -31,7 +31,7 @@ def env():
             "PUBLIC_URL": "https://tailwind-scanner.onrender.com"}
 
 # Temporarily pin the process env to the test token so handle_update/_send never see a real one. Always restore.
-_KEYS = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET")
+_KEYS = ("TELEGRAM_BOT_TOKEN", "Telegram_bot_token", "Telegram_bot_father", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET")
 class _Pin:
     def __enter__(self):
         self.prev = {k: os.environ[k] for k in _KEYS if k in os.environ}
@@ -61,6 +61,23 @@ def test_disabled_without_username_or_token():
     assert st["enabled"] is True and st["username"] == USER
     assert st["startgroup_url"] == f"https://t.me/{USER}?startgroup=calls"
     assert TOK not in json.dumps(st) and SECRET not in json.dumps(st)
+
+
+def test_token_falls_back_to_typo_env_names():
+    # canonical name wins; typo names are used only when it is unset. Values are test fakes, never a real token.
+    typo = "123456:TYPO-TOKEN-not-real"
+    father = "123456:FATHER-TOKEN-not-real"
+    assert callsbot.token({}) == ""
+    assert callsbot.token({"Telegram_bot_token": typo}) == typo
+    assert callsbot.token({"Telegram_bot_father": father}) == father
+    assert callsbot.token({"Telegram_bot_token": typo, "Telegram_bot_father": father}) == typo
+    assert callsbot.token({"TELEGRAM_BOT_TOKEN": TOK, "Telegram_bot_token": typo}) == TOK
+    e = env()
+    e.pop("TELEGRAM_BOT_TOKEN")
+    e["Telegram_bot_token"] = typo
+    st = callsbot.status(e)
+    assert st["enabled"] is True and st["startgroup_url"] == f"https://t.me/{USER}?startgroup=calls"
+    assert typo not in json.dumps(st) and TOK not in json.dumps(st)
 
 
 def test_subscribe_tier_stop_and_mirror_restore():
