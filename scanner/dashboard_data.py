@@ -11,6 +11,7 @@ from . import plain
 from . import lore as lore_mod
 from . import writeup as wu_mod
 from . import mcap as mc
+from . import filter as filt
 from . import hints as hn
 from .enrich import profile
 from .themes import classify, category_theme, OTHER, INFO
@@ -127,9 +128,11 @@ def top_pick(store, limit=8):
     return [t for _, t in sorted(out, reverse=True)[:limit]]
 
 
-def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low",)) -> dict:
+def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low",), show_all=True) -> dict:
     """tiers: which market-cap tiers to list ('low' < $100K, 'mid' < $1M, 'high'); default low only. Themes and narratives always count every coin
-    of the scan; only the coin list is filtered."""
+    of the scan; only the coin list is filtered by market-cap tier. Junk coins (thin liquidity, RugCheck bundled/insiders, mint/freeze still
+    active, concentrated holders, or no clear story) are flagged with junk / junk_reasons / hidden on the signal and its card so the UI can
+    hide them; they stay in the default payload. Pass show_all=False (or ?show_all=0) to drop them server-side. Default sort is story strength, then 1h volume."""
     tiers = mc.parse_tiers(tiers)
     db = store.db
     sc = db.execute("SELECT id, ts, mode, tokens, api_calls FROM scans ORDER BY id DESC LIMIT 1").fetchone()
@@ -203,11 +206,11 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
                           "theme": st_["theme"], "copycats": any(a["kind"] == "copycats" for a in st_["attention"])}
         s["card"] = plain.card_fields(s, st_, th["conviction"])        # plain-English fields for the card UI (the codes above are unchanged)
         s["card"]["lore"] = _lore_row(lv)
+        rec = store.lore_get(s["token"]) or {}
+        filt.stamp(s, rug=rec.get("rug") if isinstance(rec, dict) else None)
         s.pop("lore_view", None)
-    sigs.sort(key=lambda s: -s["card"]["rank"])
     shown_n = len([s for s in sigs if s["narr_strength"] != "NONE"])
-    storyless = [s for s in sigs if s["narr_strength"] == "NONE"]
-    sigs = [s for s in sigs if s["narr_strength"] != "NONE"][:top] + storyless[:10]      # the best stories first; no-story coins stay behind the 'show all' toggle
+    sigs, filt_counts = filt.select(sigs, show_all=show_all, top=top)
     dist = {k: len([s for s in sigs if s["narr_strength"] == k]) for k in ("STRONG", "EMERGING", "THIN", "NONE")}
     for i, n in enumerate(narr, 1):
         n["summary"] = explain_narrative(n)
@@ -220,7 +223,8 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
     age_s = (datetime.now(timezone.utc) - now).total_seconds()
     return {"empty": False, "scan": {"id": sid, "ts": ts, "mode": mode, "tokens": ntok, "api_calls": calls, "age_s": round(age_s)},
             "velocity_meta": {**hist, "lookback_min": lookback}, "stats": st, "watcher": watcher_status(data_dir),
-            "story": {"counts": dist, "hidden_default": dist["NONE"], "total": len(sigs), "with_story": shown_n},
+            "story": {"counts": {**dist, "hidden": filt_counts["hidden"]}, "hidden_default": filt_counts["hidden"], "total": filt_counts["shown"] + filt_counts.get("excluded", 0), "with_story": shown_n},
+            "filter": filt_counts,
             "cap": {"tiers": list(tiers), "low_max": None if lo_max == float("inf") else lo_max, "mid_max": mid_max, "early": min(ea, lo_max), "low": counts["low"], "mid": counts["mid"],
                     "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV},
             "hints": hn.header(H, sigs), "top_meta": wu_mod.top_meta(comps),
@@ -311,11 +315,16 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     lv["thesis"]["conviction_basis"] = th_["conviction_basis"]
     lore_mod.finish_writeup(lv, th_["conviction"])
     lv.pop("wu_args", None)
+    rec = rec or store.lore_get(token) or {}
+    filt.stamp(tv, rug=rec.get("rug") if isinstance(rec, dict) else None)
+    card = plain.card_fields({**tv, "lore_view": lv}, nv_, th_["conviction"])
+    card["junk"], card["junk_reasons"], card["hidden"] = tv["junk"], list(tv["junk_reasons"]), tv["junk"]
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
             "detail": d, "enrich": enrich, "history": hist, "narratives": in_narr,
-            "summary": explain_signal(tv), "narrative": nv_, "plain": plain.plain_view(nv_, th_, tv), "card": plain.card_fields({**tv, "lore_view": lv}, nv_, th_["conviction"]), "thesis": th_, "lore": lv,
-            "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token), "attribution": "Data by Coingecko API"}
+            "summary": explain_signal(tv), "narrative": nv_, "plain": plain.plain_view(nv_, th_, tv), "card": card, "thesis": th_, "lore": lv,
+            "ohlcv": pool_ohlcv(client, r[1]), "jupiter_link": swap_link(token),
+            "junk": tv["junk"], "junk_reasons": tv["junk_reasons"], "hidden": tv["junk"], "attribution": "Data by Coingecko API"}
 
 
 def pool_ohlcv(client, pool: str, aggregate=5, limit=72) -> list[dict]:
