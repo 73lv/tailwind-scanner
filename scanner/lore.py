@@ -817,12 +817,10 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
                                "source": s.get("source") or s.get("label"), "about": True})
     ev = {"token": t.get("token"),
           "post": {"text": _tidy_post(tw["text"], 160), "handle": tw.get("handle")} if tw else None,
-          "headline": nw["title"] if nw else None,
-          "news_src": (nw or {}).get("source"),
-          "headline_about": True if nw else None,
-          "social": social,
+          "social": [x_ for x_ in social if str(x_.get("kind") or "").lower() in ("x", "x_watch", "x_search", "twitter")],
+          "own_handles": [h_ for h_ in (_handle_of(u) for u in links["twitter"] if "/status/" not in u) if h_],
           "x_watch": (conf or {}).get("x_watch") or {"mentions": [], "catalysts": []},
-          "topics": list(et_view["hits"]) if et_view else []}
+          }
     dex_ = rec.get("dex") if rec else None
     rug = rec.get("rug") if rec else None
     # copycats: other tokens with this ticker / a near-identical name (scan peers + the Jupiter / GeckoTerminal search), minus the original of a vamp
@@ -873,17 +871,17 @@ def finish_writeup(lv: dict, conviction: str | None) -> dict:
 
 
 def comp_extra(name: str, symbol: str, rec: dict | None, conf: dict | None = None) -> dict:
-    """What the meta-cluster detection needs from a coin of the scan: its keywords and the text of its catalyst (cited post, else a headline)."""
+    """What the meta-cluster detection needs from a coin of the scan: the words of its X posts only (the post its X link cites and the xwatch feed matches).
+    Website text, news and the coin's name are not inputs."""
     texts, cat = [], None
     for tw in (rec or {}).get("tweets") or []:
         texts.append(tw.get("text") or "")
         cat = cat or _tidy_post(tw.get("text") or "", 120)
-    for site in (rec or {}).get("sites") or []:
-        texts.append(" ".join(x for x in (site.get("title"), site.get("description")) if x))
-    for n_ in ((conf or {}).get("sources") or [])[:3]:
-        if n_.get("kind") == "news" and n_.get("title"):
-            texts.append(n_["title"])
-            cat = cat or n_["title"][:120]
+    xw = (conf or {}).get("x_watch") or {}
+    for it in list(xw.get("catalysts") or []) + list(xw.get("mentions") or []):
+        if isinstance(it, dict) and it.get("text"):
+            texts.append(it["text"])
+            cat = cat or _tidy_post(it["text"], 120)
     return {"kw": wu_mod.keywords(name, symbol, texts), "cat": cat or None}
 
 

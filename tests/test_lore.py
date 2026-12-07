@@ -167,7 +167,7 @@ def test_links_and_a_description_without_a_catalyst_are_thin():
     rec = {"v": lore.VERSION, "ts": NOW.isoformat(), "jup": None, "dex": None, "tweets": [], "sites": [], "failed": {},
            "links": {"twitter": ["https://x.com/somecoin"], "telegram": ["https://t.me/somecoin"], "website": ["https://somecoin.xyz"]}}
     a = lore.assess(T(enrich={"description": "A dog that watches the chart all day long, forever."}), rec, None, NOW)
-    assert a["strength"] == "THIN" and "no clear story yet" in " ".join(a["story"]) and a["rank_boost"] < 0
+    assert a["strength"] == "THIN" and "no clear story on x yet" in " ".join(a["story"]) and a["rank_boost"] < 0
     assert "no confirmed catalyst" in a["thesis"]["play"]
 
 
@@ -185,14 +185,14 @@ def test_narrative_is_in_our_own_words_and_never_pastes_a_token_page_or_site_des
 
 def test_nothing_found_says_no_clear_story_and_sinks():
     a = lore.assess(T(), None, None, NOW)
-    assert a["strength"] == "NONE" and not a["has_story"] and a["story"][0].startswith("no clear story yet")
+    assert a["strength"] == "NONE" and not a["has_story"] and a["story"][0].startswith("no clear story on x yet")
     assert a["sources"] == [] and a["rank_boost"] == -30 and a["thesis"]["play"].startswith("No clear play")
     assert "story" not in a["thesis"]["play"].lower() or "no story" in a["thesis"]["play"].lower()
     good = plain.rank_score(50, "BUILDING", "MEDIUM", "UNCONFIRMED", "under", 0.0, "STRONG")
     none = plain.rank_score(50, "BUILDING", "MEDIUM", "UNCONFIRMED", "under", 0.0, "NONE")
     assert good - none == 55 and not plain.hot_now(80, "EARLY", "MEDIUM", "NONE") and plain.hot_now(80, "EARLY", "MEDIUM", "THIN")
     nm = lore.assess(T(name="Santa Claus", symbol="XMAS"), None, None, NOW)
-    assert nm["strength"] == "NONE" and "nod to" in (nm.get("what") or "") and nm["story"][0].startswith("no clear story yet") and not any("page says" in x or "site says" in x for x in nm["story"])
+    assert nm["strength"] == "NONE" and "nod to" in (nm.get("what") or "") and nm["story"][0].startswith("no clear story on x yet") and not any("page says" in x or "site says" in x for x in nm["story"])
 
 
 def test_hints_only_count_when_they_name_the_coin():
@@ -256,7 +256,7 @@ def test_dashboard_lists_stories_first_and_keeps_no_story_coins_for_the_toggle()
         st = seeded(d)
         o0 = overview(st, d)
         s0 = o0["signals"][0]
-        assert s0["card"]["strength"] == "NONE" and s0["card"]["lore"]["story"][0].startswith("no clear story yet") and o0["story"]["counts"]["NONE"] == 1
+        assert s0["card"]["strength"] == "NONE" and s0["card"]["lore"]["story"][0].startswith("no clear story on x yet") and o0["story"]["counts"]["NONE"] == 1
         assert not s0["card"]["hot"]
         rec, _ = gathered()
         rec["token"] = "T" * 32

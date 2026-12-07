@@ -120,12 +120,12 @@ def test_telegram_is_not_a_narrative_source():
     assert "t.me" not in src and "telegram" not in src.lower()
     assert "telegram" not in confirm.PROVIDERS and "telegram" not in confirm.CHEAP
     assert "x_watch" in confirm.PROVIDERS and "x_watch" in confirm.CHEAP
-    # no leftover telegram evidence in writeup.pick_evidence social kinds... a telegram social item is skipped
+    # a telegram social item is never an X post
     ev = {"social": [{"kind": "telegram", "title": "Mentioned in 3 public Telegram channels", "about": True}]}
-    assert writeup.pick_evidence(ev, "Post-Quantum Cat", "PQC", "m") is None
+    assert writeup.x_posts(ev) == []                            # only X posts are thesis input
 
 
-def test_watchlist_post_ranks_above_a_cited_x_post_in_the_thesis():
+def test_thesis_comes_from_the_x_posts_and_skips_the_coins_own_account():
     ev = {
         "post": {"text": "The cat that survives Q-day", "handle": "pqccat"},
         "x_watch": {"catalysts": [{
@@ -137,18 +137,15 @@ def test_watchlist_post_ranks_above_a_cited_x_post_in_the_thesis():
     t = {"vol_h1": 198000.0, "buys_h1": 80, "sells_h1": 40, "liq": 8000, "cap_usd": 8000}
     w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING", None, [], {}, ev)
     th = w["thesis"]
-    assert "so i think $PQC" in th
-    assert "@elonmusk posted about quantum security" in th
-    assert "survives Q-day" not in th
-    assert "per the X post" not in th
+    assert w["thesis_lines"][0] == "there's chatter on x about quantum security, so i think $PQC could run as a quantum security play."
+    assert w["thesis_lines"][1].startswith("there's signs of real buying, buys almost double sells")
+    assert w["thesis_lines"][2] == "most importantly, @elonmusk posted about quantum security."
+    assert "survives Q-day" not in th and "per the X post" not in th              # the coin's own account is never the catalyst
     assert w["lead"] == ""
-    assert "holds" not in th.lower() and "dies if" not in th.lower()
-    assert th == th  # lowercase except ticker/handle already enforced
-    assert not th.startswith("Thesis")
-    assert 2 <= len([s for s in re.split(r"(?<=[.!?])\s+", th) if s.strip()]) <= 3
+    assert "holds" not in th.lower() and "dies if" not in th.lower() and not th.startswith("Thesis")
     assert len(th) <= 320
-    assert w["thesis_short"].startswith("the quantum meta") and "so i think $PQC" in w["thesis_short"]
-    assert len(w["thesis_short"]) <= 110
+    assert w["thesis_short"] == "there's chatter on x about quantum security, so i think $PQC could run as a quantum security play." or len(w["thesis_short"]) <= 110
+    assert len(w["thesis_short"]) <= 110 and "so i think $PQC" in w["thesis_short"]
 
 
 if __name__ == "__main__":

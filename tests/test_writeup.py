@@ -47,7 +47,7 @@ def test_coins_sharing_a_keyword_form_a_named_meta_cluster_with_its_catalyst_and
     tm = writeup.top_meta(comps)
     assert tm["name"] == "quantum meta" and tm["lead"]["symbol"] == "QC" and tm["lead"]["cap"] == 90000.0
     assert writeup.meta_of("C1" * 20, comps)["kw"] == "quantum" and writeup.meta_of("C4" * 20, comps) is None
-    assert "Quantumglow" and writeup.clusters([comp(1, "A"), comp(2, "B", kws=()), {**comp(3, "Quantumglow", kws=()), "name": "Quantumglow"}, {**comp(4, "C", kws=()), "name": "Quantum Inu"}]) .keys() >= {"quantum"}   # a word glued into a name counts
+    assert writeup.clusters([comp(1, "A"), comp(2, "B", kws=()), {**comp(3, "Quantumglow", kws=()), "name": "Quantumglow"}, {**comp(4, "C", kws=()), "name": "Quantum Inu"}]) == {}   # a coin's name is not X information: it never forms a meta
 
 
 def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
@@ -73,7 +73,7 @@ def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
     reset()
 
 
-def test_thesis_uses_a_news_headline_when_there_is_no_x_post():
+def test_a_news_headline_or_site_text_is_not_the_story_when_there_is_no_x_post():
     reset()
     rec, _ = gathered()
     rec["tweets"] = []
@@ -83,11 +83,8 @@ def test_thesis_uses_a_news_headline_when_there_is_no_x_post():
     lv = lore.assess(T(), rec, conf, NOW, comps=[])
     lore.finish_writeup(lv, "MEDIUM")
     th = lv["writeup"]["thesis"]
-    assert "so i think $PQC" in th
-    assert "following" in th and "CoinDesk" in th
-    assert "per the X post" not in th
-    assert "survives Q-day" not in th and "The cat that" not in th
-    assert "holds" not in th.lower() and "dies if" not in th.lower()
+    assert th == "no clear story on x yet, it's just trading on momentum." and lv["writeup"]["thesis_lines"] == [th]
+    assert "CoinDesk" not in th and "following" not in th and "survives Q-day" not in th and "so i think" not in th
     assert lv["writeup"]["lead"] in ("", None)
 
 
@@ -100,25 +97,21 @@ def test_thesis_falls_back_when_there_is_no_token_specific_evidence():
     thin = lore.assess(T(enrich={"description": "The cat that survives Q-day, a Solana meme coin."}), rec, conf, NOW,
                        comps=[comp(1, "QA"), comp(2, "QB"), {**comp(3, "PQC"), "token": MINT}])
     th = thin["writeup"]["thesis"]
-    assert th.startswith("no clear story yet")
-    assert "trading on the quantum meta" in th
+    assert th == "no clear story on x yet, it's just trading on momentum."
     assert "so i think" not in th  # never fake an opportunity when the evidence is thin
-    assert "survives Q-day" not in th and "meme" not in th.lower()
+    assert "survives Q-day" not in th and "meme" not in th.lower() and "quantum meta" not in th
     assert "Anthropic" not in th and "Wired" not in th
     none = lore.assess(T(), rec, None, NOW, comps=[])
-    assert none["writeup"]["thesis"] == "no clear story yet."
-    assert none["writeup"]["thesis_short"] == "no clear story yet."
+    assert none["writeup"]["thesis"] == th and none["writeup"]["thesis_short"] == th
     # direct helper, no evidence at all
-    assert writeup.compose("X", "X", None, {}, None, None, "THIN", None, [], {}, {})["thesis"] == "no clear story yet."
+    assert writeup.compose("X", "X", None, {}, None, None, "THIN", None, [], {}, {})["thesis"] == th
 
 
-def test_related_headline_that_does_not_name_the_token_is_ignored():
-    evd = writeup.pick_evidence({"headline": "Bitcoin ETFs see record inflows", "news_src": "CoinDesk", "headline_about": False},
-                                "Post-Quantum Cat", "PQC", MINT)
-    assert evd is None
-    evd = writeup.pick_evidence({"headline": "Bitcoin ETFs see record inflows", "news_src": "CoinDesk"},
-                                "Post-Quantum Cat", "PQC", MINT)
-    assert evd is None
+def test_only_x_posts_are_thesis_evidence():
+    assert writeup.x_posts({"headline": "Bitcoin ETFs see record inflows", "news_src": "CoinDesk", "headline_about": True}) == []
+    assert writeup.x_posts({"social": [{"kind": "reddit", "title": "Quantum thread"}, {"kind": "telegram", "title": "x"}]}) == []
+    got = writeup.x_posts({"post": {"text": "A post about quantum", "handle": "a"}, "social": [{"kind": "x_watch", "title": "A post about quantum", "source": "@a"}, {"kind": "x", "title": "Other X post", "source": "X post by @b"}]})
+    assert [(g["handle"], g["text"]) for g in got] == [("a", "A post about quantum"), ("b", "Other X post")]      # deduped, handles read from the label
 
 
 def test_lead_is_removed_from_the_writeup():
@@ -143,8 +136,8 @@ def test_rugcheck_report_is_parsed_and_failures_are_reported_not_raised():
 
 
 def test_vamp_clause_names_the_original_ticker_and_mcap():
-    ev = {"post": {"text": CAT}}
-    t = {"vol_h1": 198000.0, "liq": 21000.0, "cap_usd": 40000.0}
+    ev = {"post": {"text": CAT, "handle": "WatcherGuru"}}
+    t = {"vol_h1": 198000.0, "liq": 21000.0, "cap_usd": 40000.0, "buys_h1": 80, "sells_h1": 40}
     vm = {"role": "vamp", "og": {"symbol": "PQC", "cap": 100000}}
     w = writeup.compose("Copy Cat", "COPY", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING", vm, [], {"liq": 12600}, ev)
     assert "vamp of" not in w["thesis"].lower() and "check the ca" not in w["thesis"].lower()   # vamp is a card badge, not a thesis line
@@ -283,21 +276,22 @@ def test_og_note_lists_each_vamp_ticker_once():
 
 
 def test_thesis_lines_split_context_signs_and_catalyst():
-    ev = {"post": {"text": CAT, "handle": "pqccat", "author": "PQC"}}
+    ev = {"post": {"text": CAT, "handle": "WatcherGuru"}}
     t = {"buys_h1": 156, "sells_h1": 100, "vol_h1": 198000.0}
     w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING",
                         {"role": "vamp", "og": {"symbol": "OGX", "cap": 7700}}, [], {}, ev)
     lines = w["thesis_lines"]
-    assert 2 <= len(lines) <= 3
-    assert lines[0].startswith("the quantum meta is picking up, so i think $PQC")
-    assert any(x.startswith("there's signs of") for x in lines)
-    if any("most importantly" in x for x in lines):
-        assert lines[-1].startswith("most importantly")
-        assert not any("most importantly" in x and "there's signs of" in x for x in lines)
+    assert len(lines) == 3
+    assert lines[0] == "there's chatter on x about quantum resistant encryption, so i think $PQC could run as a quantum resistant encryption play."
+    assert lines[1] == "there's signs of real buying, 156 buys vs 100 sells in the last hour."
+    assert lines[2] == "most importantly, @WatcherGuru posted about quantum-resistant encryption."
     assert all("vamp of" not in x.lower() and "check the ca" not in x.lower() for x in lines)
     assert "vamp of" not in w["thesis"] and "vamp of" not in w["thesis_short"]
+    # the coin's own X account is never the catalyst (and with nothing else on X there is no story)
+    own = writeup.compose("Post-Quantum Cat", "PQC", None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": CAT, "handle": "pqccat"}})
+    assert own["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."]
     none = writeup.compose("X", "X", None, {}, None, None, "THIN", None, [], {}, {})
-    assert none["thesis_lines"] == ["no clear story yet."] and none["thesis"] == "no clear story yet."
+    assert none["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."] and none["thesis"] == none["thesis_lines"][0]
 
 
 def test_more_payload_lists_evidence_wallets_and_notes_but_not_the_vamp():
@@ -322,6 +316,10 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     assert "getTiers" not in html and "badge ST-" not in html
     assert 'id="themes"' in html and "Last scans" in html and "function cardSrcs" in html
     assert "🌱 Early" not in html
+    # chips: Hot now (default), New, Watchlist; no All, no Confirmed
+    assert 'const CHIPS=[["hot","Hot now"],["new","New"],["watch","☆ Watchlist"]]' in html
+    assert '["all","All"]' not in html and '["confirmed"' not in html and 'chip=h.get("chip")||"hot"' in html
+    assert "HOT_MIN" in html and "HOTFALL" in html and "Show all" in html and "pickTheme" in html
 
 
 

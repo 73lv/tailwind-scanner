@@ -118,10 +118,10 @@ def test_watchlist_handles_are_tagged_watchlist_and_others_post():
     items = out["mentions"] + out["catalysts"]
     assert [i["handle"] for i in items] == ["elonmusk", "randomtrader"] and [i["tier"] for i in items] == ["watchlist", "post"]   # watchlist first
     assert items[0]["label"] == "X post by @elonmusk" and items[0]["url"] == "https://x.com/elonmusk/status/1"
-    e1 = writeup.pick_evidence({"x_watch": out, "token": A}, "Post-Quantum Cat", "PQC", A)
-    assert e1["kind"] == "watchlist" and e1["handle"] == "elonmusk"
-    e2 = writeup.pick_evidence({"x_watch": {"mentions": [], "catalysts": [items[1]]}, "token": A}, "Post-Quantum Cat", "PQC", A)
-    assert e2["kind"] == "post" and e2["handle"] == "randomtrader"                       # never 'watchlist' for an outside account
+    e1 = writeup.x_posts({"x_watch": out, "token": A})
+    assert e1[0]["watch"] is True and e1[0]["handle"] == "elonmusk"                      # watchlist accounts first
+    e2 = writeup.x_posts({"x_watch": {"mentions": [], "catalysts": [items[1]]}, "token": A})
+    assert e2[0]["watch"] is False and e2[0]["handle"] == "randomtrader"                 # never 'watchlist' for an outside account
 
 
 def test_evidence_from_ingested_posts_when_there_is_no_x_api_key():
@@ -158,7 +158,7 @@ def test_strict_relevance_related_vs_unrelated():
     assert hit("PQC is pumping") is None                                                  # a bare ticker is not a cashtag
     # the thesis then uses the existing fallback
     th = writeup.compose("Post-Quantum Cat", "PQC", None, {}, None, None, "THIN", None, [], {}, {"x_watch": {"mentions": [], "catalysts": []}, "token": A})["thesis"]
-    assert th == "no clear story yet."
+    assert th == "no clear story on x yet, it's just trading on momentum."
 
 
 def test_coin_keywords_drop_generic_words():
@@ -175,7 +175,7 @@ def test_terms_endpoint_lists_shown_coins_with_story_words():
     assert len(out) == 30 and out[0]["coin_id"] == B and A not in [x["coin_id"] for x in out]            # clean first, junk last (cut by the 30 limit)
     top = out[0]
     assert set(top) == {"coin_id", "ticker", "name", "meta", "keywords"} and top["meta"] == "quantum"
-    assert "quantum" in top["keywords"] and "cryptography" in top["keywords"] and "cat" not in top["keywords"] and "post" not in top["keywords"]
+    assert "quantum" in top["keywords"] and "cryptography" not in top["keywords"]       # website / token-page words are not search terms and "cat" not in top["keywords"] and "post" not in top["keywords"]
     # over HTTP, no auth, from a seeded DB
     s = Srv()
     try:
@@ -186,7 +186,7 @@ def test_terms_endpoint_lists_shown_coins_with_story_words():
 
 
 # ---- X search as a discovery source ----------------------------------------------------------------------------------------
-def pool_json(addr, symbol="XTK", name="X Token", fdv=20_000.0, liq=8_000.0):
+def pool_json(addr, symbol="XTK", name="X Token", fdv=12_000.0, liq=8_000.0):
     return {"data": [{"id": f"solana_P{addr[:6]}", "attributes": {"address": "P" + addr[:30], "name": f"{symbol} / SOL", "pool_created_at": iso(3), "base_token_price_usd": "0.00002",
                                                                   "fdv_usd": str(fdv), "market_cap_usd": None, "reserve_in_usd": str(liq),
                                                                   "transactions": {"h1": {"buys": 30, "sells": 10, "buyers": 20, "sellers": 8}}, "volume_usd": {"h1": "12000"}, "price_change_percentage": {"h1": "12"}},
@@ -221,13 +221,13 @@ def test_candidates_validate_dedupe_and_queue_without_lookups():
 def test_discovery_adds_in_range_coins_skips_the_rest_and_caches_negatives():
     store = Store(os.path.join(tempfile.mkdtemp(), "x.db"))
     xwatch.ingest(store.db, [], [cand(A, "WatcherGuru", 1, "AAA"), cand(B, "randomtrader", 2, "BBB"), cand(C, "elonmusk", 3, "CCC"), cand(D, "nypost", 4, "DDD")], now=NOW)
-    fc = FakeClient({A: pool_json(A, "AAA", "A Token", fdv=20_000, liq=8_000), B: pool_json(B, "BBB", "B Token", fdv=400_000, liq=90_000), D: pool_json(D, "DDD", "D Token", fdv=9_000, liq=1_500)})
+    fc = FakeClient({A: pool_json(A, "AAA", "A Token", fdv=12_000, liq=8_000), B: pool_json(B, "BBB", "B Token", fdv=400_000, liq=90_000), D: pool_json(D, "DDD", "D Token", fdv=9_000, liq=1_500)})
     rows = [{"token": D, "symbol": "DDD", "sources": ["new_p1"]}]                         # D is already tracked by the pool sources
     out = xwatch.discover(fc, store, rows, NOW, log=lambda *_: None, env={})
     assert out["added"] == 1 and out["out_of_range"] == 1 and out["not_found"] == 1 and out["known"] == 1
     assert sorted(fc.calls) == sorted([A, B, C])                                           # D was not looked up
     added = [r for r in rows if r["token"] == A][0]
-    assert added["sources"] == ["x_search"] and added["symbol"] == "AAA" and 2_000 <= added["cap_usd"] <= 50_000 and not filt.cap_reason(added)
+    assert added["sources"] == ["x_search"] and added["symbol"] == "AAA" and 2_000 <= added["cap_usd"] <= 15_000 and not filt.cap_reason(added)
     assert "x_search" in rows[0]["sources"] and len(rows) == 2                            # tagged, not duplicated; B and C are not stored as coins
     st = xwatch.status(store.db, {}, NOW)
     assert (st["candidates_received"], st["added"], st["out_of_range"], st["not_found"]) == (4, 2, 1, 1)
@@ -253,8 +253,8 @@ def test_the_candidates_post_becomes_the_coins_evidence_and_found_on_x_tag():
         ev[r["symbol"]] = xwatch.for_coin({"name": r["name"], "symbol": r["symbol"], "token": r["token"]}, now=NOW, posts=posts)
     a = ev["AAA"]["mentions"][0]
     assert a["handle"] == "WatcherGuru" and a["tier"] == "watchlist" and a["label"] == "X post by @WatcherGuru" and a["why"] == "contract address"
-    assert writeup.pick_evidence({"x_watch": ev["AAA"], "token": A}, "A Token", "AAA", A)["kind"] == "watchlist"
-    assert writeup.pick_evidence({"x_watch": ev["BBB"], "token": B}, "B Token", "BBB", B)["kind"] == "post"        # outside handle: kind post
+    assert writeup.x_posts({"x_watch": ev["AAA"], "token": A})[0]["watch"] is True
+    assert writeup.x_posts({"x_watch": ev["BBB"], "token": B})[0]["watch"] is False                              # outside handle: not watchlist
     # a post about address A is not attached to coin B
     assert xwatch.for_coin({"name": "B Token", "symbol": "BBB", "token": B}, now=NOW, posts=[p for p in posts if p["id"] == "1"]) == {"mentions": [], "catalysts": []}
     html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard", "index.html"), encoding="utf-8").read()

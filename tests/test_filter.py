@@ -192,13 +192,14 @@ def test_junk_min_liq_is_configurable():
 
 
 def test_cap_window_excludes_outside_range_and_keeps_unknown():
+    os.environ.pop("LOW_CAP_MAX", None)                      # the shared fixtures pin 50000; this test checks the real $2K-$15K default
 
     lo, hi = filt.cap_limits({"LOW_CAP_MIN": "", "LOW_CAP_MAX": ""})
-    assert lo == 2_000 and hi == 50_000
+    assert lo == 2_000 and hi == 15_000
     assert filt.cap_limits({"LOW_CAP_MIN": "3000", "LOW_CAP_MAX": "8000"}) == (3000.0, 8000.0)
     assert filt.cap_reason({"cap_usd": 1_500}) == REASON_CAP_LOW
-    assert filt.cap_reason({"cap_usd": 50_001}) == REASON_CAP_HIGH
-    assert filt.cap_reason({"cap_usd": 2_000}) is None and filt.cap_reason({"cap_usd": 50_000}) is None
+    assert filt.cap_reason({"cap_usd": 15_001}) == REASON_CAP_HIGH
+    assert filt.cap_reason({"cap_usd": 2_000}) is None and filt.cap_reason({"cap_usd": 15_000}) is None
     assert filt.cap_reason({"cap_usd": 8_000}) is None
     # FDV is used when market cap is missing
     assert filt.cap_reason({"fdv": 80_000}) == REASON_CAP_HIGH
@@ -220,6 +221,7 @@ def test_cap_window_excludes_outside_range_and_keeps_unknown():
 
 
 def test_alerts_skip_coins_outside_the_cap_window():
+    os.environ.pop("LOW_CAP_MAX", None)
     cfg = alerts.Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50"})
     now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
 

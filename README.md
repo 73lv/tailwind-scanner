@@ -1,5 +1,7 @@
 # Tailwind
 
+> **Current behaviour (Dec 2026).** The thesis on each card is built only from X: the posts the xwatch feed ingests for the coin, X-search candidate posts, and the post its own X link cites. Website text, token-page descriptions, news and CoinGecko categories are not inputs. It follows one shape (up to 3 lowercase lines): *there's chatter on x about quantum security, so i think $PQC could run as a quantum security play.* / *there's signs of real buying, ...* (only when buys are at least 1.15x sells) / *most importantly, @handle posted about ...* (dropped when the post cannot be restated; the coin's own account is skipped). A coin with no clear X subject gets one line: *no clear story on x yet, it's just trading on momentum.* The live window is **$2K-$15K** market cap (FDV fallback; no cap data is kept), override with `LOW_CAP_MIN` / `LOW_CAP_MAX`. The page has the chips **Hot now** (default), **New** and **Watchlist**, the themes dropdown and the "Show all (N hidden)" toggle. When fewer than 3 coins are hot, Hot now shows every non-junk coin sorted by 1h momentum so the default view is never empty.
+
 **Tailwind** is a Solana memecoin **early-narrative scanner** for the CoinGecko API x Superteam *Long Tail* hackathon (Trading track): it shows which narrative is heating up *before* it peaks, and what could go wrong with every coin it picks.
 
 ## Why Tailwind wins

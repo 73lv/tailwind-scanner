@@ -4,7 +4,7 @@ Number shown = GeckoTerminal `market_cap_usd`; when that is missing (it usually 
 is used and labelled "FDV". For pump.fun style coins the whole supply is in circulation, so FDV is about the market cap.
 A coin with neither number gets NO value (never a made-up one): it is shown as "?" and is not treated as under the cap.
 
-The live list is the window in scanner/filter.py (LOW_CAP_MIN-LOW_CAP_MAX, default $2K-$50K). Coins outside that window are
+The live list is the window in scanner/filter.py (LOW_CAP_MIN-LOW_CAP_MAX, default $2K-$15K). Coins outside that window are
 dropped entirely. The Low / Mid / High tiers below are only used for counts and optional alerts:
 
   Low cap: MIN_MCAP_USD to MAX_MCAP_USD (defaults $2K-$100K; under EARLY_MCAP_USD = $50K also tagged Early)
@@ -113,7 +113,7 @@ def status(value, max_mcap=None, early_mcap=None) -> str:
 
 
 def is_pick(r: dict) -> bool:
-    """A scanner row under the configured MAX_MCAP_USD (or unknown). The live $2K–$50K window is applied later in scanner.filter."""
+    """A scanner row under the configured MAX_MCAP_USD (or unknown). The live $2K–$15K window is applied later in scanner.filter."""
     return r.get("cap_status", "under") in ("early", "under", "unknown")
 
 
@@ -153,7 +153,7 @@ def compact_money(v) -> str:
 
 
 def window_label(lo=None, hi=None, env=None) -> str:
-    """The live list window as '$2K-$50K' (or the env override)."""
+    """The live list window as '$2K-$15K' (or the env override)."""
     if lo is None or hi is None:
         from . import filter as filt
         lo, hi = filt.cap_limits(env)

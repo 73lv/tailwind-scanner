@@ -251,13 +251,6 @@ def for_coin(c: dict, now: datetime | None = None, posts: list | None = None) ->
     posts = posts if posts is not None else STATE.get("posts") or []
     name, symbol, mint = c.get("name"), c.get("symbol"), c.get("token")
     extra = list(c.get("keywords") or [])
-    ev = c.get("theme_evidence") or []
-    if isinstance(ev, list):
-        for e in ev:
-            if isinstance(e, dict) and e.get("kw"):
-                extra.append(e["kw"])
-            elif isinstance(e, str):
-                extra.append(e)
     kws = coin_keywords(name, symbol, c.get("meta_kw"), extra + [c.get("concept_word")])
     mentions, catalysts, seen = [], [], set()
     cutoff = now - timedelta(hours=LOOKBACK_H)
@@ -639,8 +632,7 @@ def terms_for(sigs: list[dict], limit: int = 30) -> list[dict]:
         meta = wa.get("meta") or ({"kw": lore["meta"]} if lore.get("meta") else None)
         name = s.get("name") or card.get("name") or s.get("symbol")
         label = writeup.humanize_meta(meta, name) if meta else None
-        hits = list(lore.get("evidence_hits") or (lore.get("evidence_theme") or {}).get("hits") or [])
-        kws = coin_keywords(name, s.get("symbol"), (meta or {}).get("kw") if meta else None, [label] + hits)
+        kws = coin_keywords(name, s.get("symbol"), (meta or {}).get("kw") if meta else None, [label])      # website / token-page words are not search terms
         out.append({"coin_id": s["token"], "ticker": s.get("symbol"), "name": name, "meta": label, "keywords": kws[:10]})
     return out
 

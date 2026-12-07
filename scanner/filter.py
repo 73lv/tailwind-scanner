@@ -6,7 +6,7 @@ concentrated holders, or no clear story. Missing data (RugCheck down, unknown
 authorities, no holder breakdown) is not junk by itself.
 
 A coin with liquidity under JUNK_MIN_LIQ (default $3K) is junk. Missing liquidity
-is not junk. $3K is low enough that it does not wipe out the $2K–$50K cap window.
+is not junk. $3K is low enough that it does not wipe out the $2K–$15K cap window.
 
 Coins outside LOW_CAP_MIN–LOW_CAP_MAX (market cap, else FDV) are excluded entirely
 (not junk-flagged) with reason 'cap_low' or 'cap_high'. A coin with no cap data is kept.
@@ -23,7 +23,7 @@ INSIDER_HIGH = 20          # same count the write-up already treats as "may be b
 # Live window: only coins in [LOW_CAP_MIN, LOW_CAP_MAX] are listed / alerted / written up.
 # Env overrides are USD floats. A coin with no cap (and no FDV) is kept.
 LOW_CAP_MIN = 2_000.0
-LOW_CAP_MAX = 50_000.0
+LOW_CAP_MAX = 15_000.0
 JUNK_MIN_LIQ = 3_000.0
 REASON_LOW_LIQ = "liquidity under $3K"
 REASON_CAP_LOW = "cap_low"

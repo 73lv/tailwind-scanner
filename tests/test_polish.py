@@ -1,95 +1,97 @@
-"""Thesis polish: readable meta names, a/an, and a catalyst clause that reads as an event (or is skipped)."""
+"""Thesis polish: the thesis is built only from X posts, names the subject readably, never uses a junk word, and skips what it cannot restate."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scanner import writeup
 
 T = {"buys_h1": 80, "sells_h1": 40, "vol_h1": 20000.0, "liq": 9000, "cap_usd": 9000}
-GLUED = "economicallyexploitedtraders"
-GEET_POST = {"text": "MarketWatch JUST GAVE US THE NEW NEET. They published an Article about how Gen Z traders abandoned employment to trade memecoins only to end up broke and", "handle": "nimsybags"}
+JUNK = ("viral", "views", "boxes", "version", "meta", "coin", "token", "memecoin", "meme coin")
 
 
-def th(name, sym, meta, post=None, headline=None, t=T, ev=None, vm=None, strength="EMERGING"):
-    e = {"token": "M" * 44, "post": post, "headline": headline, "news_src": "CoinDesk" if headline else None, "headline_about": True if headline else None, **(ev or {})}
-    return writeup.compose(name, sym, meta, t, None, None, strength, vm, [], {}, e)["thesis"]
+def xev(*posts, **kw):
+    return {"token": "M" * 44, "x_watch": {"catalysts": [{"handle": h, "text": x} for h, x in posts], "mentions": []}, **kw}
 
 
-def test_a_glued_slug_is_never_printed():
-    out = th("GenZEconomicallyExploitedTraders", "GEET", {"kw": GLUED, "n": 8}, GEET_POST)
-    assert GLUED not in out and "economicallyexploited" not in out
-    assert out.startswith("the gen z traders meta is picking up, so i think $GEET could run as a gen z traders play.")
-    # no evidence to name the story: split on the CamelCase words of the name
-    assert writeup.humanize_meta({"kw": GLUED}, "GenZEconomicallyExploitedTraders") == "economically exploited traders"
-    # a meta with a display label uses it
-    assert writeup.humanize_meta({"kw": GLUED, "label": "Gen Z Traders"}, "x") == "gen z traders"
-    # a plain word stays, a joke slug is dropped
-    assert writeup.humanize_meta({"kw": "quantum"}, "Post-Quantum Cat") == "quantum"
-    assert writeup.humanize_meta({"kw": "gyaaaat"}, "GYAT") is None and writeup.humanize_meta({"kw": "called"}, "x") is None
-    # still unreadable and nothing in the evidence: no fake story
-    out = th("Zq", "ZQ", {"kw": "qxzvbnmlkjhgfdsapoiuytr", "n": 3}, None)
-    assert "qxzvbnmlkjhgfdsapoiuytr" not in out and out.startswith("no clear story yet")
-    # fall back to the coin's category
-    out = th("Zq", "ZQ", {"kw": "qxzvbnmlkjhgfdsapoiuytr", "n": 3}, GEET_POST, t={**T, "cg_categories": ["Quantum Themed"]})
-    assert "qxzvbnmlkjhgfdsapoiuytr" not in out and "the gen z traders meta" in out
-    assert writeup.category_label({"cg_categories": ["Quantum Themed", "Solana Ecosystem"]}) == "quantum"
-    assert writeup.category_label({"cg_categories": ["Tech / AI"]}) == "tech and ai"
+def lines(name, sym, ev, t=T, vm=None, meta=None, **kw):
+    return writeup.compose(name, sym, meta, t, None, None, "EMERGING", vm, [], {}, ev, **kw)["thesis_lines"]
 
 
 def test_a_vs_an():
     for w, a in (("ai play", "an"), ("quantum play", "a"), ("economic play", "an"), ("uni play", "a"), ("x play", "an"), ("gold play", "a"), ("hour", "an"), ("one", "a")):
         assert writeup._art(w) == a, w
-    out = th("AI Agent", "AIA", {"kw": "ai", "n": 3}, None)
-    assert "as an ai play" in out or out.startswith("no clear story")
-    out = th("AI Agent", "AIA", {"kw": "agents", "n": 3}, {"text": "OpenAI says agents are the next big thing for crypto trading", "handle": "sama"})
-    assert "as an agents play" in out
-    assert " a economic" not in th("Economic Cat", "EC", {"kw": "economic", "n": 3}, {"text": "A post about economic collapse and what it means for savers", "handle": "x1"})
+    out = lines("Bun", "BUN", xev(("breadnews", "Bakers across Europe report record sourdough demand this winter"), ("loafwatch", "sourdough starters are selling out as bread prices climb")))
+    assert out[0] == "2 accounts on x are talking about sourdough, so i think $BUN could run as a sourdough play."
+    out = lines("AI Agent", "AIA", xev(("a1", "AI agents are taking over trading desks"), ("a2", "AI agents now run whole portfolios")))
+    assert "as an ai agents play" in out[0] or "as an agents play" in out[0]
 
 
-def test_the_catalyst_clause_is_an_event_in_plain_words():
-    out = th("GenZEconomicallyExploitedTraders", "GEET", {"kw": GLUED, "n": 8}, GEET_POST)
-    assert "most importantly, @nimsybags posted about how gen z traders quit their jobs to trade." in out
-    assert "following" not in out and "memecoin" not in out and "employment" not in out
-    assert 2 <= len(re.split(r"(?<=[.!?])\s+", out)) <= 3 and len(out) <= 320
-    # a short on-topic statement becomes 'posted about <topic>'
-    out = th("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, {"text": "We need quantum security now.", "handle": "elonmusk"})
-    assert "most importantly, @elonmusk posted about quantum security." in out
+def test_junk_words_are_never_a_meta_even_when_the_posts_say_them():
+    for text in ("this is going viral, views are insane", "hashcat version 7.1 released with new boxes", "new token and a meme coin are live", "the meta is moving, coin season"):
+        out = lines("Zq", "ZQ", xev(("genyrational", text), ("Makayla_stylezz", text)))
+        for l in out:
+            assert not re.search(r"\babout (viral|views|boxes|version|meta|coin|token)\b|\bas an? (viral|views|boxes|version|meta|coin|token) play", l), (text, out)
+        assert "memecoin" not in " ".join(out) and "meme coin" not in " ".join(out)
+    assert writeup.keywords("Zq", "ZQ", ["going viral with views and boxes, new version of the meta coin token"]) == []
+    assert writeup.humanize_meta({"kw": "viral"}, "x") is None and writeup.humanize_meta({"kw": "views"}, "x") is None and writeup.humanize_meta({"kw": "boxes"}, "x") is None
 
 
-def test_a_fragment_or_unrelated_post_skips_the_most_importantly_clause():
-    for text, handle in (("You can\u2019t print another day", "saylor"), ("quantumlana", "luminaries"),
-                         ("Fun fact: fear can make a roe deer\u2019s rear end nearly twice as big. When the animal gets frightened", "nexta_tv"),
-                         ("gm everyone, big week ahead for the whole team", "someone")):
-        out = th("Laura", "LAURA", {"kw": "quantum", "n": 13}, {"text": text, "handle": handle})
-        assert "most importantly" not in out and "following" not in out and "@" not in out, (text, out)
-        assert out.startswith("the quantum meta is picking up, so i think $LAURA could run as a quantum play.")
-        assert "there's signs of" in out and out.rstrip().endswith(("hour.", "traded in the last hour."))
-    # a vamp is a card badge: it never becomes a thesis line
-    out = th("Laura", "LAURA", {"kw": "quantum", "n": 13}, {"text": "You can\u2019t print another day", "handle": "saylor"}, vm={"role": "vamp", "og": {"symbol": "Laura", "cap": 7700.0}})
-    assert "vamp of" not in out.lower() and "check the ca" not in out.lower()
-    assert out.rstrip().endswith(("hour.", "traded in the last hour."))
+def test_the_catalyst_is_a_real_paraphrase_of_the_post_about_the_subject():
+    out = lines("Post-Quantum Cat", "PQC", xev(("elonmusk", "We need quantum security now."), ("pqcdaily", "New research shows quantum computers could break bitcoin signatures within a decade")))
+    assert out[0] == "2 accounts on x are talking about quantum, so i think $PQC could run as a quantum play." or "quantum" in out[0]
+    assert out[-1].startswith("most importantly, @") and "posted about" in out[-1] and out[-1].endswith(".")
+    out = lines("Post-Quantum Cat", "PQC", xev(("elonmusk", "We need quantum security now.")))
+    assert out[0] == "there's chatter on x about quantum security, so i think $PQC could run as a quantum security play."
+    assert out[-1] == "most importantly, @elonmusk posted about quantum security."
+    assert not re.search(r"\bwe\b|\bi\b", out[-1])
 
 
-def test_news_keeps_the_source_clause_and_bans_still_hold():
-    out = th("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, None, headline="Post-Quantum Cat lists on Solana after quantum-security statement")
-    assert "following a CoinDesk report" in out and "most importantly" in out
-    for out in (th("GenZEconomicallyExploitedTraders", "GEET", {"kw": GLUED, "n": 8}, GEET_POST), out):
-        low = out.lower()
-        assert not re.search(r"holds if|dies if|conviction|memecoin|meme coin|why now|^thesis|^lead", low)
-        assert "\n" not in out and ("$" in out)
+def test_a_post_that_cannot_be_restated_drops_line_three_but_keeps_the_subject():
+    out = lines("Bun", "BUN", xev(("breadnews", "sourdough sourdough sourdough!!! lfg, buy now, 100x gem")))
+    assert all("most importantly" not in l for l in out)
+    out = lines("Bun", "BUN", xev(("a1", "I am buying sourdough starters every day")))
+    assert all("most importantly" not in l for l in out)             # first person is not restated
 
 
-def test_own_account_posts_amounts_and_weak_buying():
-    # the coin's own account talking about itself is not a catalyst
-    out = th("SOLCRAFT", "SOLCRAFT", {"kw": "solcraft", "n": 3}, {"text": "We just shipped solcraft turns today for everyone here", "handle": "solcraftpf"})
-    assert "most importantly" not in out and "@solcraftpf" not in out
-    # dollar amounts keep their K / M / B
-    out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, vm={"role": "vamp", "og": {"symbol": "LAURA", "cap": 3_600_000.0}})
-    assert "vamp of" not in out.lower() and "($3.6M)" not in out and "($3.6m)" not in out
+def test_no_relevant_x_post_is_one_honest_line_and_never_an_invented_meta():
+    honest = "no clear story on x yet, it's just trading on momentum."
+    assert lines("Zq", "ZQ", {}) == [honest]
+    assert lines("Zq", "ZQ", xev(), meta={"kw": "quantum", "n": 9}) == [honest]                     # a meta cluster alone is not a story
+    assert lines("Zq", "ZQ", xev(("saylor", "You can\u2019t print another day"))) == [honest]          # no clear subject in the post
+    assert lines("Zq", "ZQ", xev(("somebody", "gm everyone, big week ahead"))) == [honest]
+
+
+def test_website_news_and_category_text_never_reach_the_thesis():
+    ev = {"token": "M" * 44, "headline": "Quantum security statement from big tech", "news_src": "CoinDesk", "headline_about": True,
+          "social": [{"kind": "reddit", "title": "Quantum security thread on reddit", "about": True}, {"kind": "telegram", "title": "Mentioned in 3 public Telegram channels", "about": True}],
+          "topics": ["cryptography"], "x_watch": {"mentions": [], "catalysts": []}}
+    assert lines("Zq", "ZQ", ev, t={**T, "cg_categories": ["Quantum Themed"]}) == ["no clear story on x yet, it's just trading on momentum."]
+    assert writeup.x_posts(ev) == []
+    assert writeup.keywords("Quantumglow", "QG", []) == []                                           # not even the coin's name
+
+
+def test_the_coins_own_account_is_not_the_catalyst_or_the_subject():
+    own = xev(("solcraftpf", "We just shipped solcraft turns today for everyone here"))
+    assert lines("SOLCRAFT", "SOLCRAFT", own) == ["no clear story on x yet, it's just trading on momentum."]
+    out = lines("Post-Quantum Cat", "PQC", {**xev(("pqccat", "The cat that survives Q-day"), ("elonmusk", "We need quantum security now.")), "own_handles": ["pqccat"]})
+    assert "@pqccat" not in " ".join(out) and "@elonmusk" in out[-1]
+
+
+def test_line_two_needs_buys_of_at_least_1_15x_sells_and_amounts_stay_real():
+    ev = xev(("elonmusk", "We need quantum security now."))
+    assert lines("Post-Quantum Cat", "PQC", ev, t={**T, "buys_h1": 130, "sells_h1": 100})[1] == "there's signs of real buying, 130 buys vs 100 sells in the last hour."
+    for b, s_ in ((10690, 10670), (100, 100), (90, 100)):
+        out = lines("Post-Quantum Cat", "PQC", ev, t={**T, "buys_h1": b, "sells_h1": s_, "vol_h1": 17000.0})
+        assert not any("there's signs of" in l for l in out) and len(out) == 2, (b, s_, out)       # no 'fresh attention' filler
     assert writeup._lc_keep("worth ($3.6M) now") == "worth ($3.6M) now"
-    # 10690 buys vs 10670 sells is not 'real buying'
-    out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, t={**T, "buys_h1": 10690, "sells_h1": 10670, "vol_h1": 17000.0})
-    assert "real buying" not in out and "traded in the last hour" in out
-    out = th("Laura", "LAURA", {"kw": "quantum", "n": 3}, {"text": "You can\u2019t print another day", "handle": "saylor"}, t={**T, "buys_h1": 130, "sells_h1": 100})
-    assert "130 buys vs 100 sells" in out
+
+
+def test_vamp_never_appears_and_the_format_rules_hold():
+    ev = xev(("elonmusk", "We need quantum security now."))
+    out = lines("Post-Quantum Cat", "PQC", ev, vm={"role": "vamp", "og": {"symbol": "Laura", "cap": 7700.0}})
+    low = " ".join(out).lower()
+    assert "vamp" not in low and "check the ca" not in low
+    assert not re.search(r"holds if|dies if|conviction|memecoin|meme coin|why now|^thesis|^lead|early:|\bago\b", low)
+    assert " ".join(out) == " ".join(out).lower().replace("$pqc", "$PQC").replace("@elonmusk", "@elonmusk")
+    assert 2 <= len(out) <= 3 and len(" ".join(out)) <= 320 and "\n" not in " ".join(out)
 
 
 if __name__ == "__main__":

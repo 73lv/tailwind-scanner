@@ -408,7 +408,7 @@ def build_parser():
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--top-narr", type=int, default=8)
     ap.add_argument("--top-pages", type=int, default=1, help="pages of top-by-volume pools to also scan")
-    ap.add_argument("--min-liq", type=float, default=1000, help="liquidity floor in USD (kept low so $2K–$50K cap coins are not dropped; LOW_LIQ / THIN_LIQ flags still apply)")
+    ap.add_argument("--min-liq", type=float, default=1000, help="liquidity floor in USD (kept low so $2K–$15K cap coins are not dropped; LOW_LIQ / THIN_LIQ flags still apply)")
     ap.add_argument("--new-pages", type=int, default=5, help="pages of newest Solana pools to scan (20 pools each): sub-$100K coins are mostly new")
     ap.add_argument("--max-mcap", type=float, default=None, help="override MAX_MCAP_USD (0 = no cap)")
     ap.add_argument("--enrich-top", type=int, default=25, help="token info + holders for the top N (Analyst)")

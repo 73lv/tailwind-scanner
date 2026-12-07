@@ -2,6 +2,7 @@ import sys, os, json, tempfile, threading, urllib.request, urllib.error
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
+os.environ.setdefault("LOW_CAP_MAX", "50000")   # these fixtures use $20K-$60K caps; the window itself is tested in test_filter / test_mcap
 from scanner.store import Store
 from scanner.scoring import score_pool
 from scanner.dashboard_data import overview, token_detail, rotation
@@ -97,7 +98,7 @@ def test_http_server_routes_and_no_secrets():
         assert rot["themes"][0]["name"] == "Animal" and rot["lookback_min"] == 30
         al = json.load(urllib.request.urlopen(base + "/api/alerts"))
         assert "config" in al and "alerts" in al and "sample" in al and "TELEGRAM_BOT_TOKEN" not in json.dumps(al)
-        for tag in ('id="chips"', "Hot now", "Confirmed", "Watchlist", "Alerts preview", "Paper trades", "Themes", "tw_watch", "All themes", "THEME_LIST", '"Gaming"', '"Politics / Celebrity"', '"Finance / DeFi"', '"Tech / AI"', '"Animal"'):
+        for tag in ('id="chips"', "Hot now", "Watchlist", "HOT_MIN", "Alerts preview", "Paper trades", "Themes", "tw_watch", "All themes", "THEME_LIST", '"Gaming"', '"Politics / Celebrity"', '"Finance / DeFi"', '"Tech / AI"', '"Animal"'):
             assert tag in html, tag
         for gone in ('id="tabs"', 'class="tab"', "#tab=", "viewNarr", "Narrative rotation", 'id="trybar"', "Could not reach:"):
             assert gone not in html, gone

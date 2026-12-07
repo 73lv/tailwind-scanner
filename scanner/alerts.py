@@ -559,7 +559,7 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
     cands = []
     for r in sorted(rows, key=lambda r: -(r["sig"]["score"] + lore.RANK_BOOST.get(r.get("narr_strength") or "", 0.0))):      # best story first
         filt.apply(r, rug=filt.rug_from(r))
-        if not filt.in_range(r):                    # outside the live $2K–$50K window (or the env override): never alert
+        if not filt.in_range(r):                    # outside the live $2K–$15K window (or the env override): never alert
             out["skipped_cap"] = out.get("skipped_cap", 0) + 1
             continue
         if "junk" not in r:

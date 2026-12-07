@@ -42,7 +42,7 @@ def test_the_inu_suffix_gives_animal_by_name_but_the_cited_post_decides():
 
 def test_name_stays_the_fallback_when_there_is_no_evidence_or_it_is_ambiguous():
     a = lore.assess(qi(), None, None, NOW)
-    assert a["evidence_theme"] is None and "a guess from the name" in (a.get("what") or "") and a["story"][0].startswith("no clear story yet")
+    assert a["evidence_theme"] is None and "a guess from the name" in (a.get("what") or "") and a["story"][0].startswith("no clear story on x yet")
     assert lore.assess(qi(), rec(text="gm everyone"), None, NOW)["evidence_theme"] is None          # post names no topic
     assert evidence_theme([("post", "AI agents and gold and stocks")])["theme"] == "Tech / AI"                    # Tech 2 vs Finance 1 -> Tech
     assert evidence_theme([("post", "AI and gold")]) is None                                         # tie -> no call

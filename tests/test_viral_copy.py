@@ -2,6 +2,7 @@ import sys, os, json, tempfile, re
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
+os.environ.setdefault("LOW_CAP_MAX", "50000")   # these fixtures use $20K-$60K caps; the window itself is tested in test_filter / test_mcap
 from scanner import lore, alerts, subscribers as subs
 from scanner.themes import classify, THEME_ORDER, ALL_THEMES, OTHER, VIRAL
 from scanner.dashboard_data import overview, token_detail

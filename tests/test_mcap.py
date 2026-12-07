@@ -75,6 +75,7 @@ def test_unknown_market_cap_is_shown_as_question_mark_and_is_not_a_pick():
 
 
 def test_alerts_show_mcap_and_tier_and_skip_other_tiers():
+    os.environ.pop("LOW_CAP_MAX", None)                      # real default window: $2K-$15K
     r = mkrow(66.4); r["fdv"] = 48_000; r["mcap"] = None; mcap.mark([r], 100_000, 50_000); scan([r])
     c = make_card(row_view(r), Config({}))
     t = alerts.telegram_message(c, "new_cross")["text"]
@@ -89,9 +90,9 @@ def test_alerts_show_mcap_and_tier_and_skip_other_tiers():
         return process_scan(db, cfg, [x], [], 1, datetime.now(timezone.utc), log=lambda *_: None)
     assert run(900_000)["new"] == 0 and (run(900_000).get("skipped_tier") == 1 or run(900_000).get("skipped_cap") == 1)  # High cap: outside the live window / alert tiers
     assert run(300_000)["new"] == 0 and run(5_000)["new"] == 1                            # Mid is outside the live window; $5K is in it
-    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 0                          # mid opt-in still dropped by the $2K–$50K cap window
+    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 0                          # mid opt-in still dropped by the $2K–$15K cap window
     assert run(5_000, {"ALERTS_TIERS": "low,mid,high"})["new"] == 1                       # $5K stays in the live window
-    assert run(60_000)["new"] == 0 and run(40_000)["new"] == 1                            # $60K is over the $50K max; $40K is in range
+    assert run(20_000)["new"] == 0 and run(12_000)["new"] == 1                            # $20K is over the $15K max; $12K is in range
 
 
 if __name__ == "__main__":

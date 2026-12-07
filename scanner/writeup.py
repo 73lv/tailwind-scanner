@@ -1,19 +1,17 @@
 """Write-up text for every coin (dashboard detail, Telegram, list row).
 
-  thesis        2-3 lowercase sentences in this shape (easy to adjust in thesis()):
-                '<context>, so i think $TICKER <could run / has room / is the play> as <angle>.
-                 there\'s signs of <real data>, and most importantly, @handle posted about <what happened>.'
-                (news: '..., <headline>, following a CoinDesk report'; a post that is not a clear, related event is skipped.)
-                The meta is always a readable name (humanize_meta), 'a' / 'an' is picked by sound (_art).
-                A vamp adds: 'it\'s a vamp of $OG, so check the ca.'
-  thesis_short  the first clause up to and including the 'so i think' opportunity, <=110 chars.
-  lead          always empty: the Lead block was removed. The card still shows the four numbers.
-  first         alias of thesis_short.
+The thesis is built ONLY from X information: the posts the xwatch feed ingested for the coin, X-search candidate posts
+tied to it, and the post its own X link cites. Website text, token-page descriptions, news and CoinGecko categories are never an input.
 
-Evidence, in order: a watchlist X post, a cited X post, a news headline, then a meta link.
-Website and token-page taglines are never the story. Thin evidence is one honest line
-('no clear story yet, it\'s just trading on the quantum meta.') — never a fake 'i think'.
-No labels, no 'holds if', no 'dies if', no conviction, no timestamps, no invented numbers.
+  thesis_lines  up to 3 lowercase lines, Adam's BTC-sample shape:
+    1. '<what is happening on x>, so i think $TICKER <could run / has room> as <a|an> <topic> play.'
+    2. 'there's signs of real buying, N buys vs M sells in the last hour.'   only when buys >= 1.15x sells
+    3. 'most importantly, @handle posted about <what the post says>.'       dropped when the post cannot be paraphrased; the coin's own account is skipped
+  No relevant X post: one honest line, 'no clear story on x yet, it's just trading on momentum.'  A meta is never invented.
+  thesis        the lines joined; thesis_short the first clause up to the 'so i think' opportunity (<=110 chars); lead is always empty.
+
+The topic is a readable phrase taken from what the posts are about ('quantum security'), never a single junk word ('viral', 'views', 'boxes', 'version').
+No labels, no 'holds if', no 'dies if', no vamp mention (the card shows the vamp badge), no timestamps, no age, no invented numbers.
 """
 from __future__ import annotations
 import re
@@ -31,16 +29,33 @@ VENUES = {"pumpswap": "PumpSwap", "pumpfun": "pump.fun", "raydium": "Raydium", "
           "moonshot": "Moonshot", "heaven": "Heaven", "bonk": "Bonk", "letsbonk": "LetsBONK.fun"}
 
 
+# words that never name a meta: generic, promo, platform and filler words
+JUNK_META = set("""viral views view boxes box version versions meta metas coin coins token tokens post posts posted posting video videos link links follow followers thread tweet tweets
+ today tonight tomorrow yesterday hello great happy amazing awesome check gift giveaway gem gems moon mooning pump pumping dump dumping launch launching launched lfg bullish bearish airdrop
+ presale contract address chart charts degen degens ape aped aping fomo shill shilling alpha early sniper snipe trending trend narrative narratives story stories thing things stuff
+ people everyone everybody someone anyone guys fam frens gang wagmi ngmi send sent sending bought selling holding hold holder holders buyers sellers buying market volume liquidity
+ price prices cap mcap token's dexscreener dextools birdeye jupiter raydium pumpswap photo image images picture pictures gif memes meme memecoin memecoins community team project
+ projects official update updates news watch watching look looking really actually literally basically honestly finally already again always never maybe probably welcome best better
+ good nice cool crazy insane huge massive epic legendary first latest brand fresh live right going gonna wanna gotta lets
+ longer another companies company issue issues statement joint announce announces announced announcement article articles published report reports headline media wild times full week weeks month months year years days night morning evening hours minutes seconds soon later long short high higher lower down over under back next last ever
+ wait waiting want wants need needs make makes making made take takes taking took come comes coming came goes went getting gets give gives giving gave tell tells told said says
+ think thinks thought feel feels felt know knows knew seen sees show shows showing showed time feeling vibes vibe energy mood move moves moving ready keep keeps kept stay stays
+ such same each both many much more most less least lots lot bunch plenty around across along through within without between against during while until since because though although
+ whole entire total totally absolutely completely definitely seriously clearly obviously simply just only even still yet already
+ running runs ran play plays played playing work works worked working start starts started starting end ends ended ending open opens opened opening close closes closed closing
+ happen happens happened happening things thing something nothing anything everything someone anyone everyone""".split())
+
+
 def _tokens(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z][a-z0-9]{3,}", (text or "").lower()) if w not in STOP}
+    return {w for w in re.findall(r"[a-z][a-z0-9]{3,}", (text or "").lower()) if w not in STOP and w not in JUNK_META}
 
 
 def keywords(name: str, symbol: str, texts: list[str]) -> list[str]:
-    """Keyword set of a coin: words of its cited post / headlines / site text and of its name (a word glued into the name, 'Quantumglow', is found by prefix later)."""
+    """Keyword set of a coin for meta clusters: the words of its X posts only (never website text, never news, never its own name)."""
     ws = set()
+    own = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", f"{name or ''} {symbol or ''}")}
     for t in texts:
-        ws |= _tokens(t)
-    ws |= _tokens(re.sub(r"[^A-Za-z0-9 ]", " ", name or ""))
+        ws |= _tokens(_post_clean(t)) - own
     return sorted(ws)
 
 
@@ -60,13 +75,10 @@ def clusters(comps: list[dict]) -> dict:
             df.setdefault(k, []).append(c)
     out = {}
     for k, mem in df.items():
-        if k in STOP:
+        if k in STOP or k in JUNK_META:
             continue
         if len(k) < 5 and k not in ("gold", "iran", "fart", "pepe", "doge"):
             continue
-        # a word glued into another coin's name ('Quantumglow') counts too
-        extra = [c for c, kws, nm in docs if k not in kws and len(k) >= 5 and k in nm]
-        mem = mem + extra
         if len(mem) < 3 or len(mem) > max(8, n * 0.5):
             continue
         cat = next((c for c in sorted(mem, key=lambda c: -(c.get("cap") or 0)) if c.get("cat") and k in c["cat"].lower()), None)
@@ -209,83 +221,6 @@ def about_token(text: str, name: str | None, symbol: str | None, mint: str | Non
     return bool(title_matches(text, name, symbol, mint))
 
 
-def pick_evidence(ev: dict | None, name: str | None = None, symbol: str | None = None, token: str | None = None) -> dict | None:
-    """Top token-specific evidence, in priority: watchlist X post, cited X post, news headline.
-
-    A watchlist catalyst or mention (and a cited post whose handle is on the watchlist)
-    ranks above a generic cited X post. Returns a dict {kind, hook, handle, source, text}
-    or None. Meta-only is not returned here; the thesis treats that as a thin story.
-    Website and token-page taglines are never the story.
-    """
-    ev = ev or {}
-    from . import xwatch
-
-    def hook_of(text: str | None) -> str:
-        return short_hook(text or "") or ""
-
-    def watch_items():
-        xw = ev.get("x_watch") or {}
-        items = list(xw.get("catalysts") or []) + list(xw.get("mentions") or [])
-        post = ev.get("post") or {}
-        handle = (post.get("handle") or "").lstrip("@") if isinstance(post, dict) else ""
-        text = (post.get("text") if isinstance(post, dict) else None) or ev.get("post_text")
-        if handle and handle.lower() in xwatch.WATCH_SET and text and hook_of(text):
-            already = {(x.get("handle") or "").lower() for x in items if isinstance(x, dict)}
-            if handle.lower() not in already:
-                items = [{"handle": handle, "text": text, "kind": "mention", "title": text}] + items
-        return [x for x in items if isinstance(x, dict)]
-
-    items = watch_items()
-    # watchlist accounts first, then any other account whose post was matched to this coin (kind 'post', never 'watchlist')
-    items.sort(key=lambda s: 0 if (s.get("handle") or "").lstrip("@").lower() in xwatch.WATCH_SET else 1)
-    for s in items:
-        text = s.get("text") or s.get("title") or ""
-        hook = _trim(hook_of(text), 60).rstrip(".")
-        handle = (s.get("handle") or "").lstrip("@")
-        if hook and handle:
-            kind = "watchlist" if handle.lower() in xwatch.WATCH_SET else "post"
-            return {"kind": kind, "hook": hook, "handle": handle, "source": f"@{handle}", "text": text}
-
-    post = ev.get("post") or {}
-    text = (post.get("text") if isinstance(post, dict) else None) or ev.get("post_text")
-    hook = hook_of(text) if text else ""
-    if hook:
-        handle = (post.get("handle") or "").lstrip("@") if isinstance(post, dict) else ""
-        return {"kind": "post", "hook": hook, "handle": handle, "source": "an X post", "text": text}
-
-    headline = ev.get("headline")
-    marked = ev.get("headline_about")
-    if headline and marked is not False and (marked or about_token(headline, name, symbol, token)):
-        hook = hook_of(headline)
-        if hook:
-            src_name = ev.get("news_src") or ev.get("source")
-            return {"kind": "news", "hook": hook, "handle": None, "source": src_name, "text": headline}
-
-    for s in ev.get("social") or []:
-        if not isinstance(s, dict):
-            continue
-        kind = (s.get("kind") or s.get("provider") or "").lower()
-        if kind in ("telegram", "tg", "pumpfun"):
-            continue
-        title = s.get("title") or s.get("text") or ""
-        if re.search(r"^mentioned in \d+|^live-streaming on pump|^live on pump", title, re.I) or len(title.strip()) < 8:
-            continue
-        if not (s.get("about") or about_token(title, name, symbol, token)):
-            continue
-        hook = hook_of(title)
-        if not hook:
-            continue
-        if kind == "reddit":
-            who = s.get("source") or s.get("label")
-            src = who if who and str(who).startswith("r/") else "a Reddit post"
-        elif kind == "x":
-            src = "an X post"
-        else:
-            src = s.get("source") or s.get("label") or "a social mention"
-        return {"kind": "social", "hook": hook, "handle": s.get("handle"), "source": src, "text": title}
-    return None
-
-
 _VOWEL_SOUND_NO = re.compile(r"(?i)^(uni|use|usu|eu|one|once|ubi|ura)")
 _CONSONANT_SOUND_YES = re.compile(r"(?i)^(hour|honest|honou?r|heir|x\b|f\b|l\b|m\b|n\b|r\b|s\b|h\b)")
 
@@ -300,19 +235,6 @@ def _art(phrase: str) -> str:
     if re.match(r"(?i)[aeiou]", w) and not _VOWEL_SOUND_NO.match(w):
         return "an"
     return "a"
-
-
-def _following(evd: dict | None) -> str | None:
-    """Source clause for news / social evidence: 'following a CoinDesk report'. A post names its author inside the event instead."""
-    if not evd:
-        return None
-    kind, src = evd.get("kind"), evd.get("source")
-    if kind == "news":
-        name = (src or "news").strip() or "news"
-        return f"following {_art(name)} {name} report"
-    if kind == "social" and src:
-        return f"following {src}"
-    return None
 
 
 # ---- plain-word meta names and a plain-words event ------------------------------------------------------------------
@@ -342,18 +264,6 @@ def _segment(kw: str, vocab: set[str]) -> list[str] | None:
     return out if out and 2 <= len(out) <= 4 else None
 
 
-def category_label(t: dict | None, enrich: dict | None = None) -> str | None:
-    """A plain category word from the coin's CoinGecko category names ('Quantum Themed' -> 'quantum'), else None."""
-    names = list((t or {}).get("cg_categories") or []) + list((enrich or {}).get("cg_categories") or [])
-    for n in names:
-        s = _CAT_DROP.sub(" ", str(n))
-        s = re.sub(r"\s*[/&]\s*", " and ", s)
-        s = " ".join(s.lower().split()).strip(" -and")
-        if 3 <= len(s) <= 24 and not s.startswith("pump"):
-            return s
-    return None
-
-
 def humanize_meta(meta: dict | None, name: str | None = None, ev: dict | None = None) -> str | None:
     """A readable name for the meta, never a glued slug. Order: given label/display name, the slug itself when it is a plain word,
     the slug split on the CamelCase words of the coin / cluster names, a split on words seen in the evidence. None if still unreadable."""
@@ -363,7 +273,7 @@ def humanize_meta(meta: dict | None, name: str | None = None, ev: dict | None = 
         if meta.get(k):
             return str(meta[k]).strip().lower()
     kw = str(meta.get("kw") or "").strip().lower()
-    if not kw or kw in _GENERIC_META or re.search(r"(.)\1\1", kw):      # 'gyaaaat' is a ticker joke, not a meta name
+    if not kw or kw in _GENERIC_META or kw in JUNK_META or kw in STOP or re.search(r"(.)\1\1", kw):      # 'gyaaaat' is a ticker joke, not a meta name
         return None
     names = [name] + [m.get("name") or m.get("symbol") for m in (meta.get("members") or []) if isinstance(m, dict)]
     for nm in names:
@@ -417,51 +327,6 @@ def _topic_in(text: str, keys: set[str]) -> str | None:
     return None
 
 
-def event_clause(evd: dict | None, name: str | None, sym: str | None, meta_label: str | None = None, meta: dict | None = None, topics: list | None = None) -> str | None:
-    """What happened, in plain words, or None when the evidence is not a clear event about this coin.
-
-    post / watchlist: '@handle posted about how gen z traders quit their jobs to trade' / '@elonmusk posted about quantum security'
-    news / social:    the headline itself, then the caller adds 'following a CoinDesk report'.
-    A fragment, a fun fact, a question or a post that says nothing related to the coin is skipped (None)."""
-    if not evd:
-        return None
-    kind, text = evd.get("kind"), (evd.get("text") or "")
-    handle = (evd.get("handle") or "").lstrip("@")
-    if kind in ("news", "social"):
-        h = (evd.get("hook") or "").strip()
-        return h if len(h.split()) >= 4 else None
-    t0 = _tidy(text, 220)
-    if len(t0.split()) < 5 or _SKIP_POST.search(t0):
-        return None
-    own = [w.lower() for w in _camel_words(name or "") + [sym or ""] if len(w) >= 4]
-    if handle and any(w in handle.lower() for w in own):          # the coin's own account talking about itself is not a catalyst
-        return None
-    who = f"@{handle} posted" if handle else "an X post was"
-    c = _clause(text)
-    if c:
-        return f"{who} about {c}"
-    keys = {k for k in (str((meta or {}).get("kw") or "").lower(), (meta_label or "").lower()) if len(k) >= 4}
-    for w in re.findall(r"[A-Za-z]{4,}", " ".join(_camel_words(name or "")) + " " + (sym or "")):
-        keys.add(w.lower())
-    keys |= {str(x).lower() for x in (topics or []) if len(str(x)) >= 4}      # words the coin's own evidence is about ('cryptography')
-    keys -= STOP | _GENERIC_META
-    if not keys:
-        return None
-    ph = _topic_in(text, keys)
-    return f"{who} about {ph}" if ph else None
-
-
-def _topic_label(evd: dict | None) -> str | None:
-    """A short subject phrase from a clear event, used only when the meta slug is unreadable ('gen z traders')."""
-    c = _clause((evd or {}).get("text") or "")
-    if not c:
-        return None
-    c = re.sub(r"(?i)^how\s+", "", c)
-    m = re.match(r"(.+?)\s+(?:quit|left|are|is|were|was|just|have|has|had|will|can|can't|cannot|could|may|buy|bought|sell|sold|ended|end|plan|announced|launched)\b", c)
-    subj = (m.group(1) if m else " ".join(c.split()[:3])).strip()
-    return subj if 2 <= len(subj.split()) <= 5 else None
-
-
 def _signs(t: dict | None, dex: dict | None = None) -> str | None:
     """The signs clause, with 'smart money, N tracked wallets hold it' folded in when tracked smart wallets really hold the coin."""
     from . import smartwallets
@@ -495,18 +360,13 @@ def _signs_core(t: dict | None, dex: dict | None = None) -> str | None:
         vol = float(vol) if vol is not None else None
     except (TypeError, ValueError):
         vol = None
-    if buys is not None and sells is not None and sells >= 0 and buys + sells > 0:
+    if buys is not None and sells is not None and sells >= 0 and buys > 0:
         if sells == 0 and buys >= 4:
             return f"there's signs of strong demand, {buys} buys and no sells in the last hour"
         if sells > 0 and buys >= int(sells * 1.7):
-            return f"there's signs of real buying, buys almost double sells in the last hour"
-        if buys >= sells * 1.15:
+            return "there's signs of real buying, buys almost double sells in the last hour"
+        if sells > 0 and buys >= sells * 1.15:
             return f"there's signs of real buying, {buys} buys vs {sells} sells in the last hour"
-        if vol:
-            return f"there's signs of fresh attention, {mc.fmt(vol)} traded in the last hour"
-        return None
-    if vol and vol >= 1000:
-        return f"there's signs of fresh attention, {mc.fmt(vol)} traded in the last hour"
     return None
 
 
@@ -614,60 +474,219 @@ def _copy_note(sym: str, vm: dict, peers: list[dict]) -> str | None:
     return "Copycats: " + ", ".join(f"{p.get('name') or p.get('symbol')} ({mc.fmt(p['cap']) if p.get('cap') else 'cap unknown'})" for p in ps) + ". Use only this CA."
 
 
+# ---- X posts: the only input of the thesis ------------------------------------------------------------------------------
+_URL = re.compile(r"https?://\S+|pic\.(?:x|twitter)\.com/\S+|\b(?:t\.co|x\.com|twitter\.com)/\S+", re.I)
+_CA_RE = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}\b")
+_EMOJI = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]+")
+_SHILL = re.compile(r"(?i)\b(i|i'm|im|i've|ive|i'll|my|mine|me|we|we're|our|ours|us|you|your|you're|u|ur|let's|lets|buy|bought|ape|aped|aping|send|join|follow|retweet|rt|dm|lfg|gem|gems|moon|mooning|pump|pumping|presale|airdrop|giveaway|ca|dyor|nfa|bag|bags|bullish|bearish|dex|dexscreener|chart|launch|launched|launching|community|telegram|tg|website|socials?|link|contract)\b|\d+(?:\.\d+)?\s?x\b|\b\d+%")
+_FINITE = re.compile(r"(?i)\b(is|are|was|were|be|been|has|have|had|will|can|could|would|should|may|might|must|just|now|got|get|gets|going|do|does|did|need|needs|just|says|said|say|announced|announces|launches|plans|wants|shows|makes|made|takes|took|goes|went|becomes|became|breaks|break|hits|hit)\b")
+_LEAD_JUNK = {"and", "but", "so", "then", "also", "just", "now", "wow", "yes", "yeah", "ok", "okay", "look", "hey", "breaking", "update", "alert", "news", "well", "still", "plus", "because", "while", "when", "if", "that", "this", "these", "those", "it", "its", "it's", "there", "here", "the"}
+_TAIL_JUNK = {"now", "today", "tonight", "says", "said", "say", "and", "or", "but", "of", "to", "in", "on", "at", "for", "with", "the", "a", "an", "is", "are", "was", "were", "that", "this", "as", "by", "from", "so", "then", "than", "into"}
+_BAD_END = ("ly", "ed", "ing", "ful", "ous", "able", "ish", "ive", "ily")
+HONEST_LINE = "no clear story on x yet, it's just trading on momentum."
+
+
+def _post_clean(text: str) -> str:
+    """A post's plain words: no links, @handles, $cashtags, contract addresses, emoji or '#'."""
+    x = _URL.sub(" ", str(text or ""))
+    x = _CA_RE.sub(" ", x)
+    x = re.sub(r"(?<![A-Za-z0-9_])[@$][A-Za-z0-9_]+", " ", x)
+    x = re.sub(r"(?i)^\s*rt\s*:?\s*", "", x)
+    x = x.replace("#", "")
+    x = _EMOJI.sub(" ", x)
+    return " ".join(x.split())
+
+
+def _handle_in(s) -> str:
+    m = re.search(r"@([A-Za-z0-9_]{1,15})", str(s or ""))
+    return m.group(1) if m else ""
+
+
+def x_posts(ev: dict | None) -> list[dict]:
+    """The X posts tied to this coin: [{handle, text, watch}] — xwatch feed matches (mentions + catalysts), the post its X link cites, and X social items."""
+    from . import xwatch
+    ev = ev or {}
+    out, seen = [], set()
+
+    def add(handle, text):
+        text = str(text or "").strip()
+        h = str(handle or "").lstrip("@")
+        key = re.sub(r"\W+", "", _post_clean(text).lower())[:80]
+        if not text or not key or key in seen:
+            return
+        seen.add(key)
+        out.append({"handle": h, "text": text, "watch": h.lower() in xwatch.WATCH_SET})
+    xw = ev.get("x_watch") or {}
+    for it in list(xw.get("catalysts") or []) + list(xw.get("mentions") or []):
+        if isinstance(it, dict):
+            add(it.get("handle"), it.get("text") or it.get("title"))
+    p = ev.get("post")
+    if isinstance(p, dict):
+        add(p.get("handle"), p.get("text"))
+    for s in ev.get("social") or []:
+        if isinstance(s, dict) and str(s.get("kind") or s.get("provider") or "").lower() in ("x", "x_watch", "x_search", "twitter"):
+            add(s.get("handle") or _handle_in(s.get("source")), s.get("title") or s.get("text"))
+    out.sort(key=lambda q: 0 if q["watch"] else 1)
+    return out
+
+
+def _own_words(name: str | None, sym: str | None) -> set[str]:
+    return {w.lower() for w in _camel_words(name or "") + re.findall(r"[A-Za-z]+", sym or "") if len(w) >= 3}
+
+
+def _is_own(handle: str, own: set[str], own_handles, sym: str | None = None) -> bool:
+    h = (handle or "").lstrip("@").lower()
+    if not h:
+        return False
+    if h in {str(x).lstrip("@").lower() for x in (own_handles or [])}:
+        return True
+    sl = (sym or "").lower()
+    return any(w in h for w in own if len(w) >= 4 or (w == sl and len(w) >= 3))
+
+
+def _qualifies(w: str, raw: str, own: set[str], allow_own: bool = False) -> bool:
+    if raw.upper() == raw and w == "ai":
+        return True
+    if len(w) < 4 or w in STOP or w in JUNK_META or w in _AUX or w in _TAIL_JUNK or w in _LEAD_JUNK or re.search(r"(.)\1\1", w) or not w.isascii():
+        return False
+    if len(w) >= 5 and w.endswith(("ed", "ly")):                 # verbs and adverbs are not subjects
+        return False
+    if w in own and not allow_own:
+        return False
+    return True
+
+
+def _segments(clean: str):
+    for seg in re.split(r"[.!?;:,\n]+|\s[-–—]\s", clean):
+        toks = re.findall(r"[A-Za-z][A-Za-z'’]*", seg)
+        if toks:
+            yield toks
+
+
+def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=None) -> tuple[str | None, set[str]]:
+    """What the coin's X posts are about, as a readable phrase ('quantum security'), and the words it is made of. (None, set()) when no post names a clear subject.
+    Generic and promo words are never a subject. The coin's own name is only a subject when two different accounts use it (or inside a two-word phrase)."""
+    own = _own_words(name, sym)
+    scores: dict[tuple, set] = {}
+    for i, q in enumerate(posts):
+        clean = _post_clean(q["text"])
+        if len(clean.split()) < 3 or sum(ch.isascii() for ch in clean) < 0.8 * len(clean):
+            continue
+        who = (q.get("handle") or "").lower() or f"anon{i}"
+        for toks in _segments(clean):
+            ws = [re.sub(r"['’]s$", "", t.lower()) for t in toks]
+            good = [_qualifies(w, t, own, True) for w, t in zip(ws, toks)]
+            for j, w in enumerate(ws):
+                if good[j]:
+                    scores.setdefault((w,), set()).add(who)
+                if good[j] and j + 1 < len(ws) and good[j + 1] and not (w in own and ws[j + 1] in own):
+                    scores.setdefault((w, ws[j + 1]), set()).add(who)
+                    if j + 2 < len(ws) and good[j + 2]:
+                        scores.setdefault((w, ws[j + 1], ws[j + 2]), set()).add(who)
+    best, bkey = None, None
+    for key, whos in scores.items():
+        n, text = len(whos), " ".join(key)
+        if len(key) == 1:
+            if key[0] in own and n < 2:
+                continue
+            if n < 2 and (len(text) < 6 or text.endswith(_BAD_END)):
+                continue
+        if len(text) < 5:
+            continue
+        k = (n, len(text))                                  # more accounts first, then the more specific (longer) phrase
+        if bkey is None or k > bkey:
+            best, bkey = key, k
+    return (" ".join(best), set(best)) if best else (None, set())
+
+
+def paraphrase(text: str, topic_words: set[str], name: str | None = None, sym: str | None = None, topic: str | None = None) -> str | None:
+    """What a post says, in plain lowercase words, for 'posted about ...'. None when it is a shill, first-person, a question or too thin to restate."""
+    clean = _post_clean(text)
+    if not clean or sum(ch.isascii() for ch in clean) < 0.9 * len(clean):
+        return None
+    if len(_SHILL.findall(clean)) >= 2:                      # a shill post is not restated
+        return None
+    cands = []
+    for seg in re.split(r"(?<!\d)[.!?]+(?!\d)|[;\n]+|\s[-–—]\s|:\s", clean):
+        seg = re.sub(r"(?i)^\W*(?:we|i|you|everyone|people)\s+(?:really\s+|all\s+|urgently\s+)?(?:need|needs|want|wants|should|must|think about|talk about|are talking about)\s+(?:to\s+)?(?:talk about\s+|think about\s+)?", "", seg.strip())
+        words = seg.strip(" ,;:-–—\"'“”()[]").split()
+        while words and words[0].lower().strip(",") in _LEAD_JUNK:
+            words.pop(0)
+        if len(words) < 2 or _SHILL.search(" ".join(words)) or _SKIP_POST.search(" ".join(words)) or re.search(r"\d", " ".join(words)):
+            continue
+        if re.search(r"(?i)meme\s?coin|memes?\b", " ".join(words)):
+            continue
+        if len(words) > 13:
+            cut = max([i for i, w in enumerate(words[:13]) if w.endswith(",")] or [-1])
+            words = words[:cut + 1] if cut >= 4 else words[:13]
+        words = [w.rstrip(",") if i == len(words) - 1 else w for i, w in enumerate(words)]
+        while words and words[-1].lower().strip(",") in _TAIL_JUNK:
+            words.pop()
+        low = [w.lower().strip(",") for w in words]
+        content = [w for w in low if len(w) >= 4 and w not in STOP and w not in JUNK_META and w not in _AUX and w.isascii()]
+        if len(words) < 2 or len(set(content)) < 2:
+            continue
+        hit = any(re.sub(r"[^a-z]", "", w) in topic_words for w in low) if topic_words else False
+        if topic_words and not hit:
+            continue                                           # the catalyst must be about the subject named in line 1
+        cands.append((-len(content), " ".join(low)))
+    if not cands:
+        return None
+    cands.sort()
+    clause = scrub(cands[0][1]).strip(" ,;:-")
+    clause = re.sub(r"\s+", " ", clause)
+    for pat, rep in _PLAIN:
+        clause = re.sub(pat, rep, clause, flags=re.I)
+    if len(clause.split()) < 2:
+        return None
+    m = re.search(r"\b(?:on|about|over|regarding|around)\s+(.+)$", clause)         # 'big tech issues a statement on quantum-resistant encryption' -> 'quantum-resistant encryption'
+    if m and 2 <= len(m.group(1).split()) <= 9 and not _FINITE.search(m.group(1)) and (not topic_words or any(re.sub(r"[^a-z]", "", w) in topic_words for w in m.group(1).split())):
+        return m.group(1)
+    if re.match(r"(?i)(how|why|what|when|where|who)\b", clause) or not _FINITE.search(clause):
+        return clause
+    return f"how {clause}"                                  # a declarative clause: 'posted about how older protocols are no longer secure'
+
+
 def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
                  confirmed: bool, fresh_post: bool, vm: dict, peers: list[dict], kill_levels: dict, ev: dict | None = None) -> list[str]:
-    """Up to 3 lowercase lines in Adam's thesis style. The vamp is a card badge, never a thesis line.
+    """Up to 3 lowercase lines in Adam's thesis style, built only from the coin's X posts (meta / tagline / website / news are not inputs).
 
-    1. '<context>, so i think $TICKER <could run|has room|is the play> as <a|an> <angle> play.'
-    2. 'there's signs of <real data>.'
-    3. 'most importantly, @handle posted about <what happened>.'  (news: '..., following a CoinDesk report')
-    Thin or no-story coins: 1-2 lines only. Line 3 is omitted when there is no catalyst.
-    """
+    1. '<what is happening on x>, so i think $TICKER <could run|has room> as <a|an> <topic> play.'
+    2. 'there's signs of real buying, N buys vs M sells in the last hour.'   (buys >= 1.15x sells, or smart wallets)
+    3. 'most importantly, @handle posted about <what the post says>.'      (dropped when it cannot be restated; the coin's own account is skipped)
+    No relevant X post, or no clear subject in them: one honest line. The vamp is a card badge, never a thesis line."""
     ev = ev or {}
-    evd = pick_evidence(ev, name, sym, ev.get("token"))
-    if evd and tagline and evd.get("hook") and _tidy(evd["hook"]).lower() == _tidy(tagline).lower():
-        evd = None
+    posts = x_posts(ev)
     tick = f"${(sym or '').strip()}" if (sym or "").strip() else (name or "this token")
-    proper = []
-    if evd and evd.get("source") and evd["kind"] == "news":
-        proper.append(str(evd["source"]))
-
-    label = humanize_meta(meta, name, ev)
-    event = event_clause(evd, name, sym, label, meta, ev.get('topics')) if evd else None
-    if (not label or len(label) > 22) and event:
-        label = _topic_label(evd) or label
-    if not label and event:
-        m_ = re.search(r"(?:posted|was) about (.+)$", event)
-        if m_ and 1 <= len(m_.group(1).split()) <= 3:
-            label = m_.group(1)
-    if not label:
-        label = category_label(t, ev.get("enrich") if isinstance(ev, dict) else None)
+    own = _own_words(name, sym)
+    own_handles = ev.get("own_handles") or []
+    others = [q for q in posts if not _is_own(q["handle"], own, own_handles, sym)]
+    topic, tw = topic_of(others, name, sym, own_handles)        # the coin's own account talking about itself is not a subject
 
     def tidy(line: str) -> str:
-        out = _lc_keep(line, proper)
+        out = _lc_keep(line, [])
         out = re.sub(r"\s{2,}", " ", out).strip()
         out = re.sub(r"\s+([,.])", r"\1", out)
         if _BANNED.search(out):
-            out = _BANNED.sub("", out)
-            out = re.sub(r"\s{2,}", " ", out).strip()
+            out = re.sub(r"\s{2,}", " ", _BANNED.sub("", out)).strip()
         return _trim(out, 220)
 
-    if not evd or (not label and not event):
-        kw = humanize_meta(meta, name, ev)
-        line = f"no clear story yet, it's just trading on the {kw} meta." if kw else "no clear story yet."
-        return [x for x in (tidy(line),) if x]
-
-    ctx = _context(label)
+    if not others or not topic:
+        return [HONEST_LINE]
+    handles = {q["handle"].lower() for q in others if q["handle"] and tw & set(re.findall(r"[a-z]+", _post_clean(q["text"]).lower().replace("'s", "")))}
+    ctx = f"{len(handles)} accounts on x are talking about {topic}" if len(handles) >= 2 else f"there's chatter on x about {topic}"
     verb = _verb(t or {}, strength)
-    if (strength or "") not in ("STRONG", "EMERGING") and label and not ((t or {}).get("buys_h1") and (t or {}).get("sells_h1")):
-        verb = "is the play"
-    lines = [f"{ctx}, so i think {tick} {verb} as {_angle(name, sym, label)}."]
+    lines = [f"{ctx}, so i think {tick} {verb} as {_art(topic)} {topic} play."]
     signs = _signs(t or {}, dex)
     if signs:
         lines.append(signs if signs.endswith(".") else signs + ".")
-    if event:
-        follow = _following(evd) if evd["kind"] in ("news", "social") else None
-        lines.append(f"most importantly, {event}{', ' + follow if follow else ''}.")
+    for q in others:
+        if not q["handle"]:
+            continue
+        para = paraphrase(q["text"], tw, name, sym, topic)
+        if para:
+            lines.append(f"most importantly, @{q['handle']} posted about {para}.")
+            break
     return [x for x in (tidy(x) for x in lines) if x][:3]
 
 
