@@ -137,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
                     conf_ = {"coins_checked": sum(now_.values()), "now": now_, "without_the_new_providers": was_, "coins_per_provider": by_}
                 finally:
                     store_.db.close()
-                return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "confirmation": conf_, "attribution": "Google Trends RSS, public Telegram previews, crypto press RSS, pump.fun"})
+                return self._json({"probe": c_[1], "loaded": _sg.STATE.get("status") or {}, "confirmation": conf_, "attribution": "Google Trends RSS, X watchlist, crypto press RSS, pump.fun"})
             if u.path == "/api/track":                         # public auto track record: every Watch / Strong pick, paper-traded by fixed rules
                 from scanner import track as _tk
                 store = Store(self.server.db_path)

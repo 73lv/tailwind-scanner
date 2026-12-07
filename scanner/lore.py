@@ -589,12 +589,13 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         elif s.get("provider") == "reddit" and s.get("url"):
             indep.add("reddit"); pts += 6
             sources.append({"kind": "social", "label": "Reddit", "title": _q(s["title"], 120), "url": s["url"], "ago": s.get("ago")})
-        elif s.get("provider") == "telegram":
-            n_ca, n_tk = s.get("n_ca") or 0, s.get("n_ticker") or 0
-            tg_n = (n_ca, n_tk)
-            w_ = 14 if (n_ca + n_tk) >= 3 else 10
-            indep.add("telegram"); pts += w_; parts.append(f"mentioned in {n_ca + n_tk} public Telegram channel{'s' if n_ca + n_tk != 1 else ''} (+{w_})")
-            sources.append({"kind": "social", "label": "Public Telegram", "title": f"{'contract address' if n_ca else 'ticker'} mentioned in {n_ca + n_tk} public channel{'s' if n_ca + n_tk != 1 else ''}",
+        elif s.get("provider") == "x_watch":
+            handle = (s.get("handle") or (s.get("source") or "").lstrip("@") or "watchlist")
+            kind = s.get("x_kind") or s.get("kind")
+            w_ = 24 if kind == "catalyst" else 14
+            indep.add("x_watch"); pts += w_
+            parts.append(("watchlist catalyst: a post by @" + handle + f" (+{w_})") if kind == "catalyst" else (f"X watchlist mention by @{handle} (+{w_})"))
+            sources.append({"kind": "post", "label": s.get("label") or f"X post by @{handle}", "title": _q(s.get("text") or s.get("title") or "", 140),
                             "url": s.get("url"), "ago": None})
         elif s.get("provider") == "pumpfun":
             pump_live = True
@@ -676,10 +677,11 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         pts += bonus; parts.append(f"{len(indep)} independent kinds of evidence (+{bonus})")
     pts = max(0.0, min(100.0, pts))
     # the strength needs a real story: links alone are 'thin', and only a catalyst, news, a tracked coin or a description gets past that
-    has_core = bool(tw or nw or (h and h.get("level") == "strong" and not hint_risk) or (desc and len(desc) >= 40) or (site and (site_desc or site_title)))
+    xw_hit = bool(((conf or {}).get("x_watch") or {}).get("catalysts") or ((conf or {}).get("x_watch") or {}).get("mentions") or "x_watch" in indep)
+    has_core = bool(tw or nw or xw_hit or (h and h.get("level") == "strong" and not hint_risk) or (desc and len(desc) >= 40) or (site and (site_desc or site_title)))
     # a story needs a catalyst: links and a description make a coin 'thin' (it exists), only a cited post, news, a tracked coin or a live trend make it 'emerging'
-    has_catalyst = bool(tw or nw or ctx_news or trend_hits or press or "trending" in indep or (h and h.get("level") == "strong" and not hint_risk and not h.get("faded")))
-    fresh_cat = bool(fresh_tw or (nw and nw["age_h"] is not None and nw["age_h"] <= 48) or "trending" in indep or trend_hits or press or (h and h.get("level") == "strong" and h.get("confirms")))
+    has_catalyst = bool(tw or nw or xw_hit or ctx_news or trend_hits or press or "trending" in indep or (h and h.get("level") == "strong" and not hint_risk and not h.get("faded")))
+    fresh_cat = bool(fresh_tw or xw_hit or (nw and nw["age_h"] is not None and nw["age_h"] <= 48) or "trending" in indep or trend_hits or press or (h and h.get("level") == "strong" and h.get("confirms")))
     strength = ("STRONG" if pts >= 50 and has_core and has_catalyst and fresh_cat and len(indep) >= 2 else
                 "EMERGING" if pts >= 30 and has_core and has_catalyst else "THIN" if pts >= 10 else "NONE")
     if hint_risk and strength in ("STRONG", "EMERGING"):
@@ -695,6 +697,8 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     if nw and nw["age_h"] is not None and nw["age_h"] <= 48:
         cat_fresh.append(f"a {nw.get('source') or 'news'} headline")
     watch_on = bool(h and h.get("level") == "strong" and h.get("confirms") and not hint_risk and not h.get("faded"))
+    if xw_hit:
+        cat_fresh.append("a watchlist X post")
     if watch_on:
         cat_fresh.append("a Narrative watch ping")
     trend = []
@@ -709,8 +713,10 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         trend.append(f"Google searches for “{trend_hits[0]['term']}” rising")
     if press:
         trend.append(f"crypto press covering “{press[0][0]}”")
-    if sum(tg_n) >= 3:
-        trend.append(f"mentioned in {sum(tg_n)} public Telegram channels")
+    xw = (conf or {}).get("x_watch") or {}
+    if (xw.get("catalysts") or xw.get("mentions")):
+        n_w = len(xw.get("catalysts") or []) + len(xw.get("mentions") or [])
+        trend.append(f"mentioned in {n_w} watchlist X post{'s' if n_w != 1 else ''}")
     if pump_live:
         trend.append("live on pump.fun")
     if dex.get("boosts"):
@@ -805,7 +811,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     for s in (conf or {}).get("sources") or []:
         if s.get("kind") == "news":
             continue
-        if s.get("provider") in ("reddit", "telegram", "x", "crypto_rss") or s.get("kind") in ("post", "social"):
+        if s.get("provider") in ("reddit", "x", "x_watch", "crypto_rss") or s.get("kind") in ("post", "social", "mention", "catalyst"):
             if s.get("title"):
                 social.append({"kind": s.get("provider") or s.get("kind"), "title": s["title"],
                                "source": s.get("source") or s.get("label"), "about": True})
@@ -814,7 +820,8 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
           "headline": nw["title"] if nw else None,
           "news_src": (nw or {}).get("source"),
           "headline_about": True if nw else None,
-          "social": social}
+          "social": social,
+          "x_watch": (conf or {}).get("x_watch") or {"mentions": [], "catalysts": []}}
     dex_ = rec.get("dex") if rec else None
     rug = rec.get("rug") if rec else None
     # copycats: other tokens with this ticker / a near-identical name (scan peers + the Jupiter / GeckoTerminal search), minus the original of a vamp
@@ -845,7 +852,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     wu = {"thesis": None, "thesis_short": None, "lead": None, "first": None, "narrative": None}
     out = {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
             "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
-            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "free_signals": {"trends": trend_hits[:1], "press": [{"term": x, "sources": [p_["source"] for p_ in ph]} for x, ph in press[:1]], "telegram": {"ca": tg_n[0], "ticker": tg_n[1]}, "pumpfun": pump_live}, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "vol_h1", "dex_id", "chg_m5", "chg_h1", "buys_h1", "sells_h1", "metrics")}, "vm": vm}}
+            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "free_signals": {"trends": trend_hits[:1], "press": [{"term": x, "sources": [p_["source"] for p_ in ph]} for x, ph in press[:1]], "x_watch": (conf or {}).get("x_watch") or {"mentions": [], "catalysts": []}, "pumpfun": pump_live}, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "vol_h1", "dex_id", "chg_m5", "chg_h1", "buys_h1", "sells_h1", "metrics")}, "vm": vm}}
     finish_writeup(out, None)
     return out
 
@@ -883,13 +890,18 @@ _SIG_LOADED = {"t": 0.0}
 
 
 def load_signals(store, fetch: bool = False) -> dict:
-    """Free narrative sources (Trends, press RSS, Telegram, pump.fun) into signals.STATE. Cache-only unless fetch=True (the scanner); re-read at most once a minute."""
+    """Free narrative sources (Trends, press RSS, pump.fun) plus the X watchlist into STATE. Cache-only unless fetch=True; re-read at most once a minute."""
     if os.environ.get("SIGNALS_ENABLED", "true").lower() in ("0", "false", "no", "off"):
         return {}
     if not fetch and time.time() - _SIG_LOADED["t"] < 60 and sig_mod.STATE.get("status"):
         return sig_mod.STATE["status"]
     try:
         st = sig_mod.refresh(store, fetch=fetch)
+        try:
+            from . import xwatch
+            xwatch.refresh(store, fetch=fetch)
+        except Exception:
+            pass
         _SIG_LOADED["t"] = time.time()
         return st
     except Exception:

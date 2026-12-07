@@ -268,15 +268,13 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L += [f"<b>Paper result:</b> {_esc(x.get('detail', ''))}", f"<b>Why it closed:</b> {_esc(x.get('reason', ''))}", "<i>Paper trade, no real money. Rules: tailwind-scanner.onrender.com, Track record.</i>"]
     elif trigger == "followup_confirmed":
         L += [f"<b>After {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
-    elif lv and ((lv.get("writeup") or {}).get("thesis") or (lv.get("writeup") or {}).get("lead")):
+    elif lv and (lv.get("writeup") or {}).get("thesis"):
         w = lv["writeup"]
         def _strip_lab(s, lab):
             s = s or ""
             return s[len(lab):].strip() if s.startswith(lab) else s
-        if w.get("thesis"):
-            L.append("<b>Thesis:</b> " + _esc(_cut(_strip_lab(w["thesis"], "Thesis:"), 760)))
-        if w.get("lead"):
-            L.append("<b>Lead:</b> " + _esc(_cut(_strip_lab(w["lead"], "Lead:"), 760)))
+        th = _strip_lab(w["thesis"], "Thesis:")
+        L.append(_esc(_cut(th, 760)))
     elif lv and lv.get("story"):                     # 'thesis: <narrative and play>' first, then why, what confirms it, what kills it; sources last as buttons
         play = lv.get("play") if lv.get("strength") != "NONE" else None
         L.append("<b>thesis:</b> " + _esc(_cut(" ".join(list(lv["story"][:3]) + ([play] if play else [])), 640)))
@@ -291,7 +289,7 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L.append(f"<i>{story}</i>")
     if cf["status"] == "CONFIRMED" and cf.get("names") and trigger not in ("followup_invalidated",):
         L[-1] += f"\n✅ Confirmed by {_esc(', '.join(cf['names'][:2]))}"
-    has_wu = bool(lv and ((lv.get("writeup") or {}).get("thesis") or (lv.get("writeup") or {}).get("lead"))) and trigger not in FOLLOWUPS
+    has_wu = bool(lv and (lv.get("writeup") or {}).get("thesis")) and trigger not in FOLLOWUPS
     if not has_wu:
       L += ["", (f"{c['cap_txt']} {c.get('cap_label', 'MCap')}" + (f" ({c['tier_label']})" if c.get("tier_label") else "") + " · " if c.get("cap_usd") else "mcap ? · ") + f"{_p(c['chg_h1'], 0, True)} 1h · {money(c['liq'])} liquidity · "
           + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]
@@ -561,7 +559,12 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
     cands = []
     for r in sorted(rows, key=lambda r: -(r["sig"]["score"] + lore.RANK_BOOST.get(r.get("narr_strength") or "", 0.0))):      # best story first
         filt.apply(r, rug=filt.rug_from(r))
-        if r.get("junk"):                           # junk coins (no story, thin liq, bundled/insiders, mint/freeze, concentrated holders) never alert
+        if not filt.in_range(r):                    # outside the live $2K–$50K window (or the env override): never alert
+            out["skipped_cap"] = out.get("skipped_cap", 0) + 1
+            continue
+        if "junk" not in r:
+            filt.stamp(r, rug=filt.rug_from(r))
+        if r.get("junk"):                           # junk coins (no story, bundled/insiders, mint/freeze, concentrated holders) never alert
             out["skipped_junk"] = out.get("skipped_junk", 0) + 1
             if r.get("narr_strength") == "NONE" or filt.REASON_NO_STORY in (r.get("junk_reasons") or []):
                 out["skipped_nostory"] = out.get("skipped_nostory", 0) + 1

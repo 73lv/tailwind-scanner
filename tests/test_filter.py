@@ -5,8 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
 from scanner import filter as filt
 from scanner.filter import (
-    REASON_LOW_LIQ, REASON_BUNDLED, REASON_INSIDERS, REASON_MINT, REASON_FREEZE,
-    REASON_TOP10, REASON_NO_STORY,
+    REASON_BUNDLED, REASON_INSIDERS, REASON_MINT, REASON_FREEZE,
+    REASON_TOP10, REASON_NO_STORY, REASON_LOW_LIQ, REASON_CAP_LOW, REASON_CAP_HIGH,
 )
 from scanner.store import Store
 from scanner.scoring import score_pool
@@ -27,8 +27,9 @@ def test_missing_data_is_not_junk():
 
 
 def test_each_junk_rule_and_combined_reasons():
-    assert REASON_LOW_LIQ in filt.classify({"liq": 9_999, "narr_strength": "STRONG"})["junk_reasons"]
-    assert REASON_LOW_LIQ not in filt.classify({"liq": 10_000, "narr_strength": "STRONG"})["junk_reasons"]
+    assert REASON_LOW_LIQ in filt.classify({"liq": 2_999, "narr_strength": "STRONG"})["junk_reasons"]
+    assert REASON_LOW_LIQ not in filt.classify({"liq": 3_000, "narr_strength": "STRONG"})["junk_reasons"]
+    assert filt.classify({"liq": None, "narr_strength": "STRONG"})["junk"] is False  # missing liquidity is not junk
     assert REASON_NO_STORY in filt.classify({"liq": 50_000, "narr_strength": "NONE"})["junk_reasons"]
     assert filt.classify({"liq": 50_000, "narr_strength": "THIN"})["junk"] is False
 
@@ -62,9 +63,9 @@ def test_each_junk_rule_and_combined_reasons():
 
 
 def test_stamp_copies_flags_onto_the_card():
-    s = {"liq": 1_000, "narr_strength": "STRONG", "card": {"rank": 10, "line": "x"}}
+    s = {"liq": 1_000, "narr_strength": "NONE", "card": {"rank": 10, "line": "x"}}
     out = filt.stamp(s)
-    assert s["junk"] is True and s["hidden"] is True and REASON_LOW_LIQ in s["junk_reasons"]
+    assert s["junk"] is True and s["hidden"] is True and REASON_NO_STORY in s["junk_reasons"]
     assert s["card"]["junk"] is True and s["card"]["hidden"] is True and s["card"]["junk_reasons"] == s["junk_reasons"]
     assert s["card"]["rank"] == 10                      # other card fields are left alone
     assert out["junk"] is True
@@ -83,7 +84,7 @@ def test_default_sort_is_story_then_volume():
     assert counts["junk"] == 1 and counts["clean"] == 4 and counts["hidden"] == 1 and counts["shown"] == 5
     clean, c2 = filt.select(rows, show_all=False, top=10)
     assert [s["symbol"] for s in clean] == ["STR_HI", "STR_LO", "EMER", "THIN_HI"]
-    assert c2["hidden"] == 1 and c2["excluded"] == 1 and c2["shown"] == 4 and "NONE" not in [s["symbol"] for s in clean]
+    assert c2["hidden"] == 1 and c2["excluded_n"] == 0 and c2["shown"] == 4 and "NONE" not in [s["symbol"] for s in clean]
 
 
 def test_overview_flags_junk_on_signal_and_card_and_show_all_zero_drops_them():
@@ -99,7 +100,7 @@ def test_overview_flags_junk_on_signal_and_card_and_show_all_zero_drops_them():
         assert t["junk"] is True and t["hidden"] is True and t["card"]["junk"] is True and REASON_NO_STORY in t["junk_reasons"]
 
         clean = overview(st, d, show_all=False)
-        assert clean["signals"] == [] and clean["filter"]["shown"] == 0 and clean["filter"]["excluded"] == 1 and clean["filter"]["hidden"] == 1
+        assert clean["signals"] == [] and clean["filter"]["shown"] == 0 and clean["filter"]["hidden"] == 1
 
 
 def test_overview_sorts_strong_before_thin_then_by_volume():
@@ -144,7 +145,7 @@ def test_http_default_includes_flagged_junk_and_show_all_zero_drops_it():
             s = o["signals"][0]
             assert s["junk"] is True and s["card"]["junk"] is True and "junk_reasons" in s and o["filter"]["hidden"] >= 1
             clean = json.load(urllib.request.urlopen(base + "/api/overview?show_all=0"))
-            assert clean["signals"] == [] and clean["filter"]["excluded"] == 1
+            assert clean["signals"] == [] and clean["filter"]["hidden"] >= 1
         finally:
             srv.shutdown()
 
@@ -160,17 +161,85 @@ def test_alerts_never_fire_for_junk_coins():
         scan([r])
         return r
 
-    none = row(narr_strength="NONE")
-    thin_liq = row(token="Y" * 40, symbol="YY", narr_strength="STRONG", liq=500)
-    insider = row(token="X" * 40, symbol="XX", narr_strength="STRONG",
+    none = row(narr_strength="NONE", cap_usd=8_000)
+    thin_liq = row(token="Y" * 40, symbol="YY", narr_strength="STRONG", liq=500, cap_usd=8_000)
+    insider = row(token="X" * 40, symbol="XX", narr_strength="STRONG", cap_usd=8_000,
                   lore={"rug": {"insiders": 40, "risks": [], "mint_revoked": True, "freeze_revoked": True}})
-    clean = row(token="W" * 40, symbol="WW", narr_strength="STRONG")
+    clean = row(token="W" * 40, symbol="WW", narr_strength="STRONG", cap_usd=8_000, liq=8_000)
     with tempfile.TemporaryDirectory() as d:
         db = Store(os.path.join(d, "a.db")).db
         out = alerts.process_scan(db, cfg, [none, thin_liq, insider], [], 1, now, log=lambda m: None)
         assert out.get("skipped_junk") == 3 and out.get("skipped_nostory") == 1 and out["new"] == 0
         out2 = alerts.process_scan(db, cfg, [clean], [], 2, now, log=lambda m: None)
         assert out2["new"] == 1 and out2.get("skipped_junk", 0) == 0
+
+
+
+def test_junk_min_liq_is_configurable():
+    assert filt.junk_min_liq({}) == 3_000
+    assert filt.junk_min_liq({"JUNK_MIN_LIQ": "1500"}) == 1500.0
+    import os
+    old = os.environ.get("JUNK_MIN_LIQ")
+    try:
+        os.environ["JUNK_MIN_LIQ"] = "4000"
+        assert REASON_LOW_LIQ in filt.classify({"liq": 3_999, "narr_strength": "STRONG"})["junk_reasons"]
+        assert REASON_LOW_LIQ not in filt.classify({"liq": 4_000, "narr_strength": "STRONG"})["junk_reasons"]
+    finally:
+        if old is None:
+            os.environ.pop("JUNK_MIN_LIQ", None)
+        else:
+            os.environ["JUNK_MIN_LIQ"] = old
+
+
+def test_cap_window_excludes_outside_range_and_keeps_unknown():
+
+    lo, hi = filt.cap_limits({"LOW_CAP_MIN": "", "LOW_CAP_MAX": ""})
+    assert lo == 2_000 and hi == 50_000
+    assert filt.cap_limits({"LOW_CAP_MIN": "3000", "LOW_CAP_MAX": "8000"}) == (3000.0, 8000.0)
+    assert filt.cap_reason({"cap_usd": 1_500}) == REASON_CAP_LOW
+    assert filt.cap_reason({"cap_usd": 50_001}) == REASON_CAP_HIGH
+    assert filt.cap_reason({"cap_usd": 2_000}) is None and filt.cap_reason({"cap_usd": 50_000}) is None
+    assert filt.cap_reason({"cap_usd": 8_000}) is None
+    # FDV is used when market cap is missing
+    assert filt.cap_reason({"fdv": 80_000}) == REASON_CAP_HIGH
+    assert filt.cap_reason({"mcap": 4_000}) is None
+    # no cap data is kept
+    assert filt.cap_reason({}) is None and filt.cap_reason({"cap_usd": None, "fdv": None}) is None
+    # select always drops cap outliers, even with show_all, and does not junk-flag them
+    rows = [
+        {"symbol": "IN", "token": "A"*32, "narr_strength": "STRONG", "vol_h1": 1000, "liq": 3000, "cap_usd": 8_000},
+        {"symbol": "HI", "token": "B"*32, "narr_strength": "STRONG", "vol_h1": 9000, "liq": 3000, "cap_usd": 80_000},
+        {"symbol": "LO", "token": "C"*32, "narr_strength": "STRONG", "vol_h1": 9000, "liq": 3000, "cap_usd": 500},
+        {"symbol": "??", "token": "D"*32, "narr_strength": "STRONG", "vol_h1": 2000, "liq": 3000},
+    ]
+    shown, counts = filt.select(rows, show_all=True)
+    assert [s["symbol"] for s in shown] == ["??", "IN"]
+    assert counts["excluded_n"] == 2 and counts["excluded_by"] == {REASON_CAP_HIGH: 1, REASON_CAP_LOW: 1}
+    assert {e["reason"] for e in counts["excluded"]} == {REASON_CAP_LOW, REASON_CAP_HIGH}
+    assert all(not s.get("junk") for s in shown)
+
+
+def test_alerts_skip_coins_outside_the_cap_window():
+    cfg = alerts.Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50"})
+    now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+
+    def row(**kw):
+        r = mkrow(80, **{k: v for k, v in kw.items() if k in ("liq", "token", "symbol")})
+        r.update({k: v for k, v in kw.items() if k not in ("liq", "token", "symbol")})
+        r.setdefault("cap_usd", 8_000)
+        r["cap_tier"] = "low"
+        scan([r])
+        return r
+
+    high = row(token="H"*40, symbol="HI", narr_strength="STRONG", cap_usd=80_000)
+    ok = row(token="W"*40, symbol="WW", narr_strength="STRONG", cap_usd=8_000)
+    with tempfile.TemporaryDirectory() as d:
+        db = Store(os.path.join(d, "a.db")).db
+        out = alerts.process_scan(db, cfg, [high], [], 1, now, log=lambda m: None)
+        assert out.get("skipped_cap") == 1 and out["new"] == 0
+        out2 = alerts.process_scan(db, cfg, [ok], [], 2, now, log=lambda m: None)
+        assert out2["new"] == 1 and out2.get("skipped_cap", 0) == 0
+
 
 
 if __name__ == "__main__":

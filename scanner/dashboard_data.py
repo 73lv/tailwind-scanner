@@ -164,9 +164,17 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         comps.append({"symbol": r[2], "cap": cv, "theme": classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))["theme"],
                       "token": r[0], "name": r[3], "age_h": r[11], "liq": r[6], "vol_h1": r[8], "tweets": _tweet_urls(store, r[0]),
                       **lore_mod.comp_extra(r[3] or r[2], r[2], store.lore_get(r[0]), store.conf_get(r[0]))})
-    # a wider pool than 'top' is assessed (story research is cached), then the list is re-ranked with the story and cut to 'top' stories + a few no-story coins
+    # a wider pool than 'top' is assessed (story research is cached), then the list is re-ranked with the story and cut to 'top'
     pool_n = max(top * 3, 60)
-    shown = sorted([c for c in cand if c[5] in tiers], key=lambda c: -(c[0][4] + mc.boost(c[4])))[:pool_n]
+    def _row_cap(c):
+        r, d, cv, ck, cs, tr = c
+        return {"cap_usd": cv, "cap_kind": ck, "mcap": d.get("mcap"), "fdv": d.get("fdv"), "token": r[0], "symbol": r[2]}
+    # live window first (before thesis): drop cap_low / cap_high entirely; unknown cap is kept
+    in_window = [c for c in cand if filt.in_range(_row_cap(c))]
+    # default list is the live cap window (plus unknown cap). An explicit mid/high request still filters by tier.
+    if set(tiers) - {"low"}:
+        in_window = [c for c in in_window if c[5] in tiers]
+    shown = sorted(in_window, key=lambda c: -(c[0][4] + mc.boost(c[4])))[:pool_n]
     picks, over = shown, []
     sigs = []
     for r, d, cv, ck, cs, tr in picks + over:
@@ -224,7 +232,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
     age_s = (datetime.now(timezone.utc) - now).total_seconds()
     return {"empty": False, "scan": {"id": sid, "ts": ts, "mode": mode, "tokens": ntok, "api_calls": calls, "age_s": round(age_s)},
             "velocity_meta": {**hist, "lookback_min": lookback}, "stats": st, "watcher": watcher_status(data_dir),
-            "story": {"counts": {**dist, "hidden": filt_counts["hidden"]}, "hidden_default": filt_counts["hidden"], "total": filt_counts["shown"] + filt_counts.get("excluded", 0), "with_story": shown_n},
+            "story": {"counts": {**dist, "hidden": filt_counts["hidden"]}, "hidden_default": filt_counts["hidden"], "total": filt_counts["shown"] + filt_counts["hidden"] + filt_counts.get("excluded_n", 0), "with_story": shown_n},
             "filter": filt_counts,
             "cap": {"tiers": list(tiers), "low_max": None if lo_max == float("inf") else lo_max, "mid_max": mid_max, "early": min(ea, lo_max), "low": counts["low"], "mid": counts["mid"],
                     "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV},

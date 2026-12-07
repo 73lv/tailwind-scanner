@@ -88,14 +88,15 @@ def run(args, store: Store, quiet=False):
     assign_themes(pool)                                 # keyword + CoinGecko-category theme for every coin (Viral is decided later, from the story evidence)
     H = hints.current()                                 # optional read-only narrative feed (NARRATIVE_HINTS_PATH); None when unset
     if keyed and not args.no_confirm:                   # off-chain confirmation: news / trending / social (cached, rate-limited, every source optional)
-        confirm.confirm_rows(store, client, [r for r in pool if mcap.is_pick(r)], log=log)      # only picks are worth the source calls
+        from scanner import filter as filt
+        confirm.confirm_rows(store, client, [r for r in pool if filt.in_range(r)], log=log)      # only the live cap window is worth the source calls
     if H:
         for r in pool:
             hints.apply(r, H, now)                      # attaches r['hint']; a counted strong hint becomes one 'Narrative watch' confirmation source
     lore_stats = {}
     if not args.no_lore:                                # the coin-specific story: X post it cites, website, Jupiter / DexScreener profile (cached 6 h, top N only, no CoinGecko credits)
-        order = {"low": 0, "mid": 1, "high": 2}                 # Low cap first (the main list), then Mid, then High; best score first inside a tier; unknown market cap is skipped
-        cands = sorted([r for r in pool if mcap.tier(r.get("cap_usd")) in order], key=lambda r: (order[mcap.tier(r.get("cap_usd"))], -r["sig"]["score"]))
+        from scanner import filter as filt
+        cands = sorted([r for r in pool if filt.in_range(r)], key=lambda r: -r["sig"]["score"])
         lore_stats = lore.collect(store, cands, now, log=log)
     lore.backdrop(store)                                # BTC / SOL 24h move for the narrative's market backdrop (one cached CoinGecko call per half hour)
     by_sym: dict[str, list] = {}
@@ -392,7 +393,7 @@ def build_parser():
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--top-narr", type=int, default=8)
     ap.add_argument("--top-pages", type=int, default=1, help="pages of top-by-volume pools to also scan")
-    ap.add_argument("--min-liq", type=float, default=5000, help="liquidity floor in USD (low-liquidity coins keep their LOW_LIQ / THIN_LIQ risk flags)")
+    ap.add_argument("--min-liq", type=float, default=1000, help="liquidity floor in USD (kept low so $2K–$50K cap coins are not dropped; LOW_LIQ / THIN_LIQ flags still apply)")
     ap.add_argument("--new-pages", type=int, default=5, help="pages of newest Solana pools to scan (20 pools each): sub-$100K coins are mostly new")
     ap.add_argument("--max-mcap", type=float, default=None, help="override MAX_MCAP_USD (0 = no cap)")
     ap.add_argument("--enrich-top", type=int, default=25, help="token info + holders for the top N (Analyst)")

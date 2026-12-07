@@ -1,18 +1,17 @@
 """Write-up text for every coin (dashboard detail, Telegram, list row).
 
-  thesis        1-2 punchy sentences: the story this coin rides (from token-specific
-                evidence), the play, and what kills it. A vamp gets a short clause
-                naming the original ticker and its market cap.
-  thesis_short  the first sentence, clipped to ~110 characters, for the home list.
-  lead          one sentence of numbers: venue, FDV/market cap, 1h volume, liquidity,
-                buys vs sells, and the key RugCheck result.
-  first         alias of thesis_short (list fallback the UI still reads).
+  thesis        2-3 lowercase sentences in this shape (easy to adjust in thesis()):
+                '<context>, so i think $TICKER <could run / has room / is the play> as <angle>.
+                 there\'s signs of <real data>, and most importantly, <catalyst> following <source>.'
+                A vamp adds: 'it\'s a vamp of $OG, so check the ca.'
+  thesis_short  the first clause up to and including the 'so i think' opportunity, <=110 chars.
+  lead          always empty: the Lead block was removed. The card still shows the four numbers.
+  first         alias of thesis_short.
 
-The story comes only from gathered evidence about this token, ranked:
-a cited X post, then a news headline, then a social mention, then a meta link
-to other coins in the scan. Website and token-page taglines are never the story.
-If the evidence is thin: "No clear story yet, trading on the {meta}." or
-"No clear story yet." Every figure comes from scan data. No invented numbers.
+Evidence, in order: a watchlist X post, a cited X post, a news headline, then a meta link.
+Website and token-page taglines are never the story. Thin evidence is one honest line
+('no clear story yet, it\'s just trading on the quantum meta.') — never a fake 'i think'.
+No labels, no 'holds if', no 'dies if', no conviction, no timestamps, no invented numbers.
 """
 from __future__ import annotations
 import re
@@ -165,7 +164,7 @@ def punchy(c: str | None) -> bool:
 
 # words that must never appear in the write-up
 _MEME = re.compile(r"\bmeme[\s-]?coins?\b", re.I)
-_BANNED = re.compile(r"meme\s?coin|memecoin|why now|\bearly:|\bago\b", re.I)
+_BANNED = re.compile(r"meme\s?coin|memecoin|why now|\bearly:|\bago\b|\bholds if\b|\bdies if\b|\bconviction\b|^\s*(thesis|lead|narrative):", re.I)
 
 
 def scrub(text: str) -> str:
@@ -208,196 +207,223 @@ def about_token(text: str, name: str | None, symbol: str | None, mint: str | Non
     return bool(title_matches(text, name, symbol, mint))
 
 
-def pick_evidence(ev: dict | None, name: str | None = None, symbol: str | None = None, token: str | None = None) -> tuple[str | None, str | None]:
-    """Ranked token-specific evidence: cited X post > news headline > social mention.
-    -> (hook text, source tag like 'per the X post') or (None, None).
-    A cited X post is already attached to this token, so it always counts.
-    News and social mentions must match the name, ticker or CA."""
+def pick_evidence(ev: dict | None, name: str | None = None, symbol: str | None = None, token: str | None = None) -> dict | None:
+    """Top token-specific evidence, in priority: watchlist X post, cited X post, news headline.
+
+    A watchlist catalyst or mention (and a cited post whose handle is on the watchlist)
+    ranks above a generic cited X post. Returns a dict {kind, hook, handle, source, text}
+    or None. Meta-only is not returned here; the thesis treats that as a thin story.
+    Website and token-page taglines are never the story.
+    """
     ev = ev or {}
+    from . import xwatch
+
+    def hook_of(text: str | None) -> str:
+        return short_hook(text or "") or ""
+
+    def watch_items():
+        xw = ev.get("x_watch") or {}
+        items = list(xw.get("catalysts") or []) + list(xw.get("mentions") or [])
+        post = ev.get("post") or {}
+        handle = (post.get("handle") or "").lstrip("@") if isinstance(post, dict) else ""
+        text = (post.get("text") if isinstance(post, dict) else None) or ev.get("post_text")
+        if handle and handle.lower() in xwatch.WATCH_SET and text and hook_of(text):
+            already = {(x.get("handle") or "").lower() for x in items if isinstance(x, dict)}
+            if handle.lower() not in already:
+                items = [{"handle": handle, "text": text, "kind": "mention", "title": text}] + items
+        return [x for x in items if isinstance(x, dict)]
+
+    for s in watch_items():
+        text = s.get("text") or s.get("title") or ""
+        hook = _trim(hook_of(text), 60).rstrip(".")
+        handle = (s.get("handle") or "").lstrip("@")
+        if hook and handle:
+            return {"kind": "watchlist", "hook": hook, "handle": handle, "source": f"@{handle}", "text": text}
+
     post = ev.get("post") or {}
     text = (post.get("text") if isinstance(post, dict) else None) or ev.get("post_text")
-    if text and _tidy(text):
-        return short_hook(text), "per the X post"
+    hook = hook_of(text) if text else ""
+    if hook:
+        handle = (post.get("handle") or "").lstrip("@") if isinstance(post, dict) else ""
+        return {"kind": "post", "hook": hook, "handle": handle, "source": "an X post", "text": text}
+
     headline = ev.get("headline")
     marked = ev.get("headline_about")
     if headline and marked is not False and (marked or about_token(headline, name, symbol, token)):
-        hook = short_hook(headline)
+        hook = hook_of(headline)
         if hook:
-            src_name = ev.get("news_src")
-            tag = f"per the {src_name} headline" if src_name else "per the headline"
-            return hook, tag
+            src_name = ev.get("news_src") or ev.get("source")
+            return {"kind": "news", "hook": hook, "handle": None, "source": src_name, "text": headline}
+
     for s in ev.get("social") or []:
-        title = s.get("title") if isinstance(s, dict) else None
-        if not title:
+        if not isinstance(s, dict):
             continue
-        # mention-counts and "live on pump.fun" are signals, not a story about what the coin is
+        kind = (s.get("kind") or s.get("provider") or "").lower()
+        if kind in ("telegram", "tg", "pumpfun"):
+            continue
+        title = s.get("title") or s.get("text") or ""
         if re.search(r"^mentioned in \d+|^live-streaming on pump|^live on pump", title, re.I) or len(title.strip()) < 8:
             continue
         if not (s.get("about") or about_token(title, name, symbol, token)):
             continue
-        hook = short_hook(title)
+        hook = hook_of(title)
         if not hook:
             continue
-        kind = (s.get("kind") or s.get("provider") or "social").lower()
-        who = s.get("source") or s.get("label")
         if kind == "reddit":
-            tag = f"per {who}" if who and str(who).startswith("r/") else "per a Reddit post"
-        elif kind in ("telegram", "tg"):
-            tag = "per Telegram"
+            who = s.get("source") or s.get("label")
+            src = who if who and str(who).startswith("r/") else "a Reddit post"
         elif kind == "x":
-            tag = "per an X mention"
+            src = "an X post"
         else:
-            tag = f"per {who}" if who else "per a social mention"
-        return hook, tag
-    return None, None
+            src = s.get("source") or s.get("label") or "a social mention"
+        return {"kind": "social", "hook": hook, "handle": s.get("handle"), "source": src, "text": title}
+    return None
 
 
-def _cap1(s: str) -> str:
-    s = (s or "").strip()
-    return s[0].upper() + s[1:] if s else s
-
-
-def _hook_clause(hook: str) -> str:
-    """Turn a hook into a mid-sentence phrase: 'the X headline' or a quoted short line."""
-    h = hook.strip().rstrip(".!")
-    if not h:
-        return ""
-    words = h.split()
-    if re.search(r"(?<![\w-])(headline|news|post|clip|video)(?![\w-])", h, re.I):
-        return h if h.lower().startswith("the ") else f"the {h}"
-    if len(words) <= 6:
-        body = h
-        if h[0].isupper() and (len(h) == 1 or not h[1].isupper()):
-            body = h[0].lower() + h[1:]
-        return f"the {body} headline"
-    if len(h) <= 70:
-        return f"“{h}”"
-    return f"“{h[:67].rsplit(' ', 1)[0].rstrip(',;:')}”"
-
-
-def _story_line(hook: str | None, src: str | None, meta: dict | None, vm: dict | None) -> str:
-    vamp = ""
-    if vm and vm.get("role") == "vamp" and vm.get("og"):
-        o = vm["og"]
-        vamp = f", a vamp of ${o['symbol']}" + (f" ({mc.fmt(o['cap'])})" if o.get("cap") else "")
-    elif vm and vm.get("role") == "og" and vm.get("copies"):
-        n = len(vm["copies"])
-        vamp = f", the original, with {n} vamp{'s' if n != 1 else ''} after it"
-    depth = ""
-    if meta and meta.get("n"):
-        depth = f", {meta['n']} coins deep"
-    if hook and src:
-        clause = _hook_clause(hook)
-        if meta:
-            line = f"Rides the {meta['kw']} meta off {clause}, {src}{depth}{vamp}."
-        else:
-            line = f"Rides {clause}, {src}{vamp}."
-        return _cap1(line)
-    if meta:
-        return _cap1(f"No clear story yet, trading on the {meta['kw']} meta{vamp}.")
-    if vamp:
-        return _cap1(f"No clear story yet{vamp}.")
-    return "No clear story yet."
-
-
-def _hold_dies(t: dict, meta: dict | None, rug: dict | None, kill_levels: dict | None) -> str | None:
-    """Second sentence from real scan numbers only."""
-    kill_levels = kill_levels or {}
-    vol = t.get("vol_h1")
-    holds = f"Holds if volume stays above {mc.fmt(vol)}/h" if vol else None
-    dies = []
-    if meta:
-        dies.append(f"the {meta['kw']} meta cools")
-    if kill_levels.get("liq"):
-        dies.append(f"liquidity drops under {mc.fmt(kill_levels['liq'])}")
-    elif kill_levels.get("cap"):
-        dies.append(f"market cap drops under {mc.fmt(kill_levels['cap'])}")
-    if not holds and not dies:
+def _following(evd: dict | None) -> str | None:
+    """Source clause only (the hook sits in 'most importantly, <hook>'): 'following @elonmusk's post' / 'following a CoinDesk report'."""
+    if not evd:
         return None
-    if holds and dies:
-        tail = " or ".join(dies) if len(dies) <= 2 else (", ".join(dies[:-1]) + ", or " + dies[-1])
-        return f"{holds}; dies if {tail}."
-    if holds:
-        return holds + "."
-    return "Dies if " + (" or ".join(dies) if len(dies) <= 2 else (", ".join(dies[:-1]) + ", or " + dies[-1])) + "."
+    kind, handle, src = evd.get("kind"), evd.get("handle"), evd.get("source")
+    if kind == "watchlist" and handle:
+        return f"following @{handle.lstrip('@')}'s post"
+    if kind == "post":
+        if handle:
+            return f"following @{handle.lstrip('@')}'s post"
+        return "following an X post"
+    if kind == "news":
+        name = (src or "news").strip() or "news"
+        art = "an" if re.match(r"(?i)[aeiou]", name) else "a"
+        return f"following {art} {name} report"
+    if kind == "social" and src:
+        return f"following {src}"
+    return None
+
+
+def _signs(t: dict | None, dex: dict | None = None) -> str | None:
+    """A signs clause built only from real scan numbers. None when there is nothing solid to say."""
+    t, dex = t or {}, dex or {}
+    buys = t.get("buys_h1")
+    sells = t.get("sells_h1")
+    if buys is None:
+        tx = (dex.get("txns") or {})
+        buys, sells = tx.get("buys"), tx.get("sells")
+    vol = t.get("vol_h1")
+    if vol is None:
+        vol = dex.get("vol_h1")
+    try:
+        buys = int(buys) if buys is not None else None
+        sells = int(sells) if sells is not None else None
+    except (TypeError, ValueError):
+        buys = sells = None
+    try:
+        vol = float(vol) if vol is not None else None
+    except (TypeError, ValueError):
+        vol = None
+    if buys is not None and sells is not None and sells >= 0 and buys + sells > 0:
+        if sells == 0 and buys >= 4:
+            return f"there's signs of strong demand, {buys} buys and no sells in the last hour"
+        if sells > 0 and buys >= int(sells * 1.7):
+            return f"there's signs of real buying, buys almost double sells in the last hour"
+        if buys > sells:
+            return f"there's signs of real buying, {buys} buys vs {sells} sells in the last hour"
+        if vol:
+            return f"there's signs of fresh attention, {mc.fmt(vol)} traded in the last hour"
+        return None
+    if vol and vol >= 1000:
+        return f"there's signs of fresh attention, {mc.fmt(vol)} traded in the last hour"
+    return None
+
+
+def _verb(t: dict | None, strength: str | None) -> str:
+    t = t or {}
+    buys, sells = t.get("buys_h1"), t.get("sells_h1")
+    try:
+        if buys is not None and sells is not None and int(sells) >= 0 and int(buys) > int(sells):
+            return "could run"
+    except (TypeError, ValueError):
+        pass
+    if (strength or "") in ("STRONG", "EMERGING"):
+        return "could run"
+    return "has room"
+
+
+def _angle(name: str | None, sym: str, meta: dict | None, evd: dict | None) -> str:
+    if meta and meta.get("kw"):
+        return f"a {meta['kw']} play"
+    hook = (evd or {}).get("hook") or ""
+    # a short noun phrase from the hook, already paraphrased
+    if hook and len(hook.split()) <= 6:
+        return f"a {hook} play"
+    # last distinctive word of the name
+    words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9-]*", name or "") if w.lower() not in {"the", "coin", "inu", "cat", "dog", "token"}]
+    if words and len(words[0]) >= 4:
+        return f"a {words[0].lower()} play"
+    return "the story on its chart"
+
+
+def _context(meta: dict | None, evd: dict | None) -> str:
+    if meta and meta.get("kw"):
+        return f"the {meta['kw']} meta is picking up"
+    hook = (evd or {}).get("hook") or ""
+    if hook and len(hook) <= 40:
+        return f"talk of {hook} is picking up"
+    return "attention is picking up around this one"
+
+
+def _vamp_sentence(vm: dict | None) -> str | None:
+    if not vm or vm.get("role") != "vamp" or not vm.get("og"):
+        return None
+    o = vm["og"]
+    tick = o.get("symbol") or "OG"
+    cap = f" ({mc.fmt(o['cap'])})" if o.get("cap") else ""
+    return f"it's a vamp of ${tick}{cap}, so check the ca."
+
+
+def _lc_keep(s: str, proper: list[str] | None = None) -> str:
+    """Lowercase the thesis, but keep $TICKER, @handles, and given proper names as written."""
+    hold: dict[str, str] = {}
+    def stash(m):
+        k = f"\x00{len(hold)}\x00"
+        hold[k] = m.group(0)
+        return k
+    tmp = re.sub(r"\$[A-Za-z0-9_]+|@[A-Za-z0-9_]+", stash, s)
+    for name in sorted({n for n in (proper or []) if n and len(n) > 1}, key=len, reverse=True):
+        tmp = re.sub(re.escape(name), stash, tmp, flags=re.I)
+    tmp = tmp.lower()
+    for k, v in hold.items():
+        tmp = tmp.replace(k, v)
+    tmp = re.sub(r"\ban x post\b", "an X post", tmp)
+    tmp = re.sub(r"\ban x mention\b", "an X mention", tmp)
+    return tmp
+
+
+def _trim(s: str, n: int) -> str:
+    s = " ".join((s or "").split()).strip()
+    if len(s) <= n:
+        return s
+    cut = s[:n].rsplit(" ", 1)[0].rstrip(",;:–—-")
+    return cut + ("." if s.rstrip().endswith(".") and not cut.endswith(".") else "")
 
 
 def thesis_short(text: str, limit: int = 110) -> str:
-    """First sentence of the thesis, clipped on a word boundary to ~110 characters.
-    Trailing comma-clauses are dropped first so the list line does not end mid-phrase."""
+    """The first clause up to and including the 'so i think' opportunity, clipped to `limit` characters."""
     text = (text or "").strip()
     if not text:
         return ""
+    m = re.search(r"(.*?so i think\b[^.!?]*)", text, re.I | re.S)
+    if m:
+        clause = m.group(1).strip().rstrip(",;:")
+        if not clause.endswith("."):
+            clause += "."
+        return _trim(clause, limit)
     first = re.split(r"(?<=[.!?])\s+", text, maxsplit=1)[0].strip()
-    if len(first) <= limit:
-        return first
-    parts = first.rstrip(".!?").split(", ")
-    while len(parts) > 1:
-        cand = ", ".join(parts) + "."
-        if len(cand) <= limit:
-            return cand
-        parts.pop()
-    cut = first[:limit].rsplit(" ", 1)[0].rstrip(" ,;:–—-")
-    return cut if cut else first[:limit]
+    return _trim(first, limit)
 
 
 def lead(name: str, t: dict, dex: dict | None, jup: dict | None, rug: dict | None, e: dict) -> str | None:
-    """One sentence of numbers. Missing fields are omitted, never guessed."""
-    bits = []
-    v = venue_name((dex or {}).get("dex_id") or t.get("dex_id"))
-    if v:
-        bits.append(f"on {v}")
-    cap = t.get("cap_usd")
-    if cap:
-        bits.append(f"{mc.fmt(cap)} {'FDV' if t.get('cap_kind') == 'FDV' else 'market cap'}")
-    vol = t.get("vol_h1") if t.get("vol_h1") is not None else (dex or {}).get("vol_h1")
-    if vol:
-        bits.append(f"{mc.fmt(vol)} volume in 1 hour")
-    if t.get("liq"):
-        bits.append(f"{mc.fmt(t['liq'])} liquidity")
-    tx = (dex or {}).get("txns") or {}
-    if tx.get("buys") is None and t.get("buys_h1") is not None and t.get("sells_h1") is not None:
-        tx = {"buys": t["buys_h1"], "sells": t["sells_h1"]}
-    br = (t.get("metrics") or {}).get("buy_ratio_1h")
-    if tx.get("buys") is not None and tx.get("sells") is not None:
-        bits.append(f"{tx['buys']:,} buys vs {tx['sells']:,} sells")
-    elif br is not None:
-        bits.append(f"{br * 100:.0f}% of 1h trades are buys")
-    # key RugCheck result (one): insiders, mint/freeze, or a flagged risk
-    rug_bit = None
-    if rug is not None:
-        ins = rug.get("insiders") or 0
-        risks = rug.get("risks") or []
-        mint = rug.get("mint_revoked")
-        frz = rug.get("freeze_revoked")
-        if ins >= 20:
-            rug_bit = f"RugCheck found {ins:,} insider wallets"
-        elif mint is False or frz is False:
-            rug_bit = "RugCheck: " + " and ".join(
-                x for x in (("mint NOT revoked" if mint is False else None), ("freeze NOT revoked" if frz is False else None)) if x
-            )
-        elif risks:
-            rug_bit = "RugCheck flags " + ", ".join(risks[:2])
-        elif mint is True and frz is True:
-            holders = rug.get("holders")
-            rug_bit = "RugCheck: mint and freeze revoked" + (f", {int(holders):,} holders" if holders else "")
-        elif rug.get("holders"):
-            rug_bit = f"RugCheck: {int(rug['holders']):,} holders"
-    if rug_bit:
-        bits.append(rug_bit)
-    if not bits:
-        return None
-    # one sentence, leading 'On Venue' or starting with the first number
-    if bits[0].startswith("on "):
-        head, rest = bits[0], bits[1:]
-        if not rest:
-            return _cap1(head) + "."
-        if len(rest) == 1:
-            return _cap1(f"{head}, {rest[0]}.")
-        return _cap1(head + ", " + ", ".join(rest[:-1]) + ", and " + rest[-1] + ".")
-    if len(bits) == 1:
-        return _cap1(bits[0] + ".")
-    return _cap1(", ".join(bits[:-1]) + ", and " + bits[-1] + ".")
+    """Deprecated: the Lead block was removed. Kept so older callers do not break. Always returns empty."""
+    return ""
 
 
 def _copy_note(sym: str, vm: dict, peers: list[dict]) -> str | None:
@@ -423,32 +449,75 @@ def _copy_note(sym: str, vm: dict, peers: list[dict]) -> str | None:
 
 def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
            confirmed: bool, fresh_post: bool, vm: dict, peers: list[dict], kill_levels: dict, ev: dict | None = None) -> str:
-    """1-2 sentences. tagline, conviction and confirmation are ignored (kept in the signature so older callers still work)."""
+    """2-3 lowercase sentences in Adam's thesis style. tagline / conviction / confirmation are ignored (signature kept).
+
+    Structure, easy to adjust in one place:
+      1. '<context>, so i think $TICKER <could run|has room|is the play> as <angle>.'
+      2. 'there's signs of <real data>, and most importantly, <catalyst> following <source>.'
+      3. optional vamp: 'it's a vamp of $OG ($cap), so check the ca.'
+    Thin evidence (no watchlist / cited post / news): one honest line, never a fake 'i think'.
+    """
     ev = ev or {}
-    hook, src = pick_evidence(ev, name, sym, ev.get("token"))
-    # never let a leftover tagline or self-description become the hook
-    if hook and tagline and _tidy(hook).lower() == _tidy(tagline).lower():
-        hook, src = None, None
-    line = _story_line(hook, src, meta, vm)
-    # holds/dies only when there is a real story; the fallback stays one honest line
-    hold = _hold_dies(t or {}, meta, rug, kill_levels or {}) if hook else None
-    out = line if not hold else f"{line} {hold}"
-    # hard stop on banned phrasing (should not be generated, but a source hook might slip)
+    evd = pick_evidence(ev, name, sym, ev.get("token"))
+    if evd and tagline and evd.get("hook") and _tidy(evd["hook"]).lower() == _tidy(tagline).lower():
+        evd = None
+    tick = f"${(sym or '').strip()}" if (sym or "").strip() else (name or "this token")
+    vamp = _vamp_sentence(vm)
+    proper = []
+    if evd and evd.get("source") and evd["kind"] == "news":
+        proper.append(str(evd["source"]))
+
+    if not evd:
+        if meta and meta.get("kw"):
+            line = f"no clear story yet, it's just trading on the {meta['kw']} meta."
+        else:
+            line = "no clear story yet."
+        if vamp:
+            line = line.rstrip(".") + ". " + vamp
+        out = _lc_keep(line, proper)
+        return _trim(_BANNED.sub("", out), 320)
+
+    ctx = _context(meta, evd)
+    verb = _verb(t or {}, strength)
+    # 'is the play' when we have a named meta and weaker numbers
+    if (strength or "") not in ("STRONG", "EMERGING") and meta and not ((t or {}).get("buys_h1") and (t or {}).get("sells_h1")):
+        verb = "is the play"
+    angle = _angle(name, sym, meta, evd)
+    s1 = f"{ctx}, so i think {tick} {verb} as {angle}."
+
+    signs = _signs(t or {}, dex)
+    follow = _following(evd)
+    # 'and most importantly, <catalyst> following <source>'
+    important = f"and most importantly, {evd['hook']}, {follow}" if follow else None
+    if signs and important:
+        s2 = f"{signs}, {important}."
+    elif important:
+        s2 = f"most importantly, the story is {evd['hook']} {follow}."
+    elif signs:
+        s2 = f"{signs}."
+    else:
+        s2 = None
+
+    parts = [s1] + ([s2] if s2 else []) + ([vamp] if vamp else [])
+    if evd and evd.get("kind") in ("post",):
+        proper = list(proper) + ["X"]
+    out = _lc_keep(" ".join(parts), proper)
+    out = re.sub(r"\s{2,}", " ", out).strip()
+    out = re.sub(r"\s+([,.])", r"\1", out)
     if _BANNED.search(out):
         out = _BANNED.sub("", out)
         out = re.sub(r"\s{2,}", " ", out).strip()
-    return out
+    return _trim(out, 320)
 
 
 def compose(name: str, sym: str, meta: dict | None, t: dict, dex: dict | None, rug: dict | None, strength: str,
             vm: dict | None, peers: list[dict] | None, kill_levels: dict | None, ev: dict | None = None,
             jup: dict | None = None, enrich: dict | None = None, tagline: str | None = None,
             conviction: str | None = None, confirmed: bool = False, fresh_post: bool = False) -> dict:
-    """Build the write-up fields the UI reads: thesis, lead, thesis_short, first."""
+    """Build the write-up fields the UI reads: thesis, thesis_short, first. lead is always empty (Lead was removed)."""
     th = thesis(name, sym, meta, tagline, t or {}, dex, rug, conviction, strength or "", confirmed, fresh_post, vm or {}, peers or [], kill_levels or {}, ev)
     short = thesis_short(th)
-    ld = lead(name, t or {}, dex, jup, rug, enrich or {})
-    return {"thesis": th, "thesis_short": short, "lead": ld, "first": short}
+    return {"thesis": th, "thesis_short": short, "lead": "", "first": short}
 
 
 def narrative(name: str, tagline: str | None, meta: dict | None, symbol: str, post: dict | None, headline: str | None, news_src: str | None,

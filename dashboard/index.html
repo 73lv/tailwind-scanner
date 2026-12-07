@@ -172,7 +172,7 @@ const $=s=>document.querySelector(s);
 const money=x=>x==null?"-":x>=1e9?"$"+(x/1e9).toFixed(1)+"B":x>=1e6?"$"+(x/1e6).toFixed(1)+"M":x>=1e3?"$"+(x/1e3).toFixed(1)+"K":"$"+Math.round(x);
 const vampB=v=>!v||!v.badge?"":v.role==="vamp"?`<span class="vmp" title="${esc(v.line||"A copy of an earlier token on the same story")}">🧛 Vamp</span>`:`<span class="vmp og" title="${esc((v.line||"First launched on this story")+"")}">👑 OG${v.copies_n?` · ${v.copies_n}`:""}</span>`;
 const fmtc=n=>n>=1e6?"$"+(n/1e6).toFixed(1)+"M":n>=1e3?"$"+(n/1e3).toFixed(n>=1e5?0:1)+"K":"$"+Math.round(n);
-const wuP=t=>esc(t||"").replace(/^(Lead:|Thesis:)/,"<b>$1</b>");
+const wuP=t=>esc(t||"").replace(/^(Thesis:)/,"<b>$1</b>");
 const ageB=h=>h==null?"":`<span class="agb" title="How old the coin is (time since its pool was created)">⏱ ${h<1?Math.max(1,Math.round(h*60))+"m":h<48?Math.round(h)+"h":Math.round(h/24)+"d"}</span>`;
 const age=h=>h==null?"-":h<1?Math.round(h*60)+"m":h<48?h.toFixed(1)+"h":(h/24).toFixed(1)+"d";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -321,9 +321,9 @@ function profLinks(p){p=p||{};return [...(p.websites||[]).map(safeUrl).filter(Bo
     p.telegram?`<a href="https://t.me/${encodeURIComponent(p.telegram)}" target="_blank" rel="noopener noreferrer">Telegram @${esc(p.telegram)} ↗</a>`:""].filter(Boolean)}
 function srcRow(x){const u=safeUrl(x.url);return `<li class="src"><span class="k">${esc(x.kind==="news"?"News":x.kind==="boost"?"Paid promo":x.label)}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>`:esc(x.title)} <span class="mut">· ${esc(x.source||x.label)}${x.paid?" · paid, not proof":""}</span></li>`}
 function writeupBlock(d){const L=d.lore||{},W=L.writeup||d.writeup||{},k=d.card||{};
-  const thesis=W.thesis||(typeof d.thesis==="string"?d.thesis:""),lead=W.lead||"";
-  if(!thesis&&!lead)return "";
-  return `<div class="sec th">${thesis?`<p class="wu">${wuP(asBlock("Thesis",thesis))}</p>`:""}${lead?`<p class="wu">${wuP(asBlock("Lead",lead))}</p>`:""}</div>`}
+  const thesis=W.thesis||(typeof d.thesis==="string"?d.thesis:"");
+  if(!thesis)return "";
+  return `<div class="sec th"><p class="wu">${wuP(thesis)}</p></div>`}
 function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
   return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>
    <details style="margin:4px 0 8px"><summary class="mut" style="font-size:12px;cursor:pointer">Why the story is rated ${esc((L.label||"the story").toLowerCase())}${L.points!=null?` (${L.points} points)`:""}</summary><ul class="mut" style="font-size:12.5px">${(L.parts||[]).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>no evidence found</li>"}</ul><div class="mut" style="font-size:12px">Strong: fresh catalyst + 2 independent sources. Emerging: a catalyst exists. Thin: links but no catalyst. No clear story: nothing found.</div></details>`}

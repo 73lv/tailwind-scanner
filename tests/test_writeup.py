@@ -57,12 +57,16 @@ def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
     w = lv["writeup"]
     assert set(w) >= {"thesis", "lead", "thesis_short", "first"}
     th = w["thesis"]
-    assert "quantum-resistant encryption" in th and "per the X post" in th
+    assert "so i think $PQC" in th
+    assert "following" in th and ("X post" in th or "post about" in th or "@" in th)
+    assert "quantum-resistant encryption" in th or "quantum" in th
     assert "The cat that survives Q-day" not in th and "survives Q-day" not in w["first"]
-    assert "Rides the quantum meta" in th and "3 coins deep" in th
-    assert "Holds if volume stays above" in th and "dies if" in th.lower()
+    assert "holds" not in th.lower() and "dies if" not in th.lower()
+    assert w["lead"] in ("", None)
     assert w["first"] == w["thesis_short"] and len(w["thesis_short"]) <= 110
-    assert 1 <= len(sentences(th)) <= 2
+    assert "so i think $PQC" in w["thesis_short"]
+    assert 2 <= len(sentences(th)) <= 3 and len(th) <= 320
+    assert th == th.lower() or "$PQC" in th  # lowercase except ticker / names
     # a quiet or loud market is not part of the thesis
     reset(btc=-4.1, sol=2.0)
     assert "Market backdrop" not in view(comps=comps)["writeup"]["thesis"]
@@ -79,11 +83,12 @@ def test_thesis_uses_a_news_headline_when_there_is_no_x_post():
     lv = lore.assess(T(), rec, conf, NOW, comps=[])
     lore.finish_writeup(lv, "MEDIUM")
     th = lv["writeup"]["thesis"]
-    assert "per the CoinDesk headline" in th
+    assert "so i think $PQC" in th
+    assert "following" in th and "CoinDesk" in th
     assert "per the X post" not in th
     assert "survives Q-day" not in th and "The cat that" not in th
-    # hook is a substring of the headline (minus banned words)
-    assert "quantum-security statement" in th or "Post-Quantum Cat lists" in th
+    assert "holds" not in th.lower() and "dies if" not in th.lower()
+    assert lv["writeup"]["lead"] in ("", None)
 
 
 def test_thesis_falls_back_when_there_is_no_token_specific_evidence():
@@ -95,38 +100,33 @@ def test_thesis_falls_back_when_there_is_no_token_specific_evidence():
     thin = lore.assess(T(enrich={"description": "The cat that survives Q-day, a Solana meme coin."}), rec, conf, NOW,
                        comps=[comp(1, "QA"), comp(2, "QB"), {**comp(3, "PQC"), "token": MINT}])
     th = thin["writeup"]["thesis"]
-    assert th.startswith("No clear story yet")
+    assert th.startswith("no clear story yet")
     assert "trading on the quantum meta" in th
+    assert "so i think" not in th  # never fake an opportunity when the evidence is thin
     assert "survives Q-day" not in th and "meme" not in th.lower()
     assert "Anthropic" not in th and "Wired" not in th
     none = lore.assess(T(), rec, None, NOW, comps=[])
-    assert none["writeup"]["thesis"] == "No clear story yet."
-    assert none["writeup"]["thesis_short"] == "No clear story yet."
+    assert none["writeup"]["thesis"] == "no clear story yet."
+    assert none["writeup"]["thesis_short"] == "no clear story yet."
     # direct helper, no evidence at all
-    assert writeup.compose("X", "X", None, {}, None, None, "THIN", None, [], {}, {})["thesis"] == "No clear story yet."
+    assert writeup.compose("X", "X", None, {}, None, None, "THIN", None, [], {}, {})["thesis"] == "no clear story yet."
 
 
 def test_related_headline_that_does_not_name_the_token_is_ignored():
-    hook, src = writeup.pick_evidence({"headline": "Bitcoin ETFs see record inflows", "news_src": "CoinDesk", "headline_about": False},
-                                      "Post-Quantum Cat", "PQC", MINT)
-    assert hook is None and src is None
-    hook, src = writeup.pick_evidence({"headline": "Bitcoin ETFs see record inflows", "news_src": "CoinDesk"},
-                                      "Post-Quantum Cat", "PQC", MINT)
-    assert hook is None and src is None
+    evd = writeup.pick_evidence({"headline": "Bitcoin ETFs see record inflows", "news_src": "CoinDesk", "headline_about": False},
+                                "Post-Quantum Cat", "PQC", MINT)
+    assert evd is None
+    evd = writeup.pick_evidence({"headline": "Bitcoin ETFs see record inflows", "news_src": "CoinDesk"},
+                                "Post-Quantum Cat", "PQC", MINT)
+    assert evd is None
 
 
-def test_lead_is_one_sentence_of_venue_numbers_and_the_key_rugcheck_result():
+def test_lead_is_removed_from_the_writeup():
     reset()
-    lv = view(rec_patch={"dex": DEXV, "rug": RUG}, t_patch={"enrich": {"top10_pct_ex_lp": 7.4, "mint_authority": "no", "freeze_authority": "no"}, "cap_usd": 100000.0, "liq": 21000.0, "vol_h1": 198000.0})
-    L = lv["writeup"]["lead"]
-    assert L.startswith("On PumpSwap, $100K market cap, $198K volume in 1 hour, $21K liquidity, 7,901 buys vs 4,545 sells")
-    assert "RugCheck found 56 insider wallets" in L
-    assert L.count(".") == 1
-    bare = view(rec_patch={"dex": None, "rug": None, "jup": None}, t_patch={"enrich": {}, "metrics": {}, "chg_h1": None, "cap_usd": None, "liq": None, "vol_h1": None})["writeup"]["lead"]
-    assert bare in (None, "") or (not re.search(r"None|nan|\?", bare) and "Lead:" not in (bare or ""))
-    risky = view(rec_patch={"dex": DEXV, "rug": {**RUG, "risks": ["Low Liquidity", "Mutable metadata"], "insiders": 3}})["writeup"]["lead"]
-    assert "RugCheck flags Low Liquidity, Mutable metadata" in risky and "bundled" not in risky
-    assert "Down 0%" not in (lv["writeup"]["lead"] or "")
+    lv = view(rec_patch={"dex": DEXV, "rug": RUG}, t_patch={"enrich": {"top10_pct_ex_lp": 7.4, "mint_authority": "no", "freeze_authority": "no"}, "cap_usd": 8000.0, "liq": 5000.0, "vol_h1": 198000.0, "buys_h1": 80, "sells_h1": 40})
+    assert lv["writeup"]["lead"] in ("", None)
+    assert "Lead:" not in (lv["writeup"]["thesis"] or "")
+    assert "holds" not in lv["writeup"]["thesis"].lower()
 
 
 def test_rugcheck_report_is_parsed_and_failures_are_reported_not_raised():
@@ -147,9 +147,10 @@ def test_vamp_clause_names_the_original_ticker_and_mcap():
     t = {"vol_h1": 198000.0, "liq": 21000.0, "cap_usd": 40000.0}
     vm = {"role": "vamp", "og": {"symbol": "PQC", "cap": 100000}}
     w = writeup.compose("Copy Cat", "COPY", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING", vm, [], {"liq": 12600}, ev)
-    assert "a vamp of $PQC ($100K)" in w["thesis"]
-    assert "quantum-resistant encryption" in w["thesis"] and "per the X post" in w["thesis"]
-    assert len(w["thesis_short"]) <= 110 and 1 <= len(sentences(w["thesis"])) <= 2
+    assert "it's a vamp of $PQC ($100K), so check the ca." in w["thesis"]
+    assert "so i think" in w["thesis"] and ("following" in w["thesis"] or "quantum" in w["thesis"])
+    assert "per the X post" not in w["thesis"]
+    assert len(w["thesis_short"]) <= 110 and 2 <= len(sentences(w["thesis"])) <= 3
 
 
 def test_the_writeup_follows_the_format_rules_everywhere():
@@ -161,10 +162,11 @@ def test_the_writeup_follows_the_format_rules_everywhere():
     assert not BANNED.search(text), text
     assert "Conviction is" not in text and "The call is" not in text
     assert "survives Q-day" not in text
-    assert not w["thesis"].startswith(("Early", "Why now", "Thesis:", "Lead:"))
+    assert not w["thesis"].startswith(("Early", "Why now", "Thesis:", "Lead:", "thesis:", "lead:"))
     assert all("OG" not in s["label"] for s in lv["sources"] if s["kind"] in ("post", "news", "site"))             # OG never sits on an X link
-    assert 1 <= len(sentences(w["thesis"])) <= 2 and len(w["thesis_short"]) <= 110
-    assert w["lead"] and w["lead"].count(".") == 1 and not w["lead"].startswith("Lead:")
+    assert 2 <= len(sentences(w["thesis"])) <= 3 and len(w["thesis_short"]) <= 110 and len(w["thesis"]) <= 320
+    assert w["lead"] in ("", None)
+    assert "holds" not in w["thesis"].lower() and "dies if" not in w["thesis"].lower()
     # age of the coin stays out of the thesis (it is a header badge)
     assert not re.search(r"\b(9h|9 h|nine hours|hours old|min old)\b", w["thesis"], re.I)
 
@@ -245,13 +247,15 @@ def test_geckoterminal_pool_fills_venue_and_trades_when_dexscreener_is_rate_limi
     assert lore._gt_pool_view("{}") is None and lore._gt_pool_view("") is None
     reset()
     L = view(rec_patch={"dex": v}, t_patch={"vol_h1": None})["writeup"]["lead"]
-    assert "On PumpSwap" in L and "2,989 buys vs 2,394 sells" in L and "$145K volume in 1 hour" in L
+    assert L in ("", None)
 
 
 def test_scan_data_fills_venue_and_trades_when_both_dex_lookups_fail():
     reset()
     L = view(rec_patch={"dex": None}, t_patch={"dex_id": "pumpswap", "chg_m5": 12.0, "chg_h1": -30.0, "buys_h1": 100, "sells_h1": 60})["writeup"]["lead"]
-    assert "On PumpSwap" in L and "100 buys vs 60 sells" in L
+    assert L in ("", None)
+    th = view(rec_patch={"dex": None}, t_patch={"dex_id": "pumpswap", "chg_m5": 12.0, "chg_h1": -30.0, "buys_h1": 100, "sells_h1": 60})["writeup"]["thesis"]
+    assert "holds" not in th.lower() and "Lead:" not in (th or "")
 
 
 def test_a_site_tagline_that_says_meme_coin_is_never_quoted():
@@ -263,7 +267,8 @@ def test_a_site_tagline_that_says_meme_coin_is_never_quoted():
 
 def test_dashboard_page_shows_the_blocks_the_top_narrative_and_no_relative_times():
     html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard", "index.html"), encoding="utf-8").read()
-    assert "Top narrative right now" in html and "W.thesis" in html and "W.lead" in html and "wuP(W.narrative)" not in html
+    assert "Top narrative right now" in html and "W.thesis" in html and "wuP(W.narrative)" not in html
+    assert "asBlock(\"Lead\"" not in html and "W.lead" not in html
     assert "x.ago" not in html and "just now" not in html                                                       # sources carry no relative time either
     assert "<summary>More</summary>" in html and "Could not reach:" not in html
 

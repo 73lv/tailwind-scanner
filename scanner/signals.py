@@ -2,14 +2,12 @@
 
   Google Trends   the public 'daily search trends' RSS (trends.google.com/trending/rss) for a few countries. A term that appears in a trending search or in
                   the news headlines under it is 'rising'. (The interest-over-time endpoint answers 429 without a browser session, so it is not used.)
-  Telegram        t.me/s/<channel>: the public web preview of a curated list of public Solana call / alpha channels. A coin is 'mentioned' when its contract
-                  address (strong) or its $TICKER (weaker, needs 2 channels) is in the latest posts of a channel.
   Crypto press    RSS of CoinDesk, Cointelegraph, Decrypt and The Block. A headline that names a coin confirms it; a headline that names a meta keyword
                   confirms the meta.
   pump.fun        the public frontend list of coins that are live-streaming right now (frontend-api-v3.pump.fun/coins/currently-live). pump.fun's
                   king-of-the-hill and reply-count endpoints are not public (404 / 403), so they are not used.
 
-Everything is read through the store's source_cache (Trends 6 h; press and Telegram pages 1 h; pump.fun 30 min) and one throttled request per host at a
+Everything is read through the store's source_cache (Trends 6 h; press 1 h; pump.fun 30 min) and one throttled request per host at a
 time. A failing source is remembered for 20 minutes and reported in STATE['status']; it never raises. refresh(store, fetch=False) only reads the cache, so a
 dashboard request never waits on the network."""
 from __future__ import annotations
@@ -20,21 +18,17 @@ from . import confirm
 
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
-# Public Solana call / alpha channels with a web preview and recent posts (checked 2026-12-03). A mention is attention, not an endorsement:
-# many call channels are paid shills, which is why the narrative says 'mentioned', never 'recommended'.
-CHANNELS = ["michelleshills", "blindapee", "cto_radar", "cto_scanner", "smokersclub420415", "casgems", "alphax100callers", "axe_calls", "spacemancallzsolana",
-            "redbullcallz", "shark_apes_call", "Solana_Pumpfun_calls", "defisolanacalls", "batman_gem", "badbarbiesbasement", "pikachucallsgirls"]
 FEEDS = [("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"), ("Cointelegraph", "https://cointelegraph.com/rss"),
          ("Decrypt", "https://decrypt.co/feed"), ("The Block", "https://www.theblock.co/rss.xml")]
 TREND_GEOS = ("US", "GB", "CA", "AU", "IN", "NG")
 PUMP_LIVE = "https://frontend-api-v3.pump.fun/coins/currently-live?limit=100&offset=0&includeNsfw=false"
-TTL = {"trends": 6 * 3600, "feeds": 3600, "tg": 3600, "pump": 1800, "fail": 1200}
+TTL = {"trends": 6 * 3600, "feeds": 3600, "pump": 1800, "fail": 1200}
 MAX_FEED_AGE_DAYS = 7
-confirm.GAP.update({"t.me": 1.0, "trends.google.com": 1.0, "www.coindesk.com": 0.5, "cointelegraph.com": 0.5, "decrypt.co": 0.5, "www.theblock.co": 0.5,
+confirm.GAP.update({"trends.google.com": 1.0, "www.coindesk.com": 0.5, "cointelegraph.com": 0.5, "decrypt.co": 0.5, "www.theblock.co": 0.5,
                     "frontend-api-v3.pump.fun": 0.5})
 
 # in-memory view of the cache; the dashboard and the scan read it, refresh() fills it
-STATE: dict = {"trends": [], "feeds": [], "tg": {}, "pump": {}, "status": {}}
+STATE: dict = {"trends": [], "feeds": [], "pump": {}, "status": {}}
 
 _TRNS = "{https://trends.google.com/trending/rss}"
 
@@ -75,19 +69,6 @@ def parse_feed(body: str, publisher: str, now: datetime) -> list[dict]:
             out.append({"title": title[:220], "url": (it.findtext("link") or "").strip(), "ts": ts.isoformat(), "source": publisher, "summary": _text(it.findtext("description"))[:300]})
     return out[:60]
 
-
-def parse_tg(body: str, channel: str) -> list[dict]:
-    """Posts of a t.me/s/<channel> page -> [{'id', 'text', 'blob'}]; blob = the text plus every link target (a contract address often sits only in a link)."""
-    out = []
-    for chunk in body.split("tgme_widget_message_wrap")[1:]:
-        m = re.search(r'data-post="([^"]+)"', chunk)
-        t = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', chunk, re.S)
-        if not m or not t:
-            continue
-        hrefs = " ".join(html.unescape(h) for h in re.findall(r'href="([^"]+)"', t.group(1)))
-        text = _text(t.group(1))
-        out.append({"id": m.group(1), "text": text[:300], "blob": (text + " " + hrefs)[:1500]})
-    return out
 
 
 def parse_pump_live(body_json) -> dict:
@@ -133,7 +114,7 @@ def _body(url: str) -> str:
     return body
 
 
-def refresh(store, fetch: bool = True, now: datetime | None = None, channels=None, feeds=None, geos=None) -> dict:
+def refresh(store, fetch: bool = True, now: datetime | None = None, feeds=None, geos=None) -> dict:
     """Load every source into STATE (network only when fetch=True and the cache is stale). -> STATE['status'] {source: {'ok', 'n', 'why'}}."""
     now = now or datetime.now(timezone.utc)
     status = {}
@@ -154,18 +135,9 @@ def refresh(store, fetch: bool = True, now: datetime | None = None, channels=Non
         elif why:
             fw.append(f"{pub}: {why}")
     status["crypto_rss"] = {"ok": bool(feed_items), "n": len(feed_items), "why": None if feed_items else (fw[0] if fw else "no data"), "failed": fw or None}
-    tg, tw, n_posts = {}, [], 0
-    for ch in channels or CHANNELS:
-        v, why = _cached(store, "tg", f"tg:{ch}", TTL["tg"], fetch, lambda c=ch: parse_tg(_body(f"https://t.me/s/{c}"), c))
-        if v is not None:
-            tg[ch] = v
-            n_posts += len(v)
-        elif why:
-            tw.append(f"{ch}: {why}")
-    status["telegram"] = {"ok": bool(tg), "n": len(tg), "posts": n_posts, "why": None if tg else (tw[0] if tw else "no data"), "failed": tw or None}
     v, why = _cached(store, "pump", "pump:live", TTL["pump"], fetch, lambda: parse_pump_live(__import__("json").loads(_body(PUMP_LIVE))))
     status["pumpfun"] = {"ok": v is not None, "n": len(v or {}), "why": why, "note": "king-of-the-hill and reply counts are not public (404 / 403)"}
-    STATE.update({"trends": trends, "feeds": feed_items, "tg": tg, "pump": v or {}, "status": status})
+    STATE.update({"trends": trends, "feeds": feed_items, "pump": v or {}, "status": status})
     return status
 
 
@@ -209,20 +181,6 @@ def press_hits(term: str | None, max_age_h: float = 48.0, now: datetime | None =
     return out
 
 
-def tg_mentions(mint: str | None, symbol: str | None) -> dict:
-    """Public channels whose latest posts contain the contract address (strong) or the $TICKER (weaker). -> {'ca': [...], 'ticker': [...], 'n', 'channels_read'}"""
-    ca, tick = [], []
-    rx = None
-    s = (symbol or "").strip()
-    if len(s) >= 3 and s.lower() not in confirm.COMMON and re.fullmatch(r"[A-Za-z0-9_]+", s) and not s.isdigit():
-        rx = re.compile(rf"(?<![A-Za-z0-9_])\${re.escape(s)}(?![A-Za-z0-9_])", re.I)
-    for ch, posts in STATE["tg"].items():
-        if mint and any(mint in p["blob"] for p in posts):
-            ca.append(ch)
-        elif rx and any(rx.search(p["text"]) for p in posts):
-            tick.append(ch)
-    return {"ca": ca, "ticker": tick, "n": len(ca) + len(tick), "channels_read": len(STATE["tg"])}
-
 
 def pump_live(mint: str | None) -> dict | None:
     return STATE["pump"].get(mint) if mint else None
@@ -247,7 +205,6 @@ def probe() -> dict:
     one("google_trends_rss", "https://trends.google.com/trending/rss?geo=US", lambda b: "<item>" in b)
     for pub, url in FEEDS:
         one(f"rss_{pub.lower().replace(' ', '_')}", url, lambda b: "<item" in b)
-    one("telegram_preview", f"https://t.me/s/{CHANNELS[0]}", lambda b: "tgme_widget_message" in b)
     one("pumpfun_live_list", PUMP_LIVE, lambda b: b.lstrip().startswith("["))
     one("pumpfun_coin_endpoint", "https://frontend-api-v3.pump.fun/coins/FLGt5PDhhFJHtXMbpqoDFLwVSihpb28mDtXH8Jygpump", lambda b: '"mint"' in b)
     return rep

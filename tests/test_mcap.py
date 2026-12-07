@@ -24,12 +24,12 @@ def test_caps_status_and_boost():
     assert mcap.caps({}) == (100_000.0, 50_000.0) and mcap.caps({"MAX_MCAP_USD": "250000", "EARLY_MCAP_USD": "30000"}) == (250_000.0, 30_000.0)
     assert mcap.caps({"MAX_MCAP_USD": "0"})[0] == float("inf")
     assert mcap.caps({"MAX_MCAP_USD": "20000"})[1] == 20_000.0       # early cap never above the max
-    assert mcap.tier_limits({}) == (100_000.0, 500_000.0) and mcap.floor({}) == 10_000.0
+    assert mcap.tier_limits({}) == (100_000.0, 500_000.0) and mcap.floor({}) == 2_000.0
     assert mcap.tier_limits({"TIER_MID_MAX_USD": "2000000"}) == (100_000.0, 2_000_000.0) and mcap.tier_limits({"TIER_MID_MAX_USD": "50"})[1] == 100_000.0
-    # Adam's tiers: under $10K excluded, Low $10K-$100K (Early under $50K), Mid $100K-$500K, High above
+    # Floor is $2K (LOW_CAP_MIN); Low goes to $100K (Early under $50K), Mid $100K-$500K, High above
     vals = (9_999, 10_000, 49_999, 50_000, 100_000, 100_001, 500_000, 500_001, None)
-    assert [mcap.tier(v, {}) for v in vals] == ["micro", "low", "low", "low", "low", "mid", "mid", "high", None]
-    assert [mcap.status(v, 100_000, 50_000) for v in vals] == ["micro", "early", "early", "under", "under", "above", "above", "above", "unknown"]
+    assert [mcap.tier(v, {}) for v in vals] == ["low", "low", "low", "low", "low", "mid", "mid", "high", None]
+    assert [mcap.status(v, 100_000, 50_000) for v in vals] == ["early", "early", "early", "under", "under", "above", "above", "above", "unknown"]
     assert mcap.boost("early") == mcap.EARLY_BOOST and mcap.boost("under") == 0
     assert mcap.parse_tiers("mid,low") == ("low", "mid") and mcap.parse_tiers("nonsense") == ("low",) and mcap.parse_tiers(["high"]) == ("high",)
     assert mcap.tier_label("mid") == "Mid cap"
@@ -40,10 +40,10 @@ def test_mark_and_ranking_put_picks_first():
     for r, v in ((a, 80_000), (b, 30_000), (c, 400_000), (d, 5_000)):
         r["fdv"], r["mcap"] = v, None
     counts = mcap.mark([a, b, c, d], 100_000, 50_000)
-    assert counts["early"] == 1 and counts["under"] == 1 and counts["above"] == 1 and counts["micro"] == 1
-    assert (a["cap_status"], a["cap_kind"], a["cap_tier"]) == ("under", "FDV", "low") and b["cap_status"] == "early" and c["cap_tier"] == "mid" and d["cap_tier"] == "micro"
+    assert counts["early"] == 2 and counts["under"] == 1 and counts["above"] == 1 and counts["micro"] == 0
+    assert (a["cap_status"], a["cap_kind"], a["cap_tier"]) == ("under", "FDV", "low") and b["cap_status"] == "early" and c["cap_tier"] == "mid" and d["cap_tier"] == "low"
     order = sorted([c, a, b, d], key=mcap.rank_key, reverse=True)
-    assert {order[0]["symbol"], order[1]["symbol"]} == {"AAA", "BBB"} and mcap.is_pick(a) and mcap.is_pick(b) and not mcap.is_pick(c) and not mcap.is_pick(d) and mcap.is_pick({"x": 1})
+    assert order[0]["symbol"] == "DDD" and {order[1]["symbol"], order[2]["symbol"]} == {"AAA", "BBB"} and mcap.is_pick(a) and mcap.is_pick(b) and not mcap.is_pick(c) and mcap.is_pick(d) and mcap.is_pick({"x": 1})
 
 
 def test_overview_filters_by_tier_and_counts():
@@ -86,11 +86,11 @@ def test_alerts_show_mcap_and_tier_and_skip_other_tiers():
         db = Store(os.path.join(tempfile.mkdtemp(), "a.db")).db; ensure_schema(db)
         cfg = Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50", **(env or {})})
         return process_scan(db, cfg, [x], [], 1, datetime.now(timezone.utc), log=lambda *_: None)
-    assert run(900_000)["new"] == 0 and run(900_000).get("skipped_tier") == 1            # High cap: not in the default alert tiers
-    assert run(300_000)["new"] == 0 and run(5_000)["new"] == 0                            # Mid cap, and under the $10K floor
-    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 1                          # shared channels can opt into Mid
-    assert run(5_000, {"ALERTS_TIERS": "low,mid,high"})["new"] == 0                       # the floor always applies
-    assert run(60_000)["new"] == 1
+    assert run(900_000)["new"] == 0 and (run(900_000).get("skipped_tier") == 1 or run(900_000).get("skipped_cap") == 1)  # High cap: outside the live window / alert tiers
+    assert run(300_000)["new"] == 0 and run(5_000)["new"] == 1                            # Mid is outside the live window; $5K is in it
+    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 0                          # mid opt-in still dropped by the $2K–$50K cap window
+    assert run(5_000, {"ALERTS_TIERS": "low,mid,high"})["new"] == 1                       # $5K stays in the live window
+    assert run(60_000)["new"] == 0 and run(40_000)["new"] == 1                            # $60K is over the $50K max; $40K is in range
 
 
 if __name__ == "__main__":

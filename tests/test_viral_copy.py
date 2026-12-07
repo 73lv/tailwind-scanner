@@ -89,7 +89,7 @@ def test_telegram_puts_the_full_address_in_a_tap_to_copy_code_span():
 
 
 def test_detail_shows_thesis_and_lead_and_sources_sit_in_more():
-    assert "wuP(W.narrative)" not in HTML and 'asBlock("Thesis"' in HTML and 'asBlock("Lead"' in HTML
+    assert "wuP(W.narrative)" not in HTML and "W.thesis" in HTML and 'asBlock("Lead"' not in HTML
     body = HTML[HTML.index("async function openD"):HTML.index("function enterBox")]
     assert body.index("writeupBlock(d)") < body.index("<summary>More</summary>") < body.index("loreSources(d)") < body.index("Warning signs")
     assert "Could not reach:" not in HTML and "Top narrative right now" in HTML

@@ -41,7 +41,7 @@ def caps(env=None) -> tuple[float, float]:
 TIERS = ("low", "mid", "high")
 TIER_LABEL = {"low": "Low cap", "mid": "Mid cap", "high": "High cap", "micro": "Under $10K"}
 DEFAULT_MID = 500_000.0
-DEFAULT_MIN = 10_000.0
+DEFAULT_MIN = 2_000.0  # aligned with LOW_CAP_MIN; smaller coins are stored but not listed
 
 
 def tier_limits(env=None) -> tuple[float, float]:
@@ -53,7 +53,7 @@ def tier_limits(env=None) -> tuple[float, float]:
 
 
 def floor(env=None) -> float:
-    """MIN_MCAP_USD (default $10K): coins below this are stored but never listed or alerted (too small to trade)."""
+    """MIN_MCAP_USD (default $2K, aligned with LOW_CAP_MIN): coins below this are stored but not listed / alerted."""
     env = os.environ if env is None else env
     v = env.get("MIN_MCAP_USD")
     return DEFAULT_MIN if v in (None, "") else (_f(v) or 0.0)
@@ -106,8 +106,8 @@ def status(value, max_mcap=None, early_mcap=None) -> str:
 
 
 def is_pick(r: dict) -> bool:
-    """A scanner row that belongs in the main list / alerts. Rows without a cap_status (older callers) pass."""
-    return r.get("cap_status", "under") in ("early", "under")
+    """A scanner row under the configured MAX_MCAP_USD (or unknown). The live $2K–$50K window is applied later in scanner.filter."""
+    return r.get("cap_status", "under") in ("early", "under", "unknown")
 
 
 def boost(r_or_status) -> float:
