@@ -357,7 +357,9 @@ def test_overview_prefers_a_fresh_written_thesis_and_marks_the_source():
         o = overview(st, d)
         row = next(s for s in o["signals"] if s["token"] == A)
         assert row["thesis_source"] == "template" and row["card"]["lore"]["thesis_source"] == "template"
-        assert row["card"]["lore"]["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."]
+        tl = row["card"]["lore"]["thesis_lines"]
+        assert "chatter on x" not in " ".join(tl) and "so i think" not in " ".join(tl)
+        assert tl[0].startswith("there's signs of real buying") or tl == ["no clear story on x yet, it's just trading on momentum."]
         written = ["people on x are talking about post-quantum wallets after @watcherguru posted, so i think $pqc could run as a quantum security play.",
                    "there's signs of real buying, 20 buys vs 10 sells in the last hour."]
         xwatch.ingest(st.db, [], theses=[_thesis(A, written)], now=NOW)
@@ -440,6 +442,25 @@ def test_ingest_strips_lone_surrogates_and_does_not_fail_the_batch():
         assert ids == {"12"}
     finally:
         xwatch._upsert_post = real
+
+
+
+def test_xwatch_feed_mirror_round_trips_theses_posts_and_candidates():
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "t.db")
+    mirror = xwatch.mirror_path(path)
+    db = Store(path).db
+    xwatch.ingest(db, [post(1, text="quantum security now", matched_coin_id=A)],
+                  candidates=[cand(A, i=1)],
+                  theses=[_thesis(A, ["people on x are talking about quantum security, so i think this could run as that play."])],
+                  now=NOW, path=mirror)
+    assert os.path.isfile(mirror)
+    db2 = Store(os.path.join(d, "empty.db")).db
+    got = xwatch.load_mirror(db2, mirror)
+    assert got["theses"] == 1 and got["posts"] >= 1 and got["candidates"] == 1
+    rec = xwatch.written_for(db2, A, NOW)
+    assert rec and rec["lines"][0].startswith("people on x are talking about quantum security")
+    assert any(p["id"] == "1" for p in xwatch.ingested(db2, NOW))
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ def test_the_inu_suffix_gives_animal_by_name_but_the_cited_post_decides():
     et = a["evidence_theme"]
     assert et and et["theme"] == "Tech / AI" and "cryptography" in et["hits"] and "post it cites" in et["where"]
     story = " ".join(a["story"])
-    assert "cryptography" in story and "so i think" in story and "meme coin" not in story and "Its X post says" not in story
+    assert "chatter on x" not in story and "so i think" not in story and "meme coin" not in story and "Its X post says" not in story
     assert "Shiba" not in story and "dog" not in story.lower()                                      # no 'nod to a Shiba Inu / dog-meme' line
     r = {"theme": "Animal", "themes": ["Animal"]}
     assert lore.apply_evidence_theme(r, et) == 1
@@ -77,7 +77,7 @@ def test_dashboard_overview_and_detail_re_theme_a_coin_from_its_post():
         s0 = overview(st, d)["signals"][0]
         assert s0["theme"] == "Tech / AI" and s0["card"]["theme"] == "Tech / AI" and s0["theme_evidence"][0].startswith("story evidence:")
         det = token_detail(st, None, "T" * 32)
-        assert det["card"]["theme"] == "Tech / AI" and "so i think" in det["lore"]["writeup"]["thesis"]
+        assert det["card"]["theme"] == "Tech / AI" and "chatter on x" not in det["lore"]["writeup"]["thesis"] and "so i think" not in det["lore"]["writeup"]["thesis"]
 
 
 if __name__ == "__main__":

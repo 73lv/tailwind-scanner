@@ -137,15 +137,15 @@ def test_thesis_comes_from_the_x_posts_and_skips_the_coins_own_account():
     t = {"vol_h1": 198000.0, "buys_h1": 80, "sells_h1": 40, "liq": 8000, "cap_usd": 8000}
     w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING", None, [], {}, ev)
     th = w["thesis"]
-    assert w["thesis_lines"][0] == "there's chatter on x about quantum security, so i think $PQC could run as a quantum security play."
-    assert w["thesis_lines"][1].startswith("there's signs of real buying, buys almost double sells")
-    assert w["thesis_lines"][2] == "most importantly, @elonmusk posted about quantum security."
+    assert "chatter on x" not in " ".join(w["thesis_lines"]) and "so i think" not in " ".join(w["thesis_lines"])
+    assert any(l.startswith("there's signs of real buying") for l in w["thesis_lines"])
+    assert "@elonmusk posted about it on x." in w["thesis_lines"]
     assert "survives Q-day" not in th and "per the X post" not in th              # the coin's own account is never the catalyst
     assert w["lead"] == ""
     assert "holds" not in th.lower() and "dies if" not in th.lower() and not th.startswith("Thesis")
     assert len(th) <= 320
-    assert w["thesis_short"] == "there's chatter on x about quantum security, so i think $PQC could run as a quantum security play." or len(w["thesis_short"]) <= 110
-    assert len(w["thesis_short"]) <= 110 and "so i think $PQC" in w["thesis_short"]
+    assert "chatter on x" not in w["thesis_short"] and "so i think $PQC" not in (w["thesis_short"] or "")
+    assert len(w["thesis_short"]) <= 110
 
 
 if __name__ == "__main__":

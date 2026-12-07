@@ -55,7 +55,7 @@ def test_the_thesis_names_the_original_with_mcap_and_short_ca_and_links_to_it():
     a = _vamp_view()
     v = a["vamp"]
     assert v["role"] == "vamp" and v["badge"] == "Vamp" and v["og"]["symbol"] == "PQC"
-    assert "quantum-resistant encryption" in a["writeup"]["thesis"] and "survives Q-day" not in a["writeup"]["thesis"]
+    assert "chatter on x" not in a["writeup"]["thesis"] and "so i think" not in a["writeup"]["thesis"] and "survives Q-day" not in a["writeup"]["thesis"]
     assert "vamp of" not in a["writeup"]["thesis"].lower() and "check the ca" not in a["writeup"]["thesis"].lower()                          # vamp is the card badge, not a thesis line
     og = next(s for s in a["sources"] if s["kind"] == "og")
     assert og["url"].endswith(OG_CA) and og["label"] == "Original $PQC" and "CA kQ7v…ORIG" in og["title"]                     # the CA lives on the link

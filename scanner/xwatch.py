@@ -464,6 +464,73 @@ def ensure_tables(db) -> None:
     db.executescript(_DDL)
 
 
+def mirror_path(db_path: str) -> str:
+    """JSON next to the SQLite file (same place as calls_subs.json). Wiped with the disk on a free-plan Render deploy."""
+    return os.path.join(os.path.dirname(os.path.abspath(db_path)) or ".", "xwatch_feed.json")
+
+
+def _rows(db, sql):
+    cur = db.execute(sql)
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def dump_mirror(db, path: str | None) -> None:
+    """Write theses, posts, candidates and first-call records to the mirror file. No-op without a path."""
+    if not path:
+        return
+    ensure_tables(db)
+    payload = {
+        "theses": _rows(db, "SELECT address,lines,post_url,handle,received_at FROM xwatch_theses"),
+        "posts": _rows(db, "SELECT id,handle,text,created_at,url,likes,views,matched_coin_id,query,received_at FROM xwatch_posts"),
+        "candidates": _rows(db, "SELECT address,ticker,post_id,handle,text,url,created_at,received_at,status,processed_at,note FROM xwatch_candidates"),
+        "calls": _rows(db, "SELECT address,handle,url,created_at,received_at FROM xwatch_calls"),
+    }
+    tmp = path + ".tmp"
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def load_mirror(db, path: str | None) -> dict:
+    """Restore the xwatch feed from the JSON mirror into an empty (or partial) SQLite store. Returns counts per table."""
+    out = {"theses": 0, "posts": 0, "candidates": 0, "calls": 0}
+    if not path or not os.path.isfile(path):
+        return out
+    ensure_tables(db)
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        return out
+    if not isinstance(data, dict):
+        return out
+
+    def _ins(table, cols, rows, or_clause="OR IGNORE"):
+        n = 0
+        q = f"INSERT {or_clause} INTO {table}({','.join(cols)}) VALUES({','.join('?'*len(cols))})"
+        for row in rows or []:
+            if not isinstance(row, dict):
+                continue
+            vals = [row.get(c) for c in cols]
+            if vals[0] in (None, ""):
+                continue
+            try:
+                db.execute(q, vals)
+                n += 1
+            except Exception:
+                continue
+        return n
+
+    out["theses"] = _ins("xwatch_theses", ["address", "lines", "post_url", "handle", "received_at"], data.get("theses"))
+    out["posts"] = _ins("xwatch_posts", ["id", "handle", "text", "created_at", "url", "likes", "views", "matched_coin_id", "query", "received_at"], data.get("posts"))
+    out["candidates"] = _ins("xwatch_candidates", ["address", "ticker", "post_id", "handle", "text", "url", "created_at", "received_at", "status", "processed_at", "note"], data.get("candidates"))
+    out["calls"] = _ins("xwatch_calls", ["address", "handle", "url", "created_at", "received_at"], data.get("calls"))
+    if any(out.values()):
+        db.commit()
+    return out
+
+
 def ingest_token(env=None) -> str:
     return ((env if env is not None else os.environ).get("XWATCH_INGEST_TOKEN") or "").strip()
 
@@ -608,7 +675,7 @@ def _upsert_post(db, p: dict, now: datetime) -> None:
                (p["id"], p["handle"], p["text"], p["created_at"], p["url"], p["likes"], p["views"], p["matched_coin_id"], p["query"], now.timestamp()))
 
 
-def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None) -> dict:
+def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None, path: str | None = None) -> dict:
     """Validate and store a push from Buidl. Posts upsert by id (last 48h kept). Candidates (X-found contract addresses) are queued for the next
     scan; each one also stores its post so the coin gets it as evidence. Optional `theses` (up to 60) are handwritten lines for a coin, stored
     by mint address for 6 hours. The caller has already enforced the 200 / 50 / 60 / 512KB limits."""
@@ -680,6 +747,10 @@ def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None)
     _set_state(db, "last_ingest", now.timestamp())
     pruned = prune(db, now)
     db.commit()
+    try:
+        dump_mirror(db, path)
+    except Exception:
+        pass
     return {"ok": True, "accepted": ok, "rejected": bad, "pruned": pruned,
             "candidates": {"new": c_new, "duplicate": c_dup, "invalid": c_bad},
             "theses": {"accepted": t_ok, "rejected": t_bad, "replaced": t_replaced}}
@@ -1062,6 +1133,10 @@ def discover(client, store, rows: list[dict], now: datetime | None = None, log=p
         out["added"] += 1 if was_new else 0
         out["refreshed"] = out.get("refreshed", 0) + (0 if was_new else 1)
     db.commit()
+    try:
+        dump_mirror(db, mirror_path(store.path) if getattr(store, "path", None) else None)
+    except Exception:
+        pass
     if any(out.values()):
         log(f"  X search discovery: {out['looked']} looked up, {out['added']} added, {out['out_of_range']} out of range, {out['not_found']} not found, {out['known']} already tracked")
     return out

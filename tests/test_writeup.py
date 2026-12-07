@@ -57,16 +57,17 @@ def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
     w = lv["writeup"]
     assert set(w) >= {"thesis", "thesis_lines", "lead", "thesis_short", "first"}
     th = w["thesis"]
-    assert "so i think $PQC" in th
-    assert "posted about" in th and "@" in th and "following" not in th
-    assert "quantum-resistant encryption" in th or "quantum" in th
+    assert "chatter on x" not in th and "so i think $PQC" not in th
+    assert "there's signs of real buying" in th or "@" in th or "no clear story on x yet" in th
+    assert "posted about it on x." in th and "@" in th and "following" not in th
+    assert "chatter on x" not in th and "quantum-resistant encryption" not in th
     assert "The cat that survives Q-day" not in th and "survives Q-day" not in w["first"]
     assert "holds" not in th.lower() and "dies if" not in th.lower()
     assert w["lead"] in ("", None)
     assert w["first"] == w["thesis_short"] and len(w["thesis_short"]) <= 110
-    assert "so i think $PQC" in w["thesis_short"]
-    assert 2 <= len(sentences(th)) <= 3 and len(th) <= 320
-    assert th == th.lower() or "$PQC" in th  # lowercase except ticker / names
+    assert "chatter on x" not in w["thesis_short"] and "so i think $PQC" not in w["thesis_short"]
+    assert 1 <= len(sentences(th)) <= 3 and len(th) <= 320
+    assert "chatter on x" not in th and ("@" in th or th == th.lower())
     # a quiet or loud market is not part of the thesis
     reset(btc=-4.1, sol=2.0)
     assert "Market backdrop" not in view(comps=comps)["writeup"]["thesis"]
@@ -141,7 +142,7 @@ def test_vamp_clause_names_the_original_ticker_and_mcap():
     vm = {"role": "vamp", "og": {"symbol": "PQC", "cap": 100000}}
     w = writeup.compose("Copy Cat", "COPY", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING", vm, [], {"liq": 12600}, ev)
     assert "vamp of" not in w["thesis"].lower() and "check the ca" not in w["thesis"].lower()   # vamp is a card badge, not a thesis line
-    assert "so i think" in w["thesis"] and ("following" in w["thesis"] or "quantum" in w["thesis"])
+    assert "chatter on x" not in w["thesis"] and "so i think" not in w["thesis"]
     assert "per the X post" not in w["thesis"]
     assert w["thesis_lines"] and 1 <= len(w["thesis_lines"]) <= 3 and all("vamp of" not in x.lower() for x in w["thesis_lines"])
     assert w["thesis"] == " ".join(w["thesis_lines"])
@@ -294,11 +295,12 @@ def test_live_junk_topics_and_promo_catalysts_are_dropped():
     def lines(name, sym, text, handle):
         return writeup.compose(name, sym, None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": text, "handle": handle}})["thesis_lines"]
     hood = lines("Bitcoiner", "BITCOINER", "Sat The Cat leads Robinhood Chain’s 24h gainers, with Bitcoiner in second. Both pools are less than a day old.", "HoodFyn")
-    assert hood[0].startswith("there's chatter on x about robinhood") and "leads " not in hood[0] and " chain play" not in hood[0]
-    none = ["no clear story on x yet, it's just trading on momentum."]
-    assert lines("Sat", "SAT", "@DeltaXtc Good morning sir Megz  Sat the cat? Millions by the end of the day", "jerryguy00") == none
-    assert lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors") == none                                      # never a vamp word
-    assert lines("BackPay", "BackPay", "I just joined the queue to claim $BACKPAY My spot in the queue: #21,400 Get paid for your X activity", "Lfuadbr") == none
+    assert "chatter on x" not in " ".join(hood) and all("so i think" not in x for x in hood)
+    # a real linked post is cited; we never invent a keyword story, even from a weak or promo post
+    assert lines("Sat", "SAT", "@DeltaXtc Good morning sir Megz  Sat the cat? Millions by the end of the day", "jerryguy00") == ["@jerryguy00 posted about it on x."]
+    assert lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors") == ["@jup_enjoyoors posted about it on x."]
+    assert "vamp" not in " ".join(lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors"))
+    assert lines("BackPay", "BackPay", "I just joined the queue to claim $BACKPAY My spot in the queue: #21,400 Get paid for your X activity", "Lfuadbr") == ["@Lfuadbr posted about it on x."]
     promo = lines("QRL", "QRL", "Quantum-resistant since 2018. The world’s most secure and awesome digital asset storage for everyone entirely free.", "Atlantis_Ex")
     assert all("awesome" not in x and "free" not in x for x in promo) and not any(x.startswith("most importantly") for x in promo)
     stub = lines("Cat", "CAT", "In Thailand, a cat bit police officers and was booked as a known delinquent complete with a full", "Rainmaker1973")
@@ -315,8 +317,9 @@ def test_topic_skips_profanity_and_filler_words():
     def lines(name, sym, text, handle):
         return writeup.compose(name, sym, None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": text, "handle": handle}})["thesis_lines"]
     g = lines("Gemma", "GEMMA", "Okay holy fuck read 4chan now has an AI mascot girl, Gemma-Chan Shes blowing up rn with hacked posts etc, LOOK", "fearonchain")
-    assert g[0] == "there's chatter on x about ai mascot girl, so i think $GEMMA could run as an ai mascot girl play." and "fuck" not in " ".join(g)
-    assert lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt") == ["no clear story on x yet, it's just trading on momentum."]
+    assert "chatter on x" not in " ".join(g) and "fuck" not in " ".join(g) and "so i think" not in " ".join(g)
+    assert lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt") == ["@creamyxbt posted about it on x."]
+    assert all("dies if" not in x for x in lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt"))
 
 
 def test_thesis_lines_split_context_signs_and_catalyst():
@@ -325,17 +328,35 @@ def test_thesis_lines_split_context_signs_and_catalyst():
     w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING",
                         {"role": "vamp", "og": {"symbol": "OGX", "cap": 7700}}, [], {}, ev)
     lines = w["thesis_lines"]
-    assert len(lines) == 3
-    assert lines[0] == "there's chatter on x about quantum resistant encryption, so i think $PQC could run as a quantum resistant encryption play."
-    assert lines[1] == "there's signs of real buying, 156 buys vs 100 sells in the last hour."
-    assert lines[2] == "most importantly, @WatcherGuru posted about quantum-resistant encryption."
+    assert len(lines) == 2
+    assert lines[0] == "there's signs of real buying, 156 buys vs 100 sells in the last hour."
+    assert lines[1] == "@WatcherGuru posted about it on x."
+    assert all("chatter on x" not in x and "so i think" not in x and "most importantly" not in x for x in lines)
     assert all("vamp of" not in x.lower() and "check the ca" not in x.lower() for x in lines)
     assert "vamp of" not in w["thesis"] and "vamp of" not in w["thesis_short"]
-    # the coin's own X account is never the catalyst (and with nothing else on X there is no story)
+    # the coin's own X account is never cited; buying is still real data
     own = writeup.compose("Post-Quantum Cat", "PQC", None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": CAT, "handle": "pqccat"}})
-    assert own["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."]
+    assert own["thesis_lines"] == ["there's signs of real buying, 156 buys vs 100 sells in the last hour."]
+    assert "@pqccat" not in " ".join(own["thesis_lines"])
     none = writeup.compose("X", "X", None, {}, None, None, "THIN", None, [], {}, {})
     assert none["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."] and none["thesis"] == none["thesis_lines"][0]
+
+
+
+def test_template_fallback_is_real_data_only_never_chatter_story():
+    ev = {"x_watch": {"catalysts": [{"handle": "elonmusk", "text": "We need quantum security now."}], "mentions": []}}
+    t = {"buys_h1": 80, "sells_h1": 40}
+    w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "attention"}, t, None, None, "EMERGING", None, [], {}, ev)
+    assert w["thesis_lines"] == [
+        "there's signs of real buying, 80 buys vs 40 sells in the last hour.",
+        "@elonmusk posted about it on x.",
+    ]
+    blob = " ".join(w["thesis_lines"])
+    assert "chatter on x" not in blob and "so i think" not in blob and "attention play" not in blob
+    # no post, no buying: honest line. a keyword/meta is not a story.
+    none = writeup.compose("QBTC", "QBTC", {"kw": "attention"}, {}, None, None, "THIN", None, [], {}, {})
+    assert none["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."]
+    assert "chatter on x" not in none["thesis"]
 
 
 def test_more_payload_lists_evidence_wallets_and_notes_but_not_the_vamp():

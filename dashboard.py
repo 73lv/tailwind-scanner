@@ -369,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "too many items", "max_posts": xwatch.MAX_POSTS, "max_candidates": xwatch.MAX_CANDIDATES, "max_theses": xwatch.MAX_THESES}, 413)
         store = Store(self.server.db_path)
         try:
-            out = xwatch.ingest(store.db, posts, cands, theses=theses)
+            out = xwatch.ingest(store.db, posts, cands, theses=theses, path=xwatch.mirror_path(self.server.db_path))
             if (out.get("candidates") or {}).get("new"):
                 xwatch.kick_discover(self.server.db_path, cap=min(15, xwatch.MAX_CANDIDATES))
             return self._json(out)
@@ -502,6 +502,14 @@ def main(argv=None):
                 print(f"[calls] restored {n} group subscriber(s) from the mirror file", flush=True)
         except Exception as e:
             print(f"[calls] mirror not loaded: {type(e).__name__}", flush=True)
+        try:
+            st = Store(path)
+            xw = xwatch.load_mirror(st.db, xwatch.mirror_path(path))
+            st.db.close()
+            if any(xw.values()):
+                print(f"[xwatch] restored mirror theses={xw['theses']} posts={xw['posts']} candidates={xw['candidates']} calls={xw['calls']}", flush=True)
+        except Exception as e:
+            print(f"[xwatch] mirror not loaded: {type(e).__name__}", flush=True)
         pub = (os.environ.get("PUBLIC_URL") or "").strip()
         if pub.startswith("https://") and callsbot.webhook_secret():
             ok = callsbot.set_webhook(pub)

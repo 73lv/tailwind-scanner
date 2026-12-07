@@ -145,10 +145,10 @@ def test_fresh_catalyst_with_a_second_source_is_strong_and_quotes_real_text():
     assert "Watcher Guru" not in a["catalyst"] and "quantum-resistant encryption" in a["catalyst"] and "JUST IN" not in a["catalyst"]     # the poster is a source link, not a 'driver'
     assert a["catalyst"].startswith("Post-Quantum Cat rides “Top AI & tech companies") and not any(w in a["catalyst"] for w in ("ago", "Why now", "meme coin"))
     assert a["story"][0] == a["writeup"]["thesis"] == a["writeup"]["narrative"]
-    assert "so i think $PQC" in a["writeup"]["thesis"] and ("quantum-resistant encryption" in a["writeup"]["thesis"] or "quantum" in a["writeup"]["thesis"])
+    assert "chatter on x" not in a["writeup"]["thesis"] and "so i think $PQC" not in a["writeup"]["thesis"]
     assert "survives Q-day" not in a["writeup"]["thesis"]                                  # website tagline is never the story
     assert any("Watcher Guru" in s["label"] for s in a["sources"] if s["kind"] == "post")
-    assert 1 <= len(a["story"]) <= 2 and "quantum-resistant encryption" in a["story"][0]
+    assert 1 <= len(a["story"]) <= 2 and "chatter on x" not in " ".join(a["story"]) and "so i think" not in " ".join(a["story"])
     kinds = [s["kind"] for s in a["sources"]]
     assert "post" in kinds and "news" in kinds and all(s["url"] for s in a["sources"] if s["kind"] in ("post", "news"))
     assert "pqc.example.org" in " ".join(s["url"] or "" for s in a["sources"]) and a["points"] >= 50
@@ -178,7 +178,7 @@ def test_narrative_is_in_our_own_words_and_never_pastes_a_token_page_or_site_des
     text = " ".join(a["story"] + [a["writeup"]["thesis"], a["writeup"]["lead"] or "", a["thesis"]["play"]] + a["thesis"]["why"] + a["thesis"]["next"] + a["thesis"]["kills"])
     for bad in ("Winternitz", "Quantum safe memes", "Token page", "token page", "Website:", "According to", "site says", "page says", "survives Q-day"):
         assert bad not in text, bad
-    assert "so i think $PQC" in a["writeup"]["thesis"] and ("quantum-resistant encryption" in a["writeup"]["thesis"] or "quantum" in a["writeup"]["thesis"]) and "meme coin" not in text
+    assert "chatter on x" not in a["writeup"]["thesis"] and "so i think $PQC" not in a["writeup"]["thesis"]
     assert a["thesis"]["play"].startswith("$PQC is the play on it")
     assert [s["kind"] for s in a["sources"]].count("profile") == 1 and all(s["title"] != desc for s in a["sources"])      # descriptions are evidence only
 
@@ -256,7 +256,10 @@ def test_dashboard_lists_stories_first_and_keeps_no_story_coins_for_the_toggle()
         st = seeded(d)
         o0 = overview(st, d)
         s0 = o0["signals"][0]
-        assert s0["card"]["strength"] == "NONE" and s0["card"]["lore"]["story"][0].startswith("no clear story on x yet") and o0["story"]["counts"]["NONE"] == 1
+        assert s0["card"]["strength"] == "NONE" and o0["story"]["counts"]["NONE"] == 1
+        st0 = s0["card"]["lore"]["story"][0]
+        assert "chatter on x" not in st0 and "so i think" not in st0
+        assert st0.startswith("no clear story on x yet") or st0.startswith("there's signs of real buying") or "posted about it on x." in st0
         assert not s0["card"]["hot"]
         rec, _ = gathered()
         rec["token"] = "T" * 32
@@ -282,12 +285,12 @@ def test_telegram_alert_shows_the_narrative_the_play_and_clickable_sources():
     card = alerts.make_card(v)
     m = alerts.telegram_message(card, "new_cross")
     L = m["text"].split("\n")
-    assert "so i think $PQC" in L[1] and "<b>Lead:</b>" not in m["text"] and "<b>Thesis:</b>" not in m["text"]
+    assert "chatter on x" not in L[1] and "so i think $PQC" not in L[1] and "<b>Lead:</b>" not in m["text"] and "<b>Thesis:</b>" not in m["text"]
     assert "survives Q-day" not in m["text"] and "Watcher Guru" not in m["text"] and "Why now" not in m["text"] and "meme coin" not in m["text"]
     assert "</b> · ⏱ 9h · " in L[0] and "-old" not in m["text"] and not L[1].startswith("Early")
     assert "Conviction is medium" not in m["text"] and "dies if" not in m["text"] and "holds" not in m["text"].lower()
     t = m["text"]
-    assert "<code>" in t and t.index("so i think") < t.index("<code>")
+    assert "<code>" in t
     assert "Token page" not in t and "📈" not in t and "☠️" not in t
     first = m["buttons"][-1]                                                                           # the sources are the last button row
     assert m["buttons"][0][0]["text"] == "Chart" and first[0]["url"] == TURL and first[0]["text"].startswith("𝕏") and all(b["url"].startswith("http") for b in first)

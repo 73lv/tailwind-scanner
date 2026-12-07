@@ -170,7 +170,7 @@ def test_the_narrative_shows_trends_press_and_pump_fun_and_the_rating_cites_them
     lv = assess(conf=conf, comps=meta_comps())
     n = lv["writeup"]["thesis"]
     # Trends / press / pump.fun stay in the rating and sources; they are not pasted as the story
-    assert "so i think $PQC" in n
+    assert "chatter on x" not in n and "so i think $PQC" not in n
     assert "Google searches" not in n and "covering “quantum”" not in n
     assert "Live-streaming on pump.fun" not in n and "Telegram" not in n
     why = " | ".join(lv["parts"])
@@ -207,7 +207,7 @@ def test_punchy_slogans_only_and_never_a_pasted_description():
     same = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "Post-Quantum Cat", "description": "The Post-Quantum Cat"}]})["writeup"]["thesis"]
     assert "“The Post-Quantum Cat”" not in same and "The Post-Quantum Cat" not in same
     d = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "x", "description": long_desc}]})["writeup"]["thesis"]
-    assert "first-of-its-kind" not in d and "quantum-resistant encryption" in d                         # still uses the cited X post
+    assert "first-of-its-kind" not in d and "chatter on x" not in d and ("posted about it on x." in d or "no clear story on x yet" in d or "signs of real buying" in d)
 
 
 def test_a_year_is_not_a_ticker():

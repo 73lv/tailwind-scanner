@@ -3,14 +3,15 @@
 The thesis is built ONLY from X information: the posts the xwatch feed ingested for the coin, X-search candidate posts
 tied to it, and the post its own X link cites. Website text, token-page descriptions, news and CoinGecko categories are never an input.
 
-  thesis_lines  up to 3 lowercase lines, Adam's BTC-sample shape:
-    1. '<what is happening on x>, so i think $TICKER <could run / has room> as <a|an> <topic> play.'
-    2. 'there's signs of real buying, N buys vs M sells in the last hour.'   only when buys >= 1.15x sells
-    3. 'most importantly, @handle posted about <what the post says>.'       dropped when the post cannot be paraphrased; the coin's own account is skipped
-  No relevant X post: one honest line, 'no clear story on x yet, it's just trading on momentum.'  A meta is never invented.
-  thesis        the lines joined; thesis_short the first clause up to the 'so i think' opportunity (<=110 chars); lead is always empty.
+  thesis_lines  the template fallback (used when there is no handwritten thesis). Never a keyword-meta
+    "there's chatter on x about <keyword>" / "so i think $TICKER could run as a <topic> play" line.
+    Only real-data lines:
+    - if buys clearly exceed sells: "there's signs of real buying, N buys vs M sells in the last hour."
+    - if a real non-own-account X post is linked to the coin: "@handle posted about it on x."
+    - otherwise: "no clear story on x yet, it's just trading on momentum."
+  A handwritten thesis (ingest, thesis_source=written) overrides this. The UI still prefixes line 1 with 'thesis:'.
+  thesis        the lines joined; thesis_short the first line, clipped; lead is always empty.
 
-The topic is a readable phrase taken from what the posts are about ('quantum security'), never a single junk word ('viral', 'views', 'boxes', 'version').
 No labels, no 'holds if', no 'dies if', no vamp mention (the card shows the vamp badge), no timestamps, no age, no invented numbers.
 """
 from __future__ import annotations
@@ -688,19 +689,17 @@ def paraphrase(text: str, topic_words: set[str], name: str | None = None, sym: s
 
 def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
                  confirmed: bool, fresh_post: bool, vm: dict, peers: list[dict], kill_levels: dict, ev: dict | None = None) -> list[str]:
-    """Up to 3 lowercase lines in Adam's thesis style, built only from the coin's X posts (meta / tagline / website / news are not inputs).
+    """Template fallback only: real-data lines, never a keyword-meta chatter story. A handwritten thesis overrides this later.
 
-    1. '<what is happening on x>, so i think $TICKER <could run|has room> as <a|an> <topic> play.'
-    2. 'there's signs of real buying, N buys vs M sells in the last hour.'   (buys >= 1.15x sells, or smart wallets)
-    3. 'most importantly, @handle posted about <what the post says>.'      (dropped when it cannot be restated; the coin's own account is skipped)
-    No relevant X post, or no clear subject in them: one honest line. The vamp is a card badge, never a thesis line."""
+    If buys clearly exceed sells: "there's signs of real buying, N buys vs M sells in the last hour."
+    If a real non-own-account X post is linked: "@handle posted about it on x."
+    Otherwise: "no clear story on x yet, it's just trading on momentum."
+    The vamp is a card badge, never a thesis line."""
     ev = ev or {}
     posts = x_posts(ev)
-    tick = f"${(sym or '').strip()}" if (sym or "").strip() else (name or "this token")
     own = _own_words(name, sym)
     own_handles = ev.get("own_handles") or []
-    others = [q for q in posts if not _is_own(q["handle"], own, own_handles, sym)]
-    topic, tw = topic_of(others, name, sym, own_handles)        # the coin's own account talking about itself is not a subject
+    others = [q for q in posts if q.get("handle") and not _is_own(q["handle"], own, own_handles, sym)]
 
     def tidy(line: str) -> str:
         out = _lc_keep(line, [])
@@ -710,23 +709,40 @@ def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t:
             out = re.sub(r"\s{2,}", " ", _BANNED.sub("", out)).strip()
         return _trim(out, 220)
 
-    if not others or not topic:
-        return [HONEST_LINE]
-    handles = {q["handle"].lower() for q in others if q["handle"] and tw & set(re.findall(r"[a-z]+", _post_clean(q["text"]).lower().replace("'s", "")))}
-    ctx = f"{len(handles)} accounts on x are talking about {topic}" if len(handles) >= 2 else f"there's chatter on x about {topic}"
-    verb = _verb(t or {}, strength)
-    lines = [f"{ctx}, so i think {tick} {verb} as {_art(topic)} {topic} play."]
-    signs = _signs(t or {}, dex)
+    lines = []
+    signs = _buying_counts(t or {}, dex)
     if signs:
         lines.append(signs if signs.endswith(".") else signs + ".")
     for q in others:
-        if not q["handle"]:
-            continue
-        para = paraphrase(q["text"], tw, name, sym, topic)
-        if para:
-            lines.append(f"most importantly, @{q['handle']} posted about {para}.")
+        handle = (q.get("handle") or "").lstrip("@")
+        if handle:
+            lines.append(f"@{handle} posted about it on x.")
             break
+    if not lines:
+        return [HONEST_LINE]
     return [x for x in (tidy(x) for x in lines) if x][:3]
+
+
+def _buying_counts(t: dict | None, dex: dict | None = None) -> str | None:
+    """'there's signs of real buying, N buys vs M sells in the last hour.' when buys clearly exceed sells. None otherwise."""
+    t, dex = t or {}, dex or {}
+    buys = t.get("buys_h1")
+    sells = t.get("sells_h1")
+    if buys is None:
+        tx = (dex.get("txns") or {})
+        buys, sells = tx.get("buys"), tx.get("sells")
+    try:
+        buys = int(buys) if buys is not None else None
+        sells = int(sells) if sells is not None else None
+    except (TypeError, ValueError):
+        return None
+    if buys is None or sells is None or sells < 0 or buys <= 0:
+        return None
+    if sells == 0 and buys >= 4:
+        return f"there's signs of real buying, {buys} buys vs {sells} sells in the last hour"
+    if sells > 0 and buys >= sells * 1.15:
+        return f"there's signs of real buying, {buys} buys vs {sells} sells in the last hour"
+    return None
 
 
 def thesis(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
