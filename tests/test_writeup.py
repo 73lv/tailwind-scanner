@@ -320,6 +320,8 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     assert "toggleShowMore" in html and "wireShowMore" in html
     assert "tierchips" not in html and "ST-EMERGING" not in html and "Why the story is rated" not in html
     assert "getTiers" not in html and "badge ST-" not in html
+    assert 'id="themes"' in html and "Last scans" in html and "function cardSrcs" in html
+    assert "🌱 Early" not in html
 
 
 

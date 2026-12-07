@@ -43,7 +43,7 @@ input{background:var(--panel);border:1px solid var(--line);color:var(--txt);bord
 main{padding:6px 0 30px}
 /* coin list: CoinGecko-style rows */
 .list{margin-top:8px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel);box-shadow:var(--shadow)}
-.lh,.coin{display:grid;grid-template-columns:30px 26px minmax(0,1.7fr) 100px 72px 84px 90px;gap:10px;align-items:center}
+.lh,.coin{display:grid;grid-template-columns:30px 26px minmax(0,1.7fr) 100px 72px 84px 84px 90px 150px;gap:10px;align-items:center}
 .lh{padding:9px 16px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--mut);background:var(--panel2);border-bottom:1px solid var(--line);text-transform:uppercase}
 .lh .r,.coin .n{text-align:right}
 .coin{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
@@ -140,7 +140,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}.tt 
 footer{border-top:1px solid var(--line);margin-top:10px;padding:18px 24px 26px;display:flex;gap:16px;font-size:13px;color:var(--mut);flex-wrap:wrap;align-items:center;background:var(--panel2)}
 footer a{color:var(--txt);font-weight:600;cursor:pointer}
 .cgbadge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 12px;font-weight:600;color:var(--txt)}.cgbadge i{width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block}
-@media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 66px 88px}.coin .line,.coin .nar,.coin .c3{grid-column:2/-1}}
+@media(max-width:860px){.lh .hm,.coin .hm{display:none}.lh,.coin{grid-template-columns:26px minmax(130px,1fr) 84px 66px 88px}.coin .line,.coin .nar,.coin .showmore,.coin .morebox,.coin .srcs,.coin .c3,.coin .bd{grid-column:2/-1;justify-content:flex-start}.coin .bd{order:5}}
 @media(max-width:600px){#chips{flex-wrap:wrap;overflow:visible}#chips select{max-width:100%}.wrap{padding:0 12px}header{padding:10px 14px}#headline{flex-basis:100%;order:9;font-size:13.5px}.nmx{max-width:120px}.pt{grid-template-columns:1fr 1fr}footer{padding:14px}.nums b{font-size:15px}.nums div{padding:5px 8px}.lh .hm2,.coin .hm2{display:none}.lh,.coin{grid-template-columns:24px minmax(110px,1fr) 62px 82px;gap:8px;padding-left:12px;padding-right:12px}.hbtn{padding:5px 11px}}
 </style>
 </head>
@@ -153,6 +153,7 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
   <button class="hbtn g" id="alertbtn" onclick="openSheet('getalerts')">🔔 Get alerts</button>
 </header>
 <div class="wrap">
+  <div class="themes" id="themes" style="display:none"></div>
   <div class="chips" id="chips"></div>
   <div class="mut" id="capnote" style="font-size:12px;padding:0 2px 2px"></div>
   <main id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
@@ -231,7 +232,7 @@ async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}ca
 async function loadAlerts(){try{ALR=await (await fetch("/api/alerts?limit=40")).json();}catch(e){ALR={error:true,alerts:[]}}if(S.v==="alerts")drawSheet()}
 
 /* ---------- header, themes strip, chips ---------- */
-function draw(){drawHeader();drawChips();drawView()}
+function draw(){drawHeader();drawThemes();drawChips();drawView()}
 function drawHeader(){const d=DATA;if(!d||d.empty||d.error){$("#headline").textContent=d&&d.empty?"Warming up: the first scan is running.":"Could not load data.";return}
   $("#wdot").className="dot"+(d.watcher.running?" on":"");$("#wdot").title=d.watcher.running?"Live: scanning every few minutes":"Watcher stopped";
   const tm=d.top_meta,tmL=tm?`<div style="font-weight:500;font-size:12.5px;margin-top:2px">🔥 Top narrative right now: <b>${esc(tm.name)}</b> · ${tm.n} coins · lead ${esc(tm.lead.symbol||"")}${tm.lead.cap?" "+esc(fmtc(tm.lead.cap))+" mcap":""}${tm.lead.vol_h1?", "+esc(fmtc(tm.lead.vol_h1))+" 1h volume":""}${tm.lead.liq?", "+esc(fmtc(tm.lead.liq))+" liquidity":""}</div>`:"";$("#headline").innerHTML=esc((d.headline||{}).text||"")+tmL;$("#headline").className="";
@@ -275,7 +276,7 @@ function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
   const seen=new Set();l=l.filter(s=>!seen.has(s.ca)&&seen.add(s.ca));
   return l.sort((a,b)=>c==="new"?a.age_h-b.age_h:b.card.rank-a.card.rank)}
 const realTheme=t=>t&&!/^other|unthemed/i.test(t)?t:"";
-const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coin</span><span class="r hm2">Price</span><span class="r">1h</span><span class="r">Mcap</span><span class="r hm">Liquidity</span></div>`;
+const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coin</span><span class="r hm2">Price</span><span class="r">1h</span><span class="r">Mcap</span><span class="r hm">Liquidity</span><span class="r hm">Last scans</span><span class="r hm">Signal</span></div>`;
 function clipStory(t,n){t=String(t||"").replace(/\s+/g," ").trim();if(t.length<=n)return t;return t.slice(0,n-1).replace(/\s+\S*$/,"").replace(/[,;:.…]+$/,"")+"…"}
 function sentences(t,n){t=String(t||"").trim();if(!t)return "";const p=t.match(/[^.!?]+[.!?]+(?:["”']\s|\s|$)|[^.!?]+$/g)||[t];return p.slice(0,n).join(" ").replace(/\s+/g," ").trim()}
 function thesisText(k){k=k||{};const w=(k.lore&&k.lore.writeup)||k.writeup||{};return (w.thesis||k.thesis||(k.lore&&k.lore.thesis)||k.lore&&k.lore.first||k.line||"").toString().replace(/^Thesis:\s*/i,"")}
@@ -298,15 +299,24 @@ function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font
 const SRCICON={og:"↩ ",post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
 const srcShort=x=>({post:"post by "+((x.label.match(/\(@([^)]+)\)/)||[])[1]?"@"+x.label.match(/\(@([^)]+)\)/)[1]:"X"),site:"website"}[x.kind]||x.label.replace(/ \(.*\)$/,""));
 const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(x.label+": "+x.title)}" onclick="event.stopPropagation()">${SRCICON[x.kind]||"🔗 "}${esc(srcShort(x))} ↗</a>`;
-function coinCard(s,i){const k=s.card;
+function cardSrcs(s){const k=s.card||{},seen=new Set(),out=[];
+  const add=x=>{const u=safeUrl(x&&x.url);if(!u||seen.has(u))return;seen.add(u);out.push({...x,url:u})};
+  ((k.lore||{}).sources||[]).forEach(add);
+  const p=k.profile||{};
+  (p.websites||[]).forEach(u=>add({kind:"site",label:"Website",title:u,url:u}));
+  if(p.twitter)add({kind:"link",label:"X account",title:"@"+p.twitter,url:"https://x.com/"+encodeURIComponent(p.twitter)});
+  return out.slice(0,5)}
+function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0,srcs=cardSrcs(s);
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
    <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${smartB(s.card.smart)}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
-   <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div>
+   <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
+   <div class="bd"><span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
    <div class="nar">${thesisLines(k).map(l=>esc(l)).join("<br>")}</div>
    <button type="button" class="showmore" data-extra="${(s.card&&s.card.more&&s.card.more.has)?"1":"0"}" aria-expanded="false" hidden onclick="event.stopPropagation();toggleShowMore(this)">Show more</button><div class="morebox" hidden>${moreHtml((s.card||{}).more)}</div>
-   <div class="c3">${caShort(s.ca)}</div></div>`}
+   ${srcs.length?`<div class="srcs">${srcs.map(srcChip).join("")}</div>`:""}
+   <div class="c3">${caShort(s.ca)}${th?`<span class="tag">${esc(th)}</span>`:""}${k.stage?`<span class="tag">${esc(k.stage)}</span>`:""}</div></div>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
   if(d.error){v.innerHTML=`<div class="empty">Could not load data. Retrying…</div>`;return}

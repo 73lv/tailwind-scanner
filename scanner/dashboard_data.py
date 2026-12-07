@@ -113,6 +113,16 @@ def _lore_row(lv: dict) -> dict:
             "meta": ((lv.get("wu_args") or {}).get("meta") or {}).get("kw"), "evidence_hits": ((lv.get("evidence_theme") or {}).get("hits") or [])[:6]}
 
 
+
+def _profile_links(th: dict) -> dict:
+    """Website and X handle from the same thesis.profile the detail panel uses (profLinks)."""
+    prof = (th or {}).get("profile") or {}
+    sites = [w for w in (prof.get("websites") or []) if isinstance(w, str) and w.lower().startswith(("http://", "https://"))][:2]
+    tw = prof.get("twitter")
+    tw = tw.strip().lstrip("@") if isinstance(tw, str) and tw.strip() else None
+    return {"websites": sites, "twitter": tw or None}
+
+
 def _story(store, tv, allnarr, sid, now, conf):
     tv = {**tv, "scan_id": sid, "confirmation": conf}
     prim = narrative_view(tv, allnarr)["primary"]
@@ -221,6 +231,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["card"] = plain.card_fields(s, st_, th["conviction"])        # plain-English fields for the card UI (the codes above are unchanged)
         s["card"]["lore"] = _lore_row(lv)
         s["card"]["smart"] = smartwallets.card_view(s["smart"])
+        s["card"]["profile"] = _profile_links(th)
         rec = store.lore_get(s["token"]) or {}
         filt.stamp(s, rug=rec.get("rug") if isinstance(rec, dict) else None)
         s["card"]["more"] = wu_mod.more_payload((s["card"]["lore"] or {}).get("sources"), s.get("smart"), s.get("junk_reasons"))
@@ -338,6 +349,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     card = plain.card_fields({**tv, "lore_view": lv}, nv_, th_["conviction"])
     card["junk"], card["junk_reasons"], card["hidden"] = tv["junk"], list(tv["junk_reasons"]), tv["junk"]
     card["smart"] = smartwallets.card_view(tv.get("smart"))
+    card["profile"] = _profile_links(th_)
     card["more"] = wu_mod.more_payload((lv.get("sources") or []), tv.get("smart"), tv.get("junk_reasons"))
     return {"token": token, "ca": token, "pool": r[1], "symbol": r[2], "name": r[3], "score": r[4], "stage": r[5], "liq": r[6],
             "vol_h1": r[7], "price": r[8], "flags": flags, "age_h": r[11], "cap_usd": cap_v, "cap_kind": cap_k, "cap_status": tv["cap_status"], "cap_tier": tv["cap_tier"], "image": d.get("image"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "hint": tv.get("hint"),
