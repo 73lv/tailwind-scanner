@@ -95,9 +95,13 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/overview":
                 store = Store(self.server.db_path)
                 try:
+                    raw_all = (q.get("show_all", [None])[0])
+                    # default includes junk (flagged) so the UI Show all toggle can reveal them; ?show_all=0 returns the clean list only
+                    show_all = True if raw_all is None else (raw_all or "").strip().lower() not in ("0", "false", "no", "off")
                     return self._json(overview(store, DATA, lookback=int(q.get("lookback", ["30"])[0]),
                                                top=min(int(q.get("top", ["25"])[0]), 120),
-                                               tiers=mcap.parse_tiers(q.get("tiers", ["low"])[0])))
+                                               tiers=mcap.parse_tiers(q.get("tiers", ["low"])[0]),
+                                               show_all=show_all))
                 finally:
                     store.db.close()
             m = re.fullmatch(r"/api/token/([A-Za-z0-9]{20,60})", u.path)

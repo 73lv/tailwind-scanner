@@ -19,6 +19,7 @@ from .jupiter import swap_link
 from . import plain
 from . import lore
 from . import mcap as mc
+from . import filter as filt
 
 DISCLAIMER = "Not financial advice. Paper trade first."
 ATTRIB = "Data by CoinGecko API"
@@ -559,8 +560,11 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
     by_token = {r["token"]: r for r in rows}
     cands = []
     for r in sorted(rows, key=lambda r: -(r["sig"]["score"] + lore.RANK_BOOST.get(r.get("narr_strength") or "", 0.0))):      # best story first
-        if r.get("narr_strength") == "NONE":        # no clear story found: never worth a ping
-            out["skipped_nostory"] = out.get("skipped_nostory", 0) + 1
+        filt.apply(r, rug=filt.rug_from(r))
+        if r.get("junk"):                           # junk coins (no story, thin liq, bundled/insiders, mint/freeze, concentrated holders) never alert
+            out["skipped_junk"] = out.get("skipped_junk", 0) + 1
+            if r.get("narr_strength") == "NONE" or filt.REASON_NO_STORY in (r.get("junk_reasons") or []):
+                out["skipped_nostory"] = out.get("skipped_nostory", 0) + 1
             continue
         rt = r.get("cap_tier") or ("low" if "cap_status" not in r else None)
         if rt not in tiers_on:                      # alerts only for tiers somebody wants (default Low cap); unknown market cap never alerts
