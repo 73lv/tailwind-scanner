@@ -275,6 +275,15 @@ def test_og_note_lists_each_vamp_ticker_once():
     assert writeup._copy_note("X", {**vm, "copies": [{"symbol": "ABC"}]}, []) == "It is the OG: the vamp $ABC came after it, so use only this CA."
 
 
+def test_topic_skips_profanity_and_filler_words():
+    t = {"buys_h1": 10, "sells_h1": 10}
+    def lines(name, sym, text, handle):
+        return writeup.compose(name, sym, None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": text, "handle": handle}})["thesis_lines"]
+    g = lines("Gemma", "GEMMA", "Okay holy fuck read 4chan now has an AI mascot girl, Gemma-Chan Shes blowing up rn with hacked posts etc, LOOK", "fearonchain")
+    assert g[0] == "there's chatter on x about ai mascot girl, so i think $GEMMA could run as an ai mascot girl play." and "fuck" not in " ".join(g)
+    assert lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt") == ["no clear story on x yet, it's just trading on momentum."]
+
+
 def test_thesis_lines_split_context_signs_and_catalyst():
     ev = {"post": {"text": CAT, "handle": "WatcherGuru"}}
     t = {"buys_h1": 156, "sells_h1": 100, "vol_h1": 198000.0}

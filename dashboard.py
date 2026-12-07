@@ -19,7 +19,7 @@ from scanner.paper import Ledger
 from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch
 
 _OV_CACHE: dict = {}                                              # /api/overview answers by query string, kept for _OV_TTL seconds (cleared on every X ingest)
-_OV_TTL = float(os.environ.get("TAILWIND_OVERVIEW_CACHE_S", "45") or 0)
+_OV_TTL = float(os.environ.get("TAILWIND_OVERVIEW_CACHE_S", "120") or 0)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")

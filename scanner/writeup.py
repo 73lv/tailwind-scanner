@@ -42,6 +42,7 @@ JUNK_META = set("""viral views view boxes box version versions meta metas coin c
  think thinks thought feel feels felt know knows knew seen sees show shows showing showed time feeling vibes vibe energy mood move moves moving ready keep keeps kept stay stays
  such same each both many much more most less least lots lot bunch plenty around across along through within without between against during while until since because though although
  whole entire total totally absolutely completely definitely seriously clearly obviously simply just only even still yet already
+ holy fuck fucking fucked shit shitty damn hell okay ok wtf omg lol lmao bro dude man read reads reading symbol symbols name names word words rn nobody somehow literally everything anything nothing
  running runs ran play plays played playing work works worked working start starts started starting end ends ended ending open opens opened opening close closes closed closing
  happen happens happened happening things thing something nothing anything everything someone anyone everyone""".split())
 
