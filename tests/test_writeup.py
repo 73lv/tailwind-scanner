@@ -316,10 +316,10 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     assert "getTiers" not in html and "badge ST-" not in html
     assert 'id="themes"' in html and "Last scans" in html and "function cardSrcs" in html
     assert "🌱 Early" not in html
-    # chips: Hot now (default), New, Watchlist; no All, no Confirmed
-    assert 'const CHIPS=[["hot","Hot now"],["new","New"],["watch","☆ Watchlist"]]' in html
-    assert '["all","All"]' not in html and '["confirmed"' not in html and 'chip=h.get("chip")||"hot"' in html
-    assert "HOT_MIN" in html and "HOTFALL" in html and "Show all" in html and "pickTheme" in html
+    # chips: All (default), Hot now, New, Watchlist; no Confirmed
+    assert 'const CHIPS=[["all","All"],["hot","Hot now"],["new","New"],["watch","☆ Watchlist"]]' in html
+    assert '["confirmed"' not in html and 'chip=h.get("chip")||"all"' in html and "HOTFALL" not in html and "HOT_MIN" not in html
+    assert "Show all" in html and "pickTheme" in html
 
 
 

@@ -192,9 +192,9 @@ const flagChips=a=>(a||[]).map(f=>`<span class="fg ${HI.has(f)?"hi":""}">${esc(F
 const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 
 /* ---------- state in the URL hash: #chip=hot&theme=Tech%20%2F%20AI&t=<token>&v=alerts ---------- */
-const CHIPS=[["hot","Hot now"],["new","New"],["watch","☆ Watchlist"]];
-function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"hot";if(!CHIPS.some(c=>c[0]===chip))chip="hot";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v"),p:h.get("p")}}
-function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="hot")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);if(n.v==="shared"&&n.p)h.set("p",n.p);history.replaceState(null,"","#"+h.toString())}
+const CHIPS=[["all","All"],["hot","Hot now"],["new","New"],["watch","☆ Watchlist"]];
+function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v"),p:h.get("p")}}
+function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);if(n.v==="shared"&&n.p)h.set("p",n.p);history.replaceState(null,"","#"+h.toString())}
 let APP={public:false,paper_trading:true}, TG=null;
 function toggleTheme(){const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("tw_theme",n)}catch(e){}$("#themebtn").textContent=n==="dark"?"☀️":"🌙"}
 let S=parseHash(), DATA=null, ROT=null, ALR=null, SHOWN=25, TOPEN=false;
@@ -263,19 +263,17 @@ function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).f
   $("#capnote").textContent=cp.coins?`${cp.shown} coins · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
-const CHIPEMPTY={hot:"No coin has passed the filters in this scan yet. Turn on Show all to see the hidden ones.",
+const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
   new:"No coin is under 6 hours old right now."};
 let SHOWALL=false;try{SHOWALL=localStorage.getItem("tw_showall")==="1"}catch(e){}
 function toggleShowAll(){SHOWALL=!SHOWALL;try{localStorage.setItem("tw_showall",SHOWALL?"1":"0")}catch(e){}drawChips();drawView()}
 function isHidden(s){const c=s.card||{};return !!(s.junk||s.hidden||c.junk||c.hidden||(s.filter&&(s.filter.junk||s.filter.hidden)))}
-let HOTFALL=false;
-const HOT_MIN=3;   /* fewer hot coins than this and "Hot now" falls back to every non-junk coin by momentum, so the default view is never empty */
-function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;HOTFALL=false;
+function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
+  if(c==="hot")l=l.filter(s=>s.card.hot);
+  else if(c==="new")l=l.filter(s=>(s.age_h??99)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
   if(S.theme)l=l.filter(s=>s.theme===S.theme);
-  if(c==="new")l=l.filter(s=>(s.age_h??99)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
   if(!SHOWALL&&c!=="watch")l=l.filter(s=>!isHidden(s)&&(s.card.strength||"")!=="NONE");
   const seen=new Set();l=l.filter(s=>!seen.has(s.ca)&&seen.add(s.ca));
-  if(c==="hot"){const hot=l.filter(s=>s.card.hot);if(hot.length>=HOT_MIN)return hot.sort((a,b)=>b.card.rank-a.card.rank);HOTFALL=true;return l.sort((a,b)=>(b.chg_h1??-1e9)-(a.chg_h1??-1e9)||b.card.rank-a.card.rank)}
   return l.sort((a,b)=>c==="new"?a.age_h-b.age_h:b.card.rank-a.card.rank)}
 const realTheme=t=>t&&!/^other|unthemed/i.test(t)?t:"";
 const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coin</span><span class="r hm2">Price</span><span class="r">1h</span><span class="r">Mcap</span><span class="r hm">Liquidity</span><span class="r hm">Last scans</span><span class="r hm">Signal</span></div>`;
@@ -326,7 +324,7 @@ function drawView(){const v=$("#view"),d=DATA;
   if(d.empty){v.innerHTML=`<div class="empty"><div style="font-size:30px">⏳</div>The first scan is running. This page fills in by itself in a minute or two.</div>`;return}
   const l=filtered();let h="";
   if(!l.length){h=`<div class="empty">${S.chip==="watch"?`<div style="font-size:30px">☆</div>${Object.keys(WL()).length?"None of your starred coins are on the latest scan.":"Your watchlist is empty. Tap the ☆ on a coin to follow it (saved in this browser only)."}`:esc(CHIPEMPTY[S.chip]||"Nothing matches.")}${S.theme?`<br><br><button class="btn sec" onclick="pickTheme('')">Show all themes</button>`:""}</div>`}
-  else h=(HOTFALL?`<div class="mut" style="font-size:12.5px;padding:6px 2px">Few coins are hot right now, so this shows every coin that passed the filters, sorted by 1h momentum.</div>`:"")+`<div class="list">${HASH_COLS}${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
+  else h=`<div class="list">${HASH_COLS}${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
   if(S.chip==="watch"){const w=WL(),have=new Set((d.signals||[]).map(s=>s.ca)),off=Object.keys(w).filter(k=>!have.has(k));
     if(off.length)h+=`<h2>Not on the latest scan</h2><div style="display:flex;gap:6px;flex-wrap:wrap">${off.map(k=>`<button class="ch" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <span class="mut" style="font-size:11px">${esc(shortCA(k))}</span></button>`).join("")}</div>`}
   v.innerHTML=h

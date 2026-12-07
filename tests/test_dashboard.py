@@ -98,7 +98,7 @@ def test_http_server_routes_and_no_secrets():
         assert rot["themes"][0]["name"] == "Animal" and rot["lookback_min"] == 30
         al = json.load(urllib.request.urlopen(base + "/api/alerts"))
         assert "config" in al and "alerts" in al and "sample" in al and "TELEGRAM_BOT_TOKEN" not in json.dumps(al)
-        for tag in ('id="chips"', "Hot now", "Watchlist", "HOT_MIN", "Alerts preview", "Paper trades", "Themes", "tw_watch", "All themes", "THEME_LIST", '"Gaming"', '"Politics / Celebrity"', '"Finance / DeFi"', '"Tech / AI"', '"Animal"'):
+        for tag in ('id="chips"', "Hot now", "Watchlist", "Alerts preview", "Paper trades", "Themes", "tw_watch", "All themes", "THEME_LIST", '"Gaming"', '"Politics / Celebrity"', '"Finance / DeFi"', '"Tech / AI"', '"Animal"'):
             assert tag in html, tag
         for gone in ('id="tabs"', 'class="tab"', "#tab=", "viewNarr", "Narrative rotation", 'id="trybar"', "Could not reach:"):
             assert gone not in html, gone
