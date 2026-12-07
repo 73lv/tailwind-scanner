@@ -315,7 +315,8 @@ def is_boost(smart: dict | None) -> bool:
 
 
 def is_dump(smart: dict | None) -> bool:
-    return bool(smart) and smart.get("sellers", 0) >= 1 and smart.get("net", 0) <= 0
+    """Junk only when sellers outnumber holders (an even split is neutral). Sellers already means sold 80%+ of the position."""
+    return bool(smart) and smart.get("sellers", 0) > smart.get("holders", 0)
 
 
 def cached(store, token: str, ttl_min: float = 24 * 60) -> dict | None:

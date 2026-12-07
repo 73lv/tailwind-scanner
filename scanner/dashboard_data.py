@@ -152,6 +152,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
 
     mx, ea = mc.caps()
     lo_max, mid_max = mc.tier_limits()
+    win_lo, win_hi = filt.cap_limits()
     lore_mod.backdrop(store)
     cand, counts, comps = [], {"low": 0, "mid": 0, "high": 0, "unknown": 0, "early": 0, "micro": 0}, []
     for r in db.execute("SELECT token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail "
@@ -239,7 +240,8 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
             "story": {"counts": {**dist, "hidden": filt_counts["hidden"]}, "hidden_default": filt_counts["hidden"], "total": filt_counts["shown"] + filt_counts["hidden"] + filt_counts.get("excluded_n", 0), "with_story": shown_n},
             "filter": filt_counts,
             "cap": {"tiers": list(tiers), "low_max": None if lo_max == float("inf") else lo_max, "mid_max": mid_max, "early": min(ea, lo_max), "low": counts["low"], "mid": counts["mid"],
-                    "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV},
+                    "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV,
+                    "window_min": win_lo, "window_max": win_hi, "window": mc.window_label(win_lo, win_hi)},
             "hints": hn.header(H, sigs), "top_meta": wu_mod.top_meta(comps),
             "headline": plain.headline(sigs, narr), "narratives": narr, "unthemed": unthemed, "signals": sigs, "categories": cats,
             "attribution": "Data by Coingecko API"}

@@ -1,16 +1,23 @@
-"""Market cap helpers. Adam's rule: an early-narrative pick should be under ~$100K market cap (sweet spot under $50K).
+"""Market cap helpers.
 
 Number shown = GeckoTerminal `market_cap_usd`; when that is missing (it usually is for fresh Solana pools) the pool's `fdv_usd`
 is used and labelled "FDV". For pump.fun style coins the whole supply is in circulation, so FDV is about the market cap.
 A coin with neither number gets NO value (never a made-up one): it is shown as "?" and is not treated as under the cap.
 
-TIERS: Low cap ($10K-$100K: the default view; under EARLY_MCAP_USD = $50K also tagged Early), Mid cap ($100K-$500K), High cap (above $500K).
-Coins under MIN_MCAP_USD ($10K) are stored but never listed or alerted. A coin with no number has no tier ('unknown') and is never listed.
+The live list is the window in scanner/filter.py (LOW_CAP_MIN-LOW_CAP_MAX, default $2K-$50K). Coins outside that window are
+dropped entirely. The Low / Mid / High tiers below are only used for counts and optional alerts:
+
+  Low cap: MIN_MCAP_USD to MAX_MCAP_USD (defaults $2K-$100K; under EARLY_MCAP_USD = $50K also tagged Early)
+  Mid cap: MAX_MCAP_USD-TIER_MID_MAX_USD ($100K-$500K)
+  High cap: above $500K
+  micro: under MIN_MCAP_USD (default $2K)
 
 Config (env / .env):  MAX_MCAP_USD=100000   upper end of the Low tier (alias TIER_LOW_MAX_USD); 0 = no cap
                       TIER_MID_MAX_USD=500000   upper end of the Mid tier
-                      MIN_MCAP_USD=10000        floor: smaller coins are stored but not listed / alerted
-                      EARLY_MCAP_USD=50000  under this a coin gets the Early tag and a ranking boost"""
+                      MIN_MCAP_USD=2000         floor: smaller coins are stored but not listed / alerted
+                      EARLY_MCAP_USD=50000  under this a coin gets the Early tag and a ranking boost
+                      LOW_CAP_MIN / LOW_CAP_MAX  live window (see scanner/filter.py)"""
+
 from __future__ import annotations
 import os
 
@@ -39,7 +46,7 @@ def caps(env=None) -> tuple[float, float]:
 
 
 TIERS = ("low", "mid", "high")
-TIER_LABEL = {"low": "Low cap", "mid": "Mid cap", "high": "High cap", "micro": "Under $10K"}
+TIER_LABEL = {"low": "Low cap", "mid": "Mid cap", "high": "High cap", "micro": "Under $2K"}
 DEFAULT_MID = 500_000.0
 DEFAULT_MIN = 2_000.0  # aligned with LOW_CAP_MIN; smaller coins are stored but not listed
 
@@ -60,7 +67,7 @@ def floor(env=None) -> float:
 
 
 def tier(value, env=None) -> str | None:
-    """'low' ($10K-$100K) | 'mid' ($100K-$500K) | 'high' (above) | 'micro' (under the $10K floor); None when unknown (never guessed)."""
+    """'low' (floor-MAX_MCAP_USD) | 'mid' (to TIER_MID_MAX_USD) | 'high' (above) | 'micro' (under the floor); None when unknown (never guessed)."""
     if value is None:
         return None
     if value < floor(env):
@@ -138,6 +145,19 @@ def fmt(v, kind=None) -> str:
         return "?"
     t = f"${v/1e9:.1f}B" if v >= 1e9 else f"${v/1e6:.1f}M" if v >= 1e6 else f"${v/1e3:.0f}K" if v >= 1e4 else f"${v/1e3:.1f}K" if v >= 1e3 else f"${v:.0f}"
     return t
+
+
+def compact_money(v) -> str:
+    """Like fmt, but $2K not $2.0K, for a short range chip."""
+    return fmt(v).replace(".0K", "K").replace(".0M", "M")
+
+
+def window_label(lo=None, hi=None, env=None) -> str:
+    """The live list window as '$2K-$50K' (or the env override)."""
+    if lo is None or hi is None:
+        from . import filter as filt
+        lo, hi = filt.cap_limits(env)
+    return f"{compact_money(lo)}" + "–" + f"{compact_money(hi)}"
 
 
 def label(kind) -> str:

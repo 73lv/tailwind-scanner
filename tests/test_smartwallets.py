@@ -179,7 +179,7 @@ def test_dump_is_junk_and_neutral_is_not():
     dumped = {"buyers": 2, "holders": 0, "sellers": 2, "net": -2, "wallets": []}
     c = filt.classify({**clean, "smart": dumped})
     assert c["junk"] and c["junk_reasons"] == [filt.REASON_SMART_SOLD] == ["smart wallets sold"]
-    assert filt.classify({**clean, "smart": {"buyers": 2, "holders": 1, "sellers": 1, "net": 0}})["junk"]       # an even split is not smart money in
+    assert filt.classify({**clean, "smart": {"buyers": 2, "holders": 1, "sellers": 1, "net": 0}})["junk"] is False  # even split is neutral, not junk
     mixed = {"buyers": 3, "holders": 2, "sellers": 1, "net": 1}
     assert filt.classify({**clean, "smart": mixed})["junk"] is False            # holders outnumber sellers
     for neutral in (None, {}, {"buyers": 0, "holders": 0, "sellers": 0, "net": 0, "wallets": []}):

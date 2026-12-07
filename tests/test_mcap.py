@@ -33,6 +33,7 @@ def test_caps_status_and_boost():
     assert mcap.boost("early") == mcap.EARLY_BOOST and mcap.boost("under") == 0
     assert mcap.parse_tiers("mid,low") == ("low", "mid") and mcap.parse_tiers("nonsense") == ("low",) and mcap.parse_tiers(["high"]) == ("high",)
     assert mcap.tier_label("mid") == "Mid cap"
+    assert mcap.window_label(2_000, 50_000) == "$2K–$50K" and mcap.compact_money(2_000) == "$2K"
 
 
 def test_mark_and_ranking_put_picks_first():

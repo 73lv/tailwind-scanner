@@ -198,8 +198,8 @@ const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 const CHIPS=[["all","All"],["hot","Hot now"],["confirmed","Confirmed"],["new","New"],["watch","☆ Watchlist"]];
 function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v"),p:h.get("p")}}
 function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);if(n.v==="shared"&&n.p)h.set("p",n.p);history.replaceState(null,"","#"+h.toString())}
-/* market-cap tiers: Low $10K-$100K, Mid $100K-$500K, High $500K+. Multi-select, remembered in this browser, default Low */
-const TIERS=[["low","Low cap","$10K–$100K"],["mid","Mid cap","$100K–$500K"],["high","High cap","$500K+"]];
+/* Live list is one window (cap.window, default $2K-$50K). Mid/high chips are unused on the list: coins outside the window are dropped. TIERS stays for the alerts sheet. */
+const TIERS=[["low","Low cap","$2K–$50K"],["mid","Mid cap","$100K–$500K"],["high","High cap","$500K+"]];
 function readTiers(key,dflt){try{const a=JSON.parse(localStorage.getItem(key)||"null");if(Array.isArray(a)){const k=TIERS.map(t=>t[0]).filter(x=>a.includes(x));if(k.length)return k}}catch(e){}return dflt}
 const getTiers=()=>readTiers("tw_tiers",["low"]);
 function flipTier(key,dflt,k){let t=readTiers(key,dflt);t=t.includes(k)?t.filter(x=>x!==k):[...t,k];if(!t.length)t=[k];localStorage.setItem(key,JSON.stringify(t))}
@@ -269,7 +269,7 @@ function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).f
   const on=getTiers(),sc=((DATA||{}).story||{}).counts||{};
   const hid=(((DATA||{}).signals)||[]).filter(isHidden).length||(sc.hidden||sc.NONE||0);
   $("#chips").innerHTML+=`<label class="nostory" title="By default the list hides junk coins (thin liquidity, risky mint or holders, or no clear story). Turn this on to see them."><input type="checkbox" ${SHOWALL?"checked":""} onchange="toggleShowAll()"> Show all${hid?` (${hid} hidden)`:""}</label>`;
-  $("#tierchips").innerHTML=`<span class="lb">Market cap</span>`+TIERS.map(([k,l,r])=>`<button class="ch ${on.includes(k)?"on":""}" onclick="toggleTier('${k}')" title="${esc(l+" · "+r+" · tap to add or remove")}">${l} <small>${r}${cp[k]!=null?` · ${cp[k]}`:""}</small></button>`).join("");
+  $("#tierchips").innerHTML=`<span class="lb">Market cap</span><span class="tag" title="Only coins in this range are listed">${esc((cp.window)||"$2K–$50K")}</span>`;
   $("#capnote").textContent=cp.coins?`${cp.shown} coins · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
@@ -475,11 +475,11 @@ async function connectTg(){const b=$("#tgc");b.disabled=true;$("#tgmsg").textCon
 function viewGetAlerts(v){const on=alertTiers(),en=TG&&TG.enabled;
   v.innerHTML=`<h2 style="margin-top:4px">Get alerts on Telegram</h2>
   <p style="max-width:640px">Tailwind sends you a short message when a coin first shows a strong early setup, so you do not have to watch the page. Pick the market-cap sizes you care about. You can change this any time in Telegram with <code>/tiers</code>.</p>
-  <div class="tiers3">${TIERS.map(([k,l,r])=>`<div class="tiercard ${on.includes(k)?"on":""}" onclick="pickAlertTier('${k}')"><span class="ck">${on.includes(k)?"✓":""}</span><b>${l}</b><span>${r}</span><span style="font-size:12px;margin-top:6px">${k==="low"?"Earliest and riskiest. 🌱 Early is under $50K.":k==="mid"?"Already found by some traders.":"Established, usually slower."}</span></div>`).join("")}</div>
+  <div class="tiers3">${TIERS.map(([k,l,r])=>`<div class="tiercard ${on.includes(k)?"on":""}" onclick="pickAlertTier('${k}')"><span class="ck">${on.includes(k)?"✓":""}</span><b>${l}</b><span>${r}</span><span style="font-size:12px;margin-top:6px">${k==="low"?"The live list is $2K–$50K. 🌱 Early is under $50K.":k==="mid"?"Already found by some traders.":"Established, usually slower."}</span></div>`).join("")}</div>
   ${en?`<button class="btn" id="tgc" onclick="connectTg()">Connect Telegram</button><div id="tgmsg" style="margin-top:10px;font-size:13.5px"></div>`:`<div class="note" style="margin-top:6px"><b>Telegram alerts coming soon.</b> The alert engine already runs in preview mode, you can see what it would send under <a onclick="openSheet('alerts')">Alerts preview</a>.</div>`}
   <h2>How it works</h2>
   <ol class="steps"><li>Choose your sizes above and press <b>Connect Telegram</b>.</li><li>Telegram opens our bot. Press <b>Start</b>. The sizes you picked are applied for you.</li><li>Alerts arrive with the story, the risks, and buttons for the chart and Jupiter.</li></ol>
-  <div class="mut" style="font-size:13px;max-width:640px">Commands in Telegram: <code>/tiers</code> sizes · <code>/themes</code> only some themes · <code>/minconviction</code> only strong setups · <code>/pause</code> and <code>/resume</code> · <code>/status</code> · <code>/stop</code> to unsubscribe. We store only your Telegram chat id and these choices. Coins under $10K are never alerted.</div>
+  <div class="mut" style="font-size:13px;max-width:640px">Commands in Telegram: <code>/tiers</code> sizes · <code>/themes</code> only some themes · <code>/minconviction</code> only strong setups · <code>/pause</code> and <code>/resume</code> · <code>/status</code> · <code>/stop</code> to unsubscribe. We store only your Telegram chat id and these choices. Coins outside the $2K–$50K window are never alerted.</div>
   ${disclaimer()}`}
 const disclaimer=()=>`<div class="note"><b>Not financial advice.${APP.paper_trading?" Paper trade first.":" Do your own research."}</b> Scores are transparent rules over public data; they are not predictions. Powered by CoinGecko API.</div>`;
 function tgPreview(t){return String(t||"").split(/(<\/?(?:b|i|code)>)/).map(p=>/^<\/?(b|i|code)>$/.test(p)?p:esc(p.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"))).join("")}
