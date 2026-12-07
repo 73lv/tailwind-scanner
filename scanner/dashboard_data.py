@@ -243,7 +243,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
     kept = []
     for b in filt.BANDS:                                   # the list is cut per tier, so a busy tier never hides another
         inb = [s for s in sigs if s.get("band") == b]
-        bands[b] = {"shown": len(inb[:top]), "clean": len([s for s in inb if not s.get("junk")]), "junk": len([s for s in inb if s.get("junk")]),
+        bands[b] = {"shown": len(inb[:top]), "total": len(inb), "clean": len([s for s in inb if not s.get("junk")]), "junk": len([s for s in inb if s.get("junk")]),
                     "label": filt.BAND_LABEL[b], "min": filt.band_limits()[b][0], "max": filt.band_limits()[b][1], "min_liq": filt.junk_min_liq(band=b)}
         kept += inb[:top]
     sigs = kept

@@ -9,7 +9,7 @@ server-side with COINGECKO_API_KEY (the key is never sent to the browser). TAILW
 rate limits, no on-demand API calls except cached chart candles, daily call budget. Data by Coingecko API.
 """
 from __future__ import annotations
-import argparse, json, os, re, sys, threading
+import argparse, json, os, re, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from scanner.client import CoinGeckoOnchain, load_dotenv
@@ -17,6 +17,9 @@ from scanner.store import Store
 from scanner.dashboard_data import overview, token_detail, rotation, top_pick
 from scanner.paper import Ledger
 from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch
+
+_OV_CACHE: dict = {}                                              # /api/overview answers by query string, kept for _OV_TTL seconds (cleared on every X ingest)
+_OV_TTL = float(os.environ.get("TAILWIND_OVERVIEW_CACHE_S", "45") or 0)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -101,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/xwatch/terms":                   # no auth, read-only: what to search X for (the shown coins and their story words)
                 store = Store(self.server.db_path)
                 try:
-                    ov = overview(store, DATA, top=120, tiers=("low",), show_all=True)
+                    ov = overview(store, DATA, top=20, tiers=("low",), show_all=True)
                     return self._json({"terms": xwatch.terms_for(ov.get("signals") or [], 30)})
                 finally:
                     store.db.close()
@@ -111,10 +114,18 @@ class Handler(BaseHTTPRequestHandler):
                     raw_all = (q.get("show_all", [None])[0])
                     # default includes junk (flagged) so the UI Show all toggle can reveal them; ?show_all=0 returns the clean list only
                     show_all = True if raw_all is None else (raw_all or "").strip().lower() not in ("0", "false", "no", "off")
-                    return self._json(overview(store, DATA, lookback=int(q.get("lookback", ["30"])[0]),
-                                               top=min(int(q.get("top", ["25"])[0]), 120),
-                                               tiers=mcap.parse_tiers(q.get("tiers", ["low"])[0]),
-                                               show_all=show_all))
+                    key = u.query
+                    hit = _OV_CACHE.get(key)
+                    if hit and time.time() - hit[0] < _OV_TTL and hit[2] == self.server.db_path:        # three tiers are assessed per request: reuse the answer for a short while
+                        return self._json(hit[1])
+                    out = overview(store, DATA, lookback=int(q.get("lookback", ["30"])[0]),
+                                   top=min(int(q.get("top", ["25"])[0]), 120),
+                                   tiers=mcap.parse_tiers(q.get("tiers", ["low"])[0]),
+                                   show_all=show_all)
+                    if len(_OV_CACHE) > 8:
+                        _OV_CACHE.clear()
+                    _OV_CACHE[key] = (time.time(), out, self.server.db_path)
+                    return self._json(out)
                 finally:
                     store.db.close()
             m = re.fullmatch(r"/api/token/([A-Za-z0-9]{20,60})", u.path)
@@ -300,6 +311,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not xwatch.check_token(self.headers.get("X-Ingest-Token")):
             return self._json({"error": "unauthorized"}, 401)
+        _OV_CACHE.clear()
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
