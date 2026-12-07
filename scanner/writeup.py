@@ -568,8 +568,7 @@ def _segments(clean: str):
 
 def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=None) -> tuple[str | None, set[str]]:
     """What the coin's X posts are about, as a readable phrase ('quantum security'), and the words it is made of. (None, set()) when no post names a clear subject.
-    Generic, promo and function words are never a subject; neither are verbs and adverbs. The coin's own name is only a subject when two different accounts use it
-    (or inside a two-word phrase). A lone word from a single post must be a proper noun ('SpaceX') or a long, specific word."""
+    Generic, promo and function words are never a subject; neither are verbs and adverbs. The coin's own name is never a subject on its own (only inside a phrase with another word). A lone word from a single post must be a proper noun ('SpaceX') or a long, specific word."""
     own = _own_words(name, sym)
     scores: dict[tuple, set] = {}
     proper: set[tuple] = set()
@@ -595,7 +594,7 @@ def topic_of(posts: list[dict], name: str | None, sym: str | None, own_handles=N
     for key, whos in scores.items():
         n, text = len(whos), " ".join(key)
         if len(key) == 1:
-            if key[0] in own and n < 2:
+            if key[0] in own:                               # the coin's own name is the coin, not what X is talking about
                 continue
             if n < 2 and key not in proper and (len(text) < 9 or text.endswith(_BAD_END)):
                 continue

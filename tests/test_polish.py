@@ -107,6 +107,11 @@ def test_real_live_posts_give_readable_subjects_or_the_honest_line():
             assert out == ["no clear story on x yet, it's just trading on momentum."], out
 
 
+def test_the_coins_own_name_is_never_the_subject():
+    ev = xev(("a", "Universal coin lol is going to the moon soon"), ("b", "$UNIVERSAL (Universal Coin) doubled MC 15K"))
+    assert lines("Universal Coin", "UNIVERSAL", ev) == ["no clear story on x yet, it's just trading on momentum."]
+
+
 def test_vamp_never_appears_and_the_format_rules_hold():
     ev = xev(("elonmusk", "We need quantum security now."))
     out = lines("Post-Quantum Cat", "PQC", ev, vm={"role": "vamp", "og": {"symbol": "Laura", "cap": 7700.0}})
