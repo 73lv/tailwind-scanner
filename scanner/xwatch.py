@@ -496,46 +496,88 @@ def _int(x):
         return None
 
 
+
+def sanitize_text(s, max_len: int | None = None) -> str:
+    """Strip lone UTF-16 surrogates (e.g. half an emoji cut by truncation) so SQLite/UTF-8 writes cannot crash.
+    Truncation happens only after cleaning, then again after the slice, so a cut cannot leave a half-character."""
+    if s is None:
+        return ""
+    if not isinstance(s, str):
+        s = str(s)
+    s = re.sub(r"[\ud800-\udfff]", "", s)
+    if max_len is not None:
+        s = s[:max_len]
+        s = re.sub(r"[\ud800-\udfff]", "", s)
+    return s
+
+
+def sanitize_incoming(obj):
+    """Walk a posts/candidates/theses payload and strip lone surrogates from every string."""
+    if isinstance(obj, str):
+        return sanitize_text(obj)
+    if isinstance(obj, list):
+        return [sanitize_incoming(x) for x in obj]
+    if isinstance(obj, dict):
+        return {(sanitize_text(k) if isinstance(k, str) else k): sanitize_incoming(v) for k, v in obj.items()}
+    return obj
+
+
+def _try_row(db, fn) -> bool:
+    """Run one row's work. A failure (including a UnicodeEncodeError on bind) is contained so the rest of the batch can commit."""
+    try:
+        fn()
+        return True
+    except Exception:
+        return False
+
+
 def clean_post(p, now: datetime) -> dict | None:
     """One validated post from the body, or None. Any handle is accepted (watchlist handles are tagged later by tier)."""
     if not isinstance(p, dict):
         return None
-    pid = str(p.get("id") or "").strip()
-    handle = str(p.get("handle") or "").strip().lstrip("@")
+    pid = sanitize_text(p.get("id") or "").strip()
+    handle = sanitize_text(p.get("handle") or "").strip().lstrip("@")
     text = p.get("text")
-    if not ID_RE.match(pid) or not HANDLE_RE.match(handle) or not isinstance(text, str) or not text.strip():
+    if not isinstance(text, str):
+        return None
+    text = sanitize_text(text, 1500).strip()
+    if not ID_RE.match(pid) or not HANDLE_RE.match(handle) or not text:
         return None
     ts = _parse_ts(p.get("created_at"))
     if ts is None or ts < now - timedelta(hours=KEEP_H):
         return None
     ts = min(ts, now)
-    url = p.get("url") if isinstance(p.get("url"), str) and URL_RE.match(p["url"]) else (f"https://x.com/{handle}/status/{pid}" if pid.isdigit() else None)
+    raw_url = sanitize_text(p.get("url")) if isinstance(p.get("url"), str) else ""
+    url = raw_url if raw_url and URL_RE.match(raw_url) else (f"https://x.com/{handle}/status/{pid}" if pid.isdigit() else None)
     mc = p.get("matched_coin_id")
-    return {"id": pid, "handle": handle, "text": text.strip()[:1500], "created_at": ts.strftime("%Y-%m-%dT%H:%M:%SZ"), "url": url,
+    mc = sanitize_text(mc).strip() if isinstance(mc, str) else ""
+    q = sanitize_text(p.get("query"), 200) if p.get("query") else ""
+    return {"id": pid, "handle": handle, "text": text, "created_at": ts.strftime("%Y-%m-%dT%H:%M:%SZ"), "url": url,
             "likes": _int(p.get("likes")), "views": _int(p.get("views")),
-            "matched_coin_id": mc if isinstance(mc, str) and MINT_RE.match(mc) else None,
-            "query": str(p.get("query"))[:200] if p.get("query") else None}
+            "matched_coin_id": mc if MINT_RE.match(mc) else None,
+            "query": q or None}
 
 
 def clean_candidate(c, now: datetime) -> dict | None:
     if not isinstance(c, dict):
         return None
-    addr = str(c.get("address") or "").strip()
+    addr = sanitize_text(c.get("address") or "").strip()
     if not MINT_RE.match(addr):
         return None
-    handle = str(c.get("handle") or "").strip().lstrip("@")
-    pid = str(c.get("post_id") or "").strip()
-    ticker = re.sub(r"[^A-Za-z0-9_$]", "", str(c.get("ticker") or "").lstrip("$"))[:20] or None
+    handle = sanitize_text(c.get("handle") or "").strip().lstrip("@")
+    pid = sanitize_text(c.get("post_id") or "").strip()
+    ticker = re.sub(r"[^A-Za-z0-9_$]", "", sanitize_text(c.get("ticker") or "").lstrip("$"))[:20] or None
     ts = _parse_ts(c.get("created_at")) or now
     if ts < now - timedelta(hours=KEEP_H):
         return None
     ts = min(ts, now)
-    text = c.get("text") if isinstance(c.get("text"), str) else ""
+    text = sanitize_text(c.get("text") if isinstance(c.get("text"), str) else "", 1500).strip()
     if not pid or not ID_RE.match(pid):
         pid = "cand:" + addr[:20]
-    return {"address": addr, "ticker": ticker, "post_id": pid, "handle": handle if HANDLE_RE.match(handle) else None, "text": text.strip()[:1500],
-            "url": c.get("url") if isinstance(c.get("url"), str) and URL_RE.match(c["url"]) else (f"https://x.com/{handle}/status/{pid}" if handle and pid.isdigit() and HANDLE_RE.match(handle) else None),
-            "created_at": ts.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    raw_url = sanitize_text(c.get("url")) if isinstance(c.get("url"), str) else ""
+    url = raw_url if raw_url and URL_RE.match(raw_url) else (f"https://x.com/{handle}/status/{pid}" if handle and pid.isdigit() and HANDLE_RE.match(handle) else None)
+    return {"address": addr, "ticker": ticker, "post_id": pid, "handle": handle if HANDLE_RE.match(handle) else None, "text": text,
+            "url": url, "created_at": ts.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
 def _set_state(db, k: str, v) -> None:
@@ -572,49 +614,69 @@ def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None)
     by mint address for 6 hours. The caller has already enforced the 200 / 50 / 60 / 512KB limits."""
     now = now or datetime.now(timezone.utc)
     ensure_tables(db)
+    posts, candidates, theses = sanitize_incoming(posts), sanitize_incoming(candidates), sanitize_incoming(theses)
     ok = bad = 0
     for p in posts or []:
-        cp = clean_post(p, now)
-        if cp:
+        bucket = {"ok": False, "valid": False}
+        def _do_post(p=p, bucket=bucket):
+            cp = clean_post(p, now)
+            if not cp:
+                return
+            bucket["valid"] = True
             _upsert_post(db, cp, now)
             if cp.get("matched_coin_id"):
                 record_call(db, cp["matched_coin_id"], cp.get("handle"), cp.get("created_at"), cp.get("url"), now)
+            bucket["ok"] = True
+        if _try_row(db, _do_post) and bucket["ok"]:
             ok += 1
         else:
             bad += 1
     c_new = c_dup = c_bad = 0
     for c in candidates or []:
-        cc = clean_candidate(c, now)
-        if not cc:
+        bucket = {"kind": None}
+        def _do_cand(c=c, bucket=bucket):
+            cc = clean_candidate(c, now)
+            if not cc:
+                return
+            row = db.execute("SELECT status, processed_at FROM xwatch_candidates WHERE address=?", (cc["address"],)).fetchone()
+            if row:
+                bucket["kind"] = "dup"
+                if row[0] in ("not_found", "out_of_range") and now.timestamp() - (row[1] or 0) >= NEG_TTL:     # the negative cache is over: look again
+                    db.execute("UPDATE xwatch_candidates SET status='new' WHERE address=?", (cc["address"],))
+            else:
+                db.execute("INSERT INTO xwatch_candidates(address,ticker,post_id,handle,text,url,created_at,received_at,status) VALUES(?,?,?,?,?,?,?,?, 'new')",
+                           (cc["address"], cc["ticker"], cc["post_id"], cc["handle"], cc["text"], cc["url"], cc["created_at"], now.timestamp()))
+                bucket["kind"] = "new"
+            record_call(db, cc["address"], cc.get("handle"), cc.get("created_at"), cc.get("url"), now)
+            if cc["handle"] and cc["text"]:                                     # the post that carries the address is the coin's evidence (matches by CA)
+                sp = clean_post({"id": cc["post_id"], "handle": cc["handle"], "text": cc["text"], "created_at": cc["created_at"], "url": cc["url"], "matched_coin_id": cc["address"]}, now)
+                if sp:
+                    _upsert_post(db, sp, now)
+        if not _try_row(db, _do_cand) or bucket["kind"] is None:
             c_bad += 1
-            continue
-        row = db.execute("SELECT status, processed_at FROM xwatch_candidates WHERE address=?", (cc["address"],)).fetchone()
-        if row:
-            c_dup += 1
-            if row[0] in ("not_found", "out_of_range") and now.timestamp() - (row[1] or 0) >= NEG_TTL:     # the negative cache is over: look again
-                db.execute("UPDATE xwatch_candidates SET status='new' WHERE address=?", (cc["address"],))
-        else:
-            db.execute("INSERT INTO xwatch_candidates(address,ticker,post_id,handle,text,url,created_at,received_at,status) VALUES(?,?,?,?,?,?,?,?, 'new')",
-                       (cc["address"], cc["ticker"], cc["post_id"], cc["handle"], cc["text"], cc["url"], cc["created_at"], now.timestamp()))
+        elif bucket["kind"] == "new":
             c_new += 1
-        record_call(db, cc["address"], cc.get("handle"), cc.get("created_at"), cc.get("url"), now)
-        if cc["handle"] and cc["text"]:                                     # the post that carries the address is the coin's evidence (matches by CA)
-            sp = clean_post({"id": cc["post_id"], "handle": cc["handle"], "text": cc["text"], "created_at": cc["created_at"], "url": cc["url"], "matched_coin_id": cc["address"]}, now)
-            if sp:
-                _upsert_post(db, sp, now)
+        else:
+            c_dup += 1
     t_ok = t_bad = t_replaced = 0
     for item in theses or []:
-        ct = clean_thesis(item, now)
-        if not ct:
+        bucket = {"ok": False, "replaced": False}
+        def _do_th(item=item, bucket=bucket):
+            ct = clean_thesis(item, now)
+            if not ct:
+                return
+            prev = db.execute("SELECT received_at FROM xwatch_theses WHERE address=?", (ct["address"],)).fetchone()
+            db.execute("INSERT INTO xwatch_theses(address,lines,post_url,handle,received_at) VALUES(?,?,?,?,?) "
+                       "ON CONFLICT(address) DO UPDATE SET lines=excluded.lines, post_url=excluded.post_url, handle=excluded.handle, received_at=excluded.received_at",
+                       (ct["address"], json.dumps(ct["lines"]), ct["post_url"], ct["handle"], now.timestamp()))
+            bucket["ok"] = True
+            bucket["replaced"] = bool(prev)
+        if _try_row(db, _do_th) and bucket["ok"]:
+            t_ok += 1
+            if bucket["replaced"]:
+                t_replaced += 1
+        else:
             t_bad += 1
-            continue
-        prev = db.execute("SELECT received_at FROM xwatch_theses WHERE address=?", (ct["address"],)).fetchone()
-        db.execute("INSERT INTO xwatch_theses(address,lines,post_url,handle,received_at) VALUES(?,?,?,?,?) "
-                   "ON CONFLICT(address) DO UPDATE SET lines=excluded.lines, post_url=excluded.post_url, handle=excluded.handle, received_at=excluded.received_at",
-                   (ct["address"], json.dumps(ct["lines"]), ct["post_url"], ct["handle"], now.timestamp()))
-        t_ok += 1
-        if prev:
-            t_replaced += 1
     _set_state(db, "last_ingest", now.timestamp())
     pruned = prune(db, now)
     db.commit()
@@ -673,7 +735,7 @@ def clean_thesis(item, now: datetime | None = None) -> dict | None:
     at most 220 characters, and must not contain the banned phrases."""
     if not isinstance(item, dict):
         return None
-    addr = str(item.get("coin_id") or item.get("address") or "").strip()
+    addr = sanitize_text(item.get("coin_id") or item.get("address") or "").strip()
     if not MINT_RE.match(addr):
         return None
     raw = item.get("lines")
@@ -683,13 +745,14 @@ def clean_thesis(item, now: datetime | None = None) -> dict | None:
     for L in raw:
         if not isinstance(L, str):
             return None
-        t = " ".join(L.split()).lower().strip()
+        t = " ".join(sanitize_text(L).split()).lower().strip()
         if not t or len(t) > MAX_LINE or BANNED_THESIS.search(t):
             return None
         lines.append(t)
-    handle = str(item.get("handle") or "").strip().lstrip("@")
+    handle = sanitize_text(item.get("handle") or "").strip().lstrip("@")
     url = item.get("post_url")
-    url = url if isinstance(url, str) and URL_RE.match(url) else None
+    url = sanitize_text(url) if isinstance(url, str) else ""
+    url = url if url and URL_RE.match(url) else None
     return {"address": addr, "lines": lines, "post_url": url, "handle": handle if HANDLE_RE.match(handle) else None}
 
 

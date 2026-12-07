@@ -384,6 +384,64 @@ def test_record_call_keeps_the_earliest_and_calls_for_returns_age():
     assert abs(got[A]["age_h"] - 0.2) < 1e-9
 
 
+
+def test_ingest_strips_lone_surrogates_and_does_not_fail_the_batch():
+    """A lone UTF-16 surrogate (half an emoji, as from truncation) is stripped; other rows still store."""
+    db = Store(os.path.join(tempfile.mkdtemp(), "surr.db")).db
+    lone = chr(0xD83D)                                              # high surrogate, not a valid character on its own
+    messy = "hello " + lone + " world"
+    out = xwatch.ingest(db, [post(1, text=messy), post(2, text="a clean follow-up")],
+                        candidates=[{"address": A, "handle": "alice", "text": "ca " + messy, "created_at": iso(1), "post_id": "99"},
+                                    {"address": B, "handle": "bob", "text": "just the mint", "created_at": iso(1), "post_id": "98"}],
+                        theses=[{"address": A, "lines": ["people are talking about " + messy + ", so i think this could run as that play."]}],
+                        now=NOW)
+    assert out["ok"] is True and out["accepted"] == 2 and out["rejected"] == 0
+    assert out["candidates"]["new"] == 2 and out["candidates"]["invalid"] == 0
+    assert out["theses"]["accepted"] == 1 and out["theses"]["rejected"] == 0
+    rows = {p["id"]: p for p in xwatch.ingested(db, NOW)}
+    assert "hello" in rows["1"]["text"] and "world" in rows["1"]["text"]
+    assert lone not in rows["1"]["text"]
+    stored = db.execute("SELECT text FROM xwatch_candidates WHERE address=?", (A,)).fetchone()[0]
+    assert "hello" in stored and lone not in stored
+    rec = xwatch.written_of(db, A, NOW)
+    assert rec and "hello" in rec["lines"][0] and lone not in rec["lines"][0]
+    # truncation happens after stripping, so a mid-emoji cut cannot leave a trailing surrogate
+    clipped = xwatch.sanitize_text("a" * 1499 + lone + "b", 1500)
+    assert clipped == "a" * 1499 + "b" and lone not in clipped
+    clipped.encode("utf-8")                                         # must not raise
+    # HTTP: JSON with a \\ud83d escape, the same way a truncated emoji arrives
+    srv = Srv()
+    try:
+        body = {"posts": [post(10, text="keep me")], "candidates": [{"address": C, "handle": "eve", "text": "hi", "created_at": iso(1), "post_id": "70"}]}
+        raw = json.dumps(body, ensure_ascii=True).replace('"hi"', '"hi \\ud83d there"')
+        code, out = srv.req("/api/xwatch/ingest", raw=raw.encode())
+        assert code == 200 and out["ok"] is True, (code, out)
+        assert out["candidates"]["new"] == 1 and out["accepted"] == 1
+        st = Store(srv.srv.db_path).db
+        txt = st.execute("SELECT text FROM xwatch_candidates WHERE address=?", (C,)).fetchone()[0]
+        assert "hi" in txt and "there" in txt and lone not in txt
+        txt.encode("utf-8")
+    finally:
+        srv.close()
+
+    # one row that still blows up on insert is rejected; the rest of the batch is kept
+    blown = []
+    real = xwatch._upsert_post
+    def boom(db, p, now):
+        if p["id"] == "boom1":
+            raise UnicodeEncodeError("utf-8", "x", 0, 1, "surrogates not allowed")
+        return real(db, p, now)
+    xwatch._upsert_post = boom
+    try:
+        db2 = Store(os.path.join(tempfile.mkdtemp(), "surr2.db")).db
+        out = xwatch.ingest(db2, [post("boom1", text="will fail"), post(12, text="still saved")], now=NOW)
+        assert out["ok"] is True and out["accepted"] == 1 and out["rejected"] == 1
+        ids = {p["id"] for p in xwatch.ingested(db2, NOW)}
+        assert ids == {"12"}
+    finally:
+        xwatch._upsert_post = real
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_") and callable(fn):
