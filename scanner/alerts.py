@@ -157,7 +157,7 @@ def lore_card(lv: dict | None) -> dict | None:
     return {"strength": lv["strength"], "label": lv["label"], "story": lv.get("story") or [], "play": th.get("play"), "why": (th.get("why") or [])[:2],
             "next": (th.get("next") or [])[:2], "kills": [k for k in (th.get("kills") or []) if not k.startswith(("Liquidity", "Price falls"))][:2],
             "sources": [{"kind": x["kind"], "label": x["label"], "title": x["title"], "url": x["url"]} for x in (lv.get("sources") or []) if x.get("url")][:5],
-            "writeup": {k: (lv.get("writeup") or {}).get(k) for k in ("first", "narrative", "lead", "thesis")},
+            "writeup": {k: (lv.get("writeup") or {}).get(k) for k in ("first", "narrative", "lead", "thesis", "thesis_short")},
             "vamp": {"role": (lv.get("vamp") or {}).get("role"), "og_symbol": ((lv.get("vamp") or {}).get("og") or {}).get("symbol"), "copies_n": (lv.get("vamp") or {}).get("copies_n") or 0}}
 
 
@@ -267,13 +267,15 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L += [f"<b>Paper result:</b> {_esc(x.get('detail', ''))}", f"<b>Why it closed:</b> {_esc(x.get('reason', ''))}", "<i>Paper trade, no real money. Rules: tailwind-scanner.onrender.com, Track record.</i>"]
     elif trigger == "followup_confirmed":
         L += [f"<b>After {_esc(x.get('mins', '?'))} min:</b> {_esc(x.get('reason', ''))}", f"<b>Since alert:</b> {_esc(x.get('since', ''))}"]
-    elif lv and (lv.get("writeup") or {}).get("narrative"):      # three short blocks: Narrative, Lead, Thesis (sources go last as buttons)
+    elif lv and ((lv.get("writeup") or {}).get("thesis") or (lv.get("writeup") or {}).get("lead")):
         w = lv["writeup"]
-        L.append(_esc(_cut(w["narrative"], 700)))
-        if w.get("lead"):
-            L.append("<b>Lead:</b> " + _esc(_cut(w["lead"][len("Lead:"):] if w["lead"].startswith("Lead:") else w["lead"], 760)))
+        def _strip_lab(s, lab):
+            s = s or ""
+            return s[len(lab):].strip() if s.startswith(lab) else s
         if w.get("thesis"):
-            L.append("<b>Thesis:</b> " + _esc(_cut(w["thesis"][len("Thesis:"):] if w["thesis"].startswith("Thesis:") else w["thesis"], 760)))
+            L.append("<b>Thesis:</b> " + _esc(_cut(_strip_lab(w["thesis"], "Thesis:"), 760)))
+        if w.get("lead"):
+            L.append("<b>Lead:</b> " + _esc(_cut(_strip_lab(w["lead"], "Lead:"), 760)))
     elif lv and lv.get("story"):                     # 'thesis: <narrative and play>' first, then why, what confirms it, what kills it; sources last as buttons
         play = lv.get("play") if lv.get("strength") != "NONE" else None
         L.append("<b>thesis:</b> " + _esc(_cut(" ".join(list(lv["story"][:3]) + ([play] if play else [])), 640)))
@@ -288,7 +290,7 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
         L.append(f"<i>{story}</i>")
     if cf["status"] == "CONFIRMED" and cf.get("names") and trigger not in ("followup_invalidated",):
         L[-1] += f"\n✅ Confirmed by {_esc(', '.join(cf['names'][:2]))}"
-    has_wu = bool(lv and (lv.get("writeup") or {}).get("narrative")) and trigger not in FOLLOWUPS
+    has_wu = bool(lv and ((lv.get("writeup") or {}).get("thesis") or (lv.get("writeup") or {}).get("lead"))) and trigger not in FOLLOWUPS
     if not has_wu:
       L += ["", (f"{c['cap_txt']} {c.get('cap_label', 'MCap')}" + (f" ({c['tier_label']})" if c.get("tier_label") else "") + " · " if c.get("cap_usd") else "mcap ? · ") + f"{_p(c['chg_h1'], 0, True)} 1h · {money(c['liq'])} liquidity · "
           + (f"{c['holders']:,} holders" if c.get("holders") else "holders unknown")]

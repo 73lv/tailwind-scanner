@@ -174,6 +174,11 @@ def test_cheap_top_up_merges_into_an_older_check_and_covers_the_top_candidates()
 def assess(rec_patch=None, conf=None, comps=None, **t):
     rec, _ = gathered()
     rec.update(rec_patch or {})
+    # fixture posts are stamped on NOW (3 Dec); slide them onto this test's clock so freshness does not drift
+    for tw in rec.get("tweets") or []:
+        if tw.get("ts"):
+            dt = datetime.fromisoformat(tw["ts"])
+            tw["ts"] = (N - (NOW - dt)).isoformat()
     return lore.assess(T(**t), rec, conf, N, comps=comps or [])
 
 
@@ -188,10 +193,11 @@ def test_the_narrative_shows_trends_press_telegram_and_pump_fun_and_the_rating_c
                                                  "channels": ["a", "b", "c"], "ts": N.isoformat()},
                                                 {"provider": "pumpfun", "kind": "attention", "title": "Live-streaming on pump.fun", "url": "https://pump.fun/coin/x", "ts": N.isoformat()}], "context": []}
     lv = assess(conf=conf, comps=meta_comps())
-    n = lv["writeup"]["narrative"]
-    assert "Google searches for “quantum” are rising (20K+ searches)." in n and "are covering “quantum”." in n
-    assert "Mentioned in 3 public Telegram channels." in n and "Live-streaming on pump.fun." in n
-    assert n.index("Today's quantum meta") < n.index("Google searches") < n.index("Its X post says") < n.index("Mentioned in 3 public")
+    n = lv["writeup"]["thesis"]
+    # Trends / press / Telegram counts / pump.fun stay in the rating and sources; they are not the story
+    assert "quantum-resistant encryption" in n and "per the X post" in n
+    assert "Google searches" not in n and "covering “quantum”" not in n
+    assert "Mentioned in 3 public Telegram channels" not in n and "Live-streaming on pump.fun" not in n
     why = " | ".join(lv["parts"])
     assert "Google searches for “quantum” are rising (+8)" in why and "crypto press is covering “quantum”" in why and "mentioned in 3 public Telegram channels (+14)" in why and "live-streaming on pump.fun (+4)" in why
     kinds = {s["label"] for s in lv["sources"]}
@@ -202,8 +208,8 @@ def test_the_narrative_shows_trends_press_telegram_and_pump_fun_and_the_rating_c
     base = assess(comps=meta_comps())
     assert lv["points"] > base["points"] or lv["points"] == 100.0
     signals.STATE.update({"trends": [], "feeds": [], "tg": {}, "pump": {}, "status": {}})
-    off = assess(comps=meta_comps())["writeup"]["narrative"]
-    assert "Google searches" not in off and "covering" not in off                                              # nothing loaded: nothing said
+    off = assess(comps=meta_comps())["writeup"]["thesis"]
+    assert "Google searches" not in off and "covering “quantum”" not in off                                      # nothing loaded: nothing said
 
 
 def test_the_new_signals_can_make_a_coin_viral():
@@ -219,14 +225,14 @@ def test_punchy_slogans_only_and_never_a_pasted_description():
                 "Fees go to the holders via CASH PAYBACK using PAYDAY", "The Bags launchpad", "x", ""):
         assert not writeup.punchy(bad), bad
     long_desc = "The Quantum Resistant Ledger (QRL) is a first-of-its-kind blockchain built to survive quantum attacks."
-    n = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "Quantum Resistant Ledger", "description": long_desc}]})["writeup"]["narrative"]
-    assert "first-of-its-kind" not in n and "“" not in n.split(".")[0]                                         # the description is evidence, not the tagline
-    slogan = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "PQC — The cat that survives Q-day", "description": long_desc}]})["writeup"]["narrative"]
-    assert slogan.startswith("Post-Quantum Cat, “The cat that survives Q-day”")                                  # the name prefix of a page title is stripped, the slogan kept
-    same = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "Post-Quantum Cat", "description": "The Post-Quantum Cat"}]})["writeup"]["narrative"]
-    assert same.startswith("Post-Quantum Cat, a ") or same.startswith("Post-Quantum Cat.") or "“The Post-Quantum Cat”" not in same      # 'The' + the name is not a slogan
-    d = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "x", "description": long_desc}]})["writeup"]["narrative"]
-    assert d.startswith("Post-Quantum Cat") and "first-of-its-kind" not in d and "“" not in d.split(".")[0]                       # own words or nothing
+    n = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "Quantum Resistant Ledger", "description": long_desc}]})["writeup"]["thesis"]
+    assert "first-of-its-kind" not in n and "survives Q-day" not in n and "Quantum Resistant Ledger" not in n      # site / token-page text is never the story
+    slogan = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "PQC — The cat that survives Q-day", "description": long_desc}]})["writeup"]["thesis"]
+    assert "survives Q-day" not in slogan and "first-of-its-kind" not in slogan
+    same = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "Post-Quantum Cat", "description": "The Post-Quantum Cat"}]})["writeup"]["thesis"]
+    assert "“The Post-Quantum Cat”" not in same and "The Post-Quantum Cat" not in same
+    d = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "x", "description": long_desc}]})["writeup"]["thesis"]
+    assert "first-of-its-kind" not in d and "quantum-resistant encryption" in d                         # still uses the cited X post
 
 
 def test_a_year_is_not_a_ticker_and_copycat_tickers_do_not_confirm_through_telegram():
