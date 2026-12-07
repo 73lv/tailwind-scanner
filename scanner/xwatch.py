@@ -20,7 +20,7 @@ contract address, its exact name, 2+ of its distinctive keywords, or a post push
 at least one keyword). A popular post from a big account is never attached just because it is popular.
 """
 from __future__ import annotations
-import os, re, json, hmac, hashlib, time, urllib.parse
+import os, re, json, hmac, hashlib, time, urllib.parse, threading
 from datetime import datetime, timezone, timedelta
 from . import confirm
 
@@ -438,7 +438,9 @@ KEEP_H = 48
 NEG_TTL = 6 * 3600
 CAND_KEEP_D = 30
 THESIS_TTL_H = 6                    # a written thesis is used on the card for 6 hours
-THESIS_KEEP_H = 24                  # kept a day so the queue can say it expired
+THESIS_KEEP_H = 24
+CALLS_KEEP_H = 24 * 7                  # first-call tags kept a week
+                  # kept a day so the queue can say it expired
 MAX_LINE = 220
 BANNED_THESIS = re.compile(r"(?i)meme\s*coin|memecoin|why now|holds if|dies if|\bvamp\b|Early:")
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
@@ -454,6 +456,7 @@ CREATE TABLE IF NOT EXISTS xwatch_state(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS xwatch_candidates(address TEXT PRIMARY KEY, ticker TEXT, post_id TEXT, handle TEXT, text TEXT, url TEXT, created_at TEXT,
   received_at REAL, status TEXT DEFAULT 'new', processed_at REAL, note TEXT);
 CREATE TABLE IF NOT EXISTS xwatch_theses(address TEXT PRIMARY KEY, lines TEXT, post_url TEXT, handle TEXT, received_at REAL);
+CREATE TABLE IF NOT EXISTS xwatch_calls(address TEXT PRIMARY KEY, handle TEXT, url TEXT, created_at TEXT, received_at REAL);
 """
 
 
@@ -574,6 +577,8 @@ def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None)
         cp = clean_post(p, now)
         if cp:
             _upsert_post(db, cp, now)
+            if cp.get("matched_coin_id"):
+                record_call(db, cp["matched_coin_id"], cp.get("handle"), cp.get("created_at"), cp.get("url"), now)
             ok += 1
         else:
             bad += 1
@@ -592,6 +597,7 @@ def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None)
             db.execute("INSERT INTO xwatch_candidates(address,ticker,post_id,handle,text,url,created_at,received_at,status) VALUES(?,?,?,?,?,?,?,?, 'new')",
                        (cc["address"], cc["ticker"], cc["post_id"], cc["handle"], cc["text"], cc["url"], cc["created_at"], now.timestamp()))
             c_new += 1
+        record_call(db, cc["address"], cc.get("handle"), cc.get("created_at"), cc.get("url"), now)
         if cc["handle"] and cc["text"]:                                     # the post that carries the address is the coin's evidence (matches by CA)
             sp = clean_post({"id": cc["post_id"], "handle": cc["handle"], "text": cc["text"], "created_at": cc["created_at"], "url": cc["url"], "matched_coin_id": cc["address"]}, now)
             if sp:
@@ -784,6 +790,131 @@ def thesis_queue(sigs: list[dict], db, now: datetime | None = None) -> list[dict
     return out
 
 
+
+
+
+def record_call(db, address: str, handle: str | None, created_at, url: str | None = None, now: datetime | None = None) -> bool:
+    """Remember the earliest time this mint was called on X, and who called it. Returns True when a new (or earlier) call is stored."""
+    if not address or not MINT_RE.match(address):
+        return False
+    now = now or datetime.now(timezone.utc)
+    ts = _parse_ts(created_at) or now
+    ts = min(ts, now)
+    iso = ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+    handle = (handle or "").lstrip("@")
+    handle = handle if HANDLE_RE.match(handle) else None
+    ensure_tables(db)
+    row = db.execute("SELECT created_at FROM xwatch_calls WHERE address=?", (address,)).fetchone()
+    if row:
+        prev = _parse_ts(row[0])
+        if prev is not None and prev <= ts:
+            return False
+    db.execute("INSERT INTO xwatch_calls(address,handle,url,created_at,received_at) VALUES(?,?,?,?,?) "
+               "ON CONFLICT(address) DO UPDATE SET handle=COALESCE(excluded.handle, xwatch_calls.handle), "
+               "url=COALESCE(excluded.url, xwatch_calls.url), created_at=excluded.created_at, received_at=excluded.received_at",
+               (address, handle, url, iso, now.timestamp()))
+    return True
+
+
+def calls_for(db, addresses, now: datetime | None = None) -> dict:
+    """{address: {handle, url, created_at, age_s, age_h}} for the mints that have a stored first call."""
+    now = now or datetime.now(timezone.utc)
+    ensure_tables(db)
+    out = {}
+    addrs = [a for a in (addresses or []) if a]
+    if not addrs:
+        return out
+    q = ",".join("?" * len(addrs))
+    for r in db.execute(f"SELECT address,handle,url,created_at FROM xwatch_calls WHERE address IN ({q})", addrs):
+        ts = _parse_ts(r[3])
+        age = (now - ts).total_seconds() if ts else None
+        out[r[0]] = {"handle": r[1], "url": r[2], "created_at": r[3],
+                     "age_s": round(age) if age is not None else None,
+                     "age_h": (age / 3600.0) if age is not None else None}
+    return out
+
+
+def prepare_row(row: dict) -> dict:
+    """Score and mark a lookup/fast row so it can be upserted onto a scan."""
+    from . import mcap
+    from .scoring import score_pool
+    mcap.mark([row])
+    row["sig"] = score_pool(row)
+    row["ca"] = row["token"]
+    return row
+
+
+def add_rows_now(store, rows: list[dict], now: datetime | None = None) -> int:
+    """Put looked-up coins on the latest scan immediately and announce any that qualify as a call."""
+    if not rows:
+        return 0
+    now = now or datetime.now(timezone.utc)
+    sid = store.ensure_scan(now, mode="fast")
+    for r in rows:
+        prepare_row(r)
+        store.upsert_signal(sid, r)
+    try:
+        from . import callsbot
+        callsbot.announce_rows(store, rows, source="x_search")
+    except Exception:
+        pass
+    return len(rows)
+
+
+def discover_now(client, store, cap: int = 15, now: datetime | None = None, log=print, env=None) -> dict:
+    """Look up pending X-search candidates right away (max `cap`), upsert hits, announce. Same range rules as a full scan."""
+    from . import filter as filt
+    from . import mcap
+    from . import guard as _guard
+    env = env if env is not None else os.environ
+    now = now or datetime.now(timezone.utc)
+    if _guard.exhausted(store.db, env):
+        return {"skipped": "budget", "added": 0, "looked": 0}
+    # reuse discover() against an empty row list, then write survivors onto the latest scan
+    rows: list[dict] = []
+    existing = set()
+    sid = store.latest_scan_id()
+    if sid:
+        existing = store.scan_tokens(sid)
+        # seed 'known' so discover tags rather than re-adding coins already on the list
+        rows = [{"token": t, "sources": []} for t in existing]
+    before = getattr(client, "calls", 0)
+    out = discover(client, store, rows, now=now, log=log, env={**dict(env), "XWATCH_CAND_MAX": str(cap)})
+    # rows now contains known + newly added; persist the new ones
+    fresh = [r for r in rows if r.get("token") not in existing and r.get("pool")]
+    n = add_rows_now(store, fresh, now) if fresh else 0
+    out["calls"] = getattr(client, "calls", 0) - before
+    out["upserted"] = n
+    return out
+
+
+def kick_discover(db_path: str, cap: int = 15, log=print) -> None:
+    """Background lookup after an ingest. No-ops when instant checks are disabled or the daily budget is gone."""
+    if (os.environ.get("XWATCH_INSTANT") or "1").strip().lower() in ("0", "false", "no", "off"):
+        return
+    def run():
+        try:
+            from .client import CoinGeckoOnchain
+            from .store import Store
+            from . import guard as _guard
+            store = Store(db_path)
+            try:
+                client = CoinGeckoOnchain()
+                out = discover_now(client, store, cap=cap, log=log)
+                if out.get("calls"):
+                    _guard.add(store.db, out["calls"])
+                try:
+                    from dashboard import _OV_CACHE
+                    _OV_CACHE.clear()
+                except Exception:
+                    pass
+                if out.get("upserted") or out.get("added"):
+                    log(f"[xwatch] instant: looked {out.get('looked', 0)}, added {out.get('added', 0)}, upserted {out.get('upserted', 0)}")
+            finally:
+                store.db.close()
+        except Exception as e:
+            log(f"[xwatch] instant error {type(e).__name__}")
+    threading.Thread(target=run, daemon=True, name="xwatch-instant").start()
 
 
 # ---- X search as a discovery source ---------------------------------------------------------------------------------------

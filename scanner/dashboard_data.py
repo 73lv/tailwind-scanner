@@ -207,6 +207,10 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
     for s_ in sigs:                                       # tiny price history per coin (one point per scan), for the sparkline on each row
         pr = [x[0] for x in db.execute("SELECT price FROM signals WHERE token=? AND scan_id<=? AND price IS NOT NULL ORDER BY scan_id DESC LIMIT 24", (s_["token"], sid))][::-1]
         s_["spark"] = pr if len(pr) >= 3 else []
+    called = xwatch.calls_for(store.db, [s["token"] for s in sigs], now)
+    for s in sigs:
+        if s["token"] in called:
+            s["called"] = called[s["token"]]
     H = hn.current()
     tlab = {n["narrative"]: (n.get("velocity") or {}).get("label") for n in allnarr}
     # token velocity
@@ -246,11 +250,19 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
     sigs, filt_counts = filt.select(sigs, show_all=show_all, top=None)
     bands = {}
     kept = []
+    def _fresh(s):
+        srcs = set(s.get("sources") or [])
+        if srcs & {"fast", "x_search"}:
+            return True
+        c = s.get("called") or {}
+        return c.get("age_s") is not None and c["age_s"] < 30 * 60
     for b in filt.BANDS:                                   # the list is cut per tier, so a busy tier never hides another
         inb = [s for s in sigs if s.get("band") == b]
-        bands[b] = {"shown": len(inb[:top]), "total": len(inb), "clean": len([s for s in inb if not s.get("junk")]), "junk": len([s for s in inb if s.get("junk")]),
+        fresh, rest = [s for s in inb if _fresh(s)], [s for s in inb if not _fresh(s)]
+        cut = (fresh + rest)[:top]
+        bands[b] = {"shown": len(cut), "total": len(inb), "clean": len([s for s in inb if not s.get("junk")]), "junk": len([s for s in inb if s.get("junk")]),
                     "label": filt.BAND_LABEL[b], "min": filt.band_limits()[b][0], "max": filt.band_limits()[b][1], "min_liq": filt.junk_min_liq(band=b)}
-        kept += inb[:top]
+        kept += cut
     sigs = kept
     filt_counts["shown"] = len(sigs)
     dist = {k: len([s for s in sigs if s["narr_strength"] == k]) for k in ("STRONG", "EMERGING", "THIN", "NONE")}

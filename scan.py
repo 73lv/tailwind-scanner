@@ -224,7 +224,17 @@ def run(args, store: Store, quiet=False):
            "signals": [{k: v for k, v in r.items()} for r in picks],                   # picks only (<= MAX_MCAP_USD); every coin is still stored in SQLite
            "above_cap": [{"symbol": r["symbol"], "ca": r["ca"], "cap_usd": r["cap_usd"], "cap_kind": r["cap_kind"], "cap_status": r["cap_status"], "score": r["sig"]["score"]}
                          for r in pool if not mcap.is_pick(r)]}
+    prev_sid = store.latest_scan_id()
+    prev_tokens = store.scan_tokens(prev_sid) if prev_sid else set()
     sid = store.save_scan(now, client.mode, pool, narr, cats, client.calls)
+    if prev_sid and keyed:
+        try:
+            from scanner import callsbot, filter as _filt
+            fresh = [r for r in pool if r.get("token") not in prev_tokens and _filt.in_range(r)]
+            if fresh:
+                callsbot.announce_rows(store, fresh, source="scan")
+        except Exception:
+            pass
     if keyed:                                           # mark paper trades + enforce TP/SL/max-hold each scan
         try:
             out["paper"] = Ledger(store).mark(client, min_interval_s=0)

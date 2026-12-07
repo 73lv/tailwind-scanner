@@ -361,6 +361,11 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     assert '<b class="tlbl">thesis:</b>' in html and ".tlbl{font-weight:650}" in html
     assert "thesisHtml(thesisLines(k))" in html and "i===0?thesisLead(t):esc(t)" in html
     assert r"/^\s*thesis:\s*/i" in html
+    # called tag + New chip recency; Alerts panel (group calls) hides as 'soon' until the bot is on
+    assert "function recencyH" in html and "calledB(s.called)" in html and "called ${esc(lab)} ago" in html
+    assert 'b.textContent=on?"🔔 Alerts":"🔔 Alerts · soon"' in html
+    assert "Add Tailwind calls to your Telegram group" in html and "startgroup_url" in html
+    assert "?startgroup=calls" in html or "startgroup_url" in html
     assert "tierchips" not in html and "ST-EMERGING" not in html and "Why the story is rated" not in html
     assert "getTiers" not in html and "badge ST-" not in html
     assert 'id="themes"' in html and "Last scans" in html and "function cardSrcs" in html

@@ -5,6 +5,7 @@ import os, sys, threading, time, traceback
 from datetime import datetime, timezone
 from . import guard
 from .store import Store
+from . import fastlane
 
 STATE: dict = {"running": False, "last_scan": None, "paused_budget": False, "errors": 0, "scans": 0}
 
@@ -34,7 +35,8 @@ def loop(db_path: str, stop: threading.Event, log=print) -> None:
             else:
                 STATE["paused_budget"] = False
                 try:
-                    out = scan.run(args, store, quiet=True)
+                    with fastlane.LOCK:
+                        out = scan.run(args, store, quiet=True)
                     used = guard.add(store.db, out.get("api_calls") or 0)
                     STATE.update(last_scan=datetime.now(timezone.utc).isoformat(), scans=STATE["scans"] + 1)
                     log(f"[embedded] scan#{out['scan_id']} coins={out['cap']['coins']} low-cap picks={out['cap']['picks']} calls={out['api_calls']} today={used}/{guard.budget()}")
@@ -50,4 +52,5 @@ def loop(db_path: str, stop: threading.Event, log=print) -> None:
 def start(db_path: str, log=print) -> threading.Event:
     stop = threading.Event()
     threading.Thread(target=loop, args=(db_path, stop, log), daemon=True, name="scan-loop").start()
+    threading.Thread(target=fastlane.loop, args=(db_path, stop, log), daemon=True, name="fast-loop").start()
     return stop

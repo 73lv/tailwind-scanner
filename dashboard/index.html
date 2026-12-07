@@ -69,7 +69,7 @@ a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius
 .coin .c3{grid-column:3/-1;display:flex;align-items:center;gap:8px;margin-top:-2px;flex-wrap:wrap}
 .tag{font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:0 9px;white-space:nowrap;background:var(--panel)}
 .tag.early{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.over{color:var(--warn);border-color:var(--warn)}.coin.dim{opacity:.62}
-.agb{font-size:11px;font-weight:700;color:var(--ind2);background:var(--gsoft);border:1px solid var(--g);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}
+.agb{font-size:11px;font-weight:700;color:var(--ind2);background:var(--gsoft);border:1px solid var(--g);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}.agb.called{font-weight:650;background:var(--panel);color:var(--txt)}
 .xf{font-size:10.5px;color:var(--mut,#8a8f98);border:1px solid var(--line,#2a2f38);border-radius:99px;padding:0 6px;white-space:nowrap;margin-left:6px;vertical-align:1px}
 .vmp{font-size:11px;font-weight:700;color:var(--bad);background:var(--panel);border:1px solid var(--bad);border-radius:99px;padding:0 7px;white-space:nowrap;margin-left:6px;vertical-align:1px}.vmp.og{color:var(--warn);border-color:var(--warn)}
 .tag.smartm{color:var(--ind2);border-color:var(--g);background:var(--gsoft)}.tag.smartm.out{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}
@@ -151,7 +151,7 @@ footer a{color:var(--txt);font-weight:600;cursor:pointer}
   <span class="dot" id="wdot" title="watcher"></span>
   <div id="headline" class="mut">Loading…</div>
   <button class="hbtn" id="themebtn" onclick="toggleTheme()" aria-label="Switch between light and dark mode" title="Light / dark">🌙</button>
-  <button class="hbtn g" id="alertbtn" onclick="openSheet('getalerts')">🔔 Get alerts</button>
+  <button class="hbtn g" id="alertbtn" onclick="openSheet('getalerts')">🔔 Alerts · soon</button>
 </header>
 <div class="wrap">
   <div class="themes" id="themes" style="display:none"></div>
@@ -176,6 +176,7 @@ const fmtc=n=>n>=1e6?"$"+(n/1e6).toFixed(1)+"M":n>=1e3?"$"+(n/1e3).toFixed(n>=1e
 const wuP=t=>thesisLead(t);
 const xTag=s=>(s&&Array.isArray(s.sources)&&s.sources.includes("x_search"))?`<span class="xf" title="Found through X search, not the pool lists">found on 𝕏</span>`:"";
 const ageB=h=>h==null?"":`<span class="agb" title="How old the coin is (time since its pool was created)">⏱ ${h<1?Math.max(1,Math.round(h*60))+"m":h<48?Math.round(h)+"h":Math.round(h/24)+"d"}</span>`;
+const calledB=c=>{if(!c||!(c.handle||c.age_s!=null))return "";const s=c.age_s,lab=s==null?"":s<3600?Math.max(1,Math.round(s/60))+"m":s<86400?Math.round(s/3600)+"h":Math.round(s/86400)+"d";const who=c.handle?` by @${esc(c.handle)}`:"";return `<span class="agb called" title="First time this coin was called on X">called ${esc(lab)} ago${who}</span>`};
 const age=h=>h==null?"-":h<1?Math.round(h*60)+"m":h<48?h.toFixed(1)+"h":(h/24).toFixed(1)+"d";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const lagos=t=>new Date(t).toLocaleString("en-GB",{timeZone:"Africa/Lagos",hour12:false,month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit"});
@@ -272,18 +273,19 @@ function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).f
 
 /* ---------- the list of coin cards ---------- */
 const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
-  new:"No coin is under 6 hours old right now."};
+  new:"No coin was created or called in the last 6 hours."};
 let SHOWALL=false;try{SHOWALL=localStorage.getItem("tw_showall")==="1"}catch(e){}
 function toggleShowAll(){SHOWALL=!SHOWALL;try{localStorage.setItem("tw_showall",SHOWALL?"1":"0")}catch(e){}drawChips();drawView()}
 function isHidden(s){const c=s.card||{};return !!(s.junk||s.hidden||c.junk||c.hidden||(s.filter&&(s.filter.junk||s.filter.hidden)))}
 function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
   if(c!=="watch")l=l.filter(s=>bandOf(s)===S.band);
   if(c==="hot")l=l.filter(s=>s.card.hot);
-  else if(c==="new")l=l.filter(s=>(s.age_h??99)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
+  else if(c==="new")l=l.filter(s=>recencyH(s)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
   if(S.theme)l=l.filter(s=>s.theme===S.theme);
   if(!SHOWALL&&c!=="watch")l=l.filter(s=>!isHidden(s)&&(s.card.strength||"")!=="NONE");
   const seen=new Set();l=l.filter(s=>!seen.has(s.ca)&&seen.add(s.ca));
-  return l.sort((a,b)=>c==="new"?a.age_h-b.age_h:b.card.rank-a.card.rank)}
+  return l.sort((a,b)=>c==="new"?recencyH(a)-recencyH(b):b.card.rank-a.card.rank)}
+function recencyH(s){const a=s.age_h,c=s.called&&s.called.age_h;if(a==null&&c==null)return 99;if(a==null)return c;if(c==null)return a;return Math.min(a,c)}
 const realTheme=t=>t&&!/^other|unthemed/i.test(t)?t:"";
 const HASH_COLS=`<div class="lh"><span></span><span class="hm">#</span><span>Coin</span><span class="r hm2">Price</span><span class="r">1h</span><span class="r">Mcap</span><span class="r hm">Liquidity</span><span class="r hm">Last scans</span><span class="r hm">Signal</span></div>`;
 function clipStory(t,n){t=String(t||"").replace(/\s+/g," ").trim();if(t.length<=n)return t;return t.slice(0,n-1).replace(/\s+\S*$/,"").replace(/[,;:.…]+$/,"")+"…"}
@@ -321,7 +323,7 @@ function cardSrcs(s){const k=s.card||{},seen=new Set(),out=[];
 function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0,srcs=cardSrcs(s);
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
-   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${smartB(s.card.smart)}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
+   <div class="cn">${logo(s)}<div class="t"><span class="sym">${esc(s.symbol)}</span>${ageB(s.age_h)}${calledB(s.called)}${xTag(s)}${vampB((s.card.lore||{}).vamp)}${smartB(s.card.smart)}<span class="nmx">${esc(s.name&&s.name!==s.symbol?s.name:"")}</span></div></div>
    <div class="n hm2">${fmtp(s.price)}</div><div class="n ${(s.chg_h1||0)>=0?"pos":"neg"}">${pct(s.chg_h1,1)}</div>
    <div class="n" title="${esc(k.cap_label||"MCap")}">${esc(k.cap)}<small>${esc(k.cap_label||"MCap")}</small></div><div class="n hm">${money(s.liq)}</div><div class="sk hm">${sparkMini(sp,up)}</div>
    <div class="bd"><span class="badge ${esc(k.conviction_code)}" title="How strong the setup looks">${esc(k.conviction)}</span><span class="badge ${esc(k.confirm_code)}" title="Is the story backed by news or other outside sources?">${esc(k.confirm)}</span></div>
@@ -487,18 +489,20 @@ function drawSheet(){const b=$("#sbody");
   if(S.v==="track")viewTrack(b);else if(S.v==="portfolio")viewPortfolio(b);else if(S.v==="shared")viewShared(b);else if(S.v==="alerts")viewAlerts(b);else if(S.v==="getalerts")viewGetAlerts(b);else if(S.v==="paper")b.innerHTML=`<h2 style="margin-top:4px">Paper trades</h2><div id="ledger"><div class="skel" style="height:90px"></div></div><div id="bt"></div>`+disclaimer()}
 /* ---------- Get alerts on Telegram ---------- */
 async function loadTg(){try{TG=await (await fetch("/api/tg/status")).json()}catch(e){TG={enabled:false}}tgBtn();if(S.v==="getalerts")drawSheet()}
-function tgBtn(){const b=$("#alertbtn");b.textContent=TG&&TG.enabled?"🔔 Get alerts":"🔔 Alerts · soon";b.title=TG&&TG.enabled?"Get coin alerts in Telegram":"Telegram alerts are coming soon"}
+function tgBtn(){const b=$("#alertbtn");const on=TG&&TG.calls&&TG.calls.enabled;b.textContent=on?"🔔 Alerts":"🔔 Alerts · soon";b.title=on?"Add Tailwind calls to your Telegram group":"Telegram alerts are coming soon"}
 async function connectTg(){const b=$("#tgc");b.disabled=true;$("#tgmsg").textContent="";
   try{const r=await fetch("/api/tg/link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tiers:["low"]})});const d=await r.json();
     if(d.url&&/^https:\/\/t\.me\//.test(d.url)){window.open(d.url,"_blank","noopener");$("#tgmsg").innerHTML=`Telegram should open. Press <b>Start</b> there. <a href="${esc(d.url)}" target="_blank" rel="noopener">Open again ↗</a>`}
     else $("#tgmsg").innerHTML=`<span class="neg">${esc(d.error||"Telegram alerts are not available right now.")}</span>`}catch(e){$("#tgmsg").innerHTML=`<span class="neg">Could not reach the server.</span>`}b.disabled=false}
-function viewGetAlerts(v){const en=TG&&TG.enabled;
-  v.innerHTML=`<h2 style="margin-top:4px">Get alerts on Telegram</h2>
-  <p style="max-width:640px">Tailwind sends you a short message when a coin first shows a strong early setup, so you do not have to watch the page.</p>
-  ${en?`<button class="btn" id="tgc" onclick="connectTg()">Connect Telegram</button><div id="tgmsg" style="margin-top:10px;font-size:13.5px"></div>`:`<div class="note" style="margin-top:6px"><b>Telegram alerts coming soon.</b> The alert engine already runs in preview mode, you can see what it would send under <a onclick="openSheet('alerts')">Alerts preview</a>.</div>`}
-  <h2>How it works</h2>
-  <ol class="steps"><li>Press <b>Connect Telegram</b>.</li><li>Telegram opens our bot. Press <b>Start</b>.</li><li>Alerts arrive with the story, the risks, and buttons for the chart and Jupiter.</li></ol>
-  <div class="mut" style="font-size:13px;max-width:640px">Commands in Telegram: <code>/themes</code> only some themes · <code>/minconviction</code> only strong setups · <code>/pause</code> and <code>/resume</code> · <code>/status</code> · <code>/stop</code> to unsubscribe. We store only your Telegram chat id and these choices.</div>
+function viewGetAlerts(v){const c=TG&&TG.calls,on=c&&c.enabled,url=c&&c.startgroup_url;
+  if(on&&url){v.innerHTML=`<h2 style="margin-top:4px">Alerts</h2>
+  <p style="max-width:640px">Add Tailwind to your Telegram group and it will post a call when a new coin shows up — from the fast scan, a full scan, or an X call.</p>
+  <p><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Add Tailwind calls to your Telegram group</a></p>
+  <div class="note" style="margin-top:10px">In the group: <code>/tier low</code>, <code>/tier average</code>, <code>/tier higher</code> or <code>/tier all</code> (default all). <code>/stop</code> unsubscribes the group. <code>/help</code> lists the commands.</div>
+  ${disclaimer()}`;return}
+  v.innerHTML=`<h2 style="margin-top:4px">Alerts</h2>
+  <p style="max-width:640px">Soon you will be able to add Tailwind calls to a Telegram group. Until the bot is on, this stays as a preview.</p>
+  <div class="note" style="margin-top:6px"><b>Alerts · soon.</b> The scanner is already running; group calls will use this button once the bot is connected.</div>
   ${disclaimer()}`}
 const disclaimer=()=>`<div class="note"><b>Not financial advice.${APP.paper_trading?" Paper trade first.":" Do your own research."}</b> Scores are transparent rules over public data; they are not predictions. Powered by CoinGecko API.</div>`;
 function tgPreview(t){return String(t||"").split(/(<\/?(?:b|i|code)>)/).map(p=>/^<\/?(b|i|code)>$/.test(p)?p:esc(p.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"))).join("")}

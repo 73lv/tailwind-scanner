@@ -16,7 +16,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
 from scanner.dashboard_data import overview, token_detail, rotation, top_pick
 from scanner.paper import Ledger
-from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch
+from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch, callsbot
 
 _OV_CACHE: dict = {}                                              # /api/overview answers by query string, kept for _OV_TTL seconds (cleared on every X ingest)
 _OV_TTL = float(os.environ.get("TAILWIND_OVERVIEW_CACHE_S", "120") or 0)
@@ -286,14 +286,15 @@ class Handler(BaseHTTPRequestHandler):
         return h
 
     def _tg_status(self) -> dict:
-        """Is the Telegram subscription bot configured? Never returns the token. Without a token the site says 'coming soon'."""
+        """Telegram status for the Alerts panel. Never returns a token or webhook secret."""
+        calls = callsbot.status()
         token = subscribers.token_if_enabled()
         if not token:
-            return {"enabled": False}
+            return {"enabled": False, "calls": calls}
         store = self._store()
         try:
             return {"enabled": True, "username": subscribers.bot_username(store.db, token), "live": os.environ.get("TELEGRAM_LIVE", "0") in ("1", "true", "yes"),
-                    "tiers": {t: subscribers.TIER_TEXT[t] for t in mcap.TIERS}}
+                    "tiers": {t: subscribers.TIER_TEXT[t] for t in mcap.TIERS}, "calls": calls}
         finally:
             store.db.close()
 
@@ -309,6 +310,33 @@ class Handler(BaseHTTPRequestHandler):
         if origin and origin.split("://", 1)[-1] != host:
             return False
         return (self.headers.get("Content-Type") or "").startswith("application/json")
+
+
+    def _calls_webhook(self, secret: str):
+        """POST /api/telegram/webhook/<TELEGRAM_WEBHOOK_SECRET>. 404 when the feature is off or the secret is wrong. Never logs the secret."""
+        hdr = self.headers.get("X-Telegram-Bot-Api-Secret-Token")
+        if not callsbot.enabled() or not callsbot.check_secret(secret, hdr):
+            return self._json({"error": "not found"}, 404)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._json({"error": "bad length"}, 400)
+        if n <= 0:
+            return self._json({"ok": True})
+        if n > 256_000:
+            self.close_connection = True
+            return self._json({"error": "body too large"}, 413)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return self._json({"error": "bad json"}, 400)
+        store = Store(self.server.db_path)
+        try:
+            callsbot.ensure(store.db)
+            callsbot.load_mirror(store.db, callsbot.mirror_path(self.server.db_path))
+            return self._json(callsbot.handle_update(store.db, body, path=callsbot.mirror_path(self.server.db_path)))
+        finally:
+            store.db.close()
 
     def _xwatch_ingest(self):
         """POST /api/xwatch/ingest  header X-Ingest-Token  body {"posts":[...<=200], "candidates":[...<=50], "theses":[...<=60]}  (<=512KB). 404 when XWATCH_INGEST_TOKEN is unset."""
@@ -341,7 +369,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "too many items", "max_posts": xwatch.MAX_POSTS, "max_candidates": xwatch.MAX_CANDIDATES, "max_theses": xwatch.MAX_THESES}, 413)
         store = Store(self.server.db_path)
         try:
-            return self._json(xwatch.ingest(store.db, posts, cands, theses=theses))
+            out = xwatch.ingest(store.db, posts, cands, theses=theses)
+            if (out.get("candidates") or {}).get("new"):
+                xwatch.kick_discover(self.server.db_path, cap=min(15, xwatch.MAX_CANDIDATES))
+            return self._json(out)
         finally:
             store.db.close()
 
@@ -364,6 +395,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True})
         if u.path == "/api/xwatch/ingest":                      # server-to-server: its own auth (X-Ingest-Token), no browser origin check
             return self._xwatch_ingest()
+        m = re.fullmatch(r"/api/telegram/webhook/([^/]+)", u.path)
+        if m:
+            return self._calls_webhook(m.group(1))
         if not self._same_origin():
             return self._json({"error": "forbidden"}, 403)
         if u.path == "/api/tg/link":                             # 'Get alerts on Telegram': a one-time deep link carrying the chosen tiers
@@ -429,7 +463,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *a):                              # quiet, and never logs query strings
         path = urlparse(self.path).path
-        sys.stderr.write("[dashboard] %s %s\n" % (self.command, "/tg/webhook/…" if path.startswith("/tg/webhook/") else path))
+        shown = "/api/telegram/webhook/…" if path.startswith("/api/telegram/webhook/") else ("/tg/webhook/…" if path.startswith("/tg/webhook/") else path)
+        sys.stderr.write("[dashboard] %s %s\n" % (self.command, shown))
 
 
 def main(argv=None):
@@ -457,6 +492,20 @@ def main(argv=None):
     print(f"Tailwind dashboard ({mode}) on http://{a.host}:{a.port}  (source: {real.mode}, db: {path}) - Data by Coingecko API", flush=True)
     if os.environ.get("TAILWIND_EMBEDDED_WATCHER", "").lower() in ("1", "true", "yes", "on"):
         embedded.start(path)
+    if callsbot.enabled():
+        try:
+            st = Store(path)
+            callsbot.ensure(st.db)
+            n = callsbot.load_mirror(st.db, callsbot.mirror_path(path))
+            st.db.close()
+            if n:
+                print(f"[calls] restored {n} group subscriber(s) from the mirror file", flush=True)
+        except Exception as e:
+            print(f"[calls] mirror not loaded: {type(e).__name__}", flush=True)
+        pub = (os.environ.get("PUBLIC_URL") or "").strip()
+        if pub.startswith("https://") and callsbot.webhook_secret():
+            ok = callsbot.set_webhook(pub)
+            print("[calls] webhook:", "set" if ok else "FAILED", flush=True)
     tok = subscribers.token_if_enabled()
     if tok:
         pub = (os.environ.get("PUBLIC_URL") or "").strip()

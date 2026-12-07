@@ -17,10 +17,14 @@ services:
         value: pro
       - key: TAILWIND_PUBLIC
         value: "1"
+      - key: PUBLIC_URL
+        value: "https://tailwind-scanner.onrender.com"
       - key: TAILWIND_EMBEDDED_WATCHER
         value: "1"
       - key: TAILWIND_SCAN_INTERVAL
         value: "600"
+      - key: FAST_SCAN_INTERVAL
+        value: "120"
       - key: TAILWIND_DAILY_CALL_BUDGET
         value: "15000"
       - key: ALERTS_ENABLED

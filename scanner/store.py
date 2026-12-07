@@ -22,9 +22,22 @@ CREATE INDEX IF NOT EXISTS ix_nar ON narratives(name, scan_id);
 """
 
 
+def signal_detail(r: dict) -> str:
+    """The JSON blob stored in signals.detail (what /api/overview reads back)."""
+    e = {k: v for k, v in (r.get("enrich") or {}).items() if k != "categories"}
+    buys, sells, traders, vol, chg, sig = r.get("buys") or {}, r.get("sells") or {}, r.get("traders") or {}, r.get("vol") or {}, r.get("chg") or {}, r.get("sig") or {}
+    return json.dumps({"sub": sig.get("sub") or {}, "metrics": sig.get("metrics") or {}, "chg": chg, "fdv": r.get("fdv"), "mcap": r.get("mcap"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"), "image": r.get("image"),
+                       "txns_h1": (buys.get("h1") or 0) + (sells.get("h1") or 0), "buys_h1": buys.get("h1"), "sells_h1": sells.get("h1"), "dex_id": r.get("dex_id"), "traders_h1": traders.get("h1"),
+                       "url": r.get("url"), "themes": r.get("themes", []), "theme": r.get("theme"),
+                       "theme_evidence": r.get("theme_evidence", []), "enrich": e,
+                       "cg_categories": r.get("cg_categories", []), "vol": vol,
+                       "stage": sig.get("stage"), "sources": r.get("sources", []), "n_pools": r.get("n_pools"),
+                       "enrich_penalty": sig.get("enrich_penalty", 0)})
+
 class Store:
     def __init__(self, path: str):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        self.path = path
         self.db = sqlite3.connect(path, timeout=30)
         self.db.execute("PRAGMA journal_mode=WAL")      # dashboard reads while the watcher writes
         self.db.executescript(SCHEMA)
@@ -129,20 +142,11 @@ class Store:
         cur = self.db.execute("INSERT INTO scans(ts,mode,tokens,api_calls) VALUES(?,?,?,?)",
                               (ts.isoformat(), mode, len(rows), api_calls))
         sid = cur.lastrowid
-        def detail(r):
-            e = {k: v for k, v in (r.get("enrich") or {}).items() if k != "categories"}
-            return json.dumps({"sub": r["sig"]["sub"], "metrics": r["sig"]["metrics"], "chg": r["chg"], "fdv": r.get("fdv"), "mcap": r.get("mcap"), "cap_usd": r.get("cap_usd"), "cap_kind": r.get("cap_kind"), "image": r.get("image"),
-                               "txns_h1": r["buys"]["h1"] + r["sells"]["h1"], "buys_h1": r["buys"]["h1"], "sells_h1": r["sells"]["h1"], "dex_id": r.get("dex_id"), "traders_h1": r["traders"]["h1"],
-                               "url": r.get("url"), "themes": r.get("themes", []), "theme": r.get("theme"),
-                               "theme_evidence": r.get("theme_evidence", []), "enrich": e,
-                               "cg_categories": r.get("cg_categories", []), "vol": r["vol"],
-                               "stage": r["sig"]["stage"], "sources": r.get("sources", []), "n_pools": r.get("n_pools"),
-                               "enrich_penalty": r["sig"].get("enrich_penalty", 0)})
         self.db.executemany("INSERT INTO signals(scan_id,token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail) "
                             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
             (sid, r["token"], r["pool"], r["symbol"], r["name"], r["sig"]["score"], r["sig"]["stage"], r["liq"],
              r["vol"]["m15"], r["vol"]["h1"], r["vol"]["h24"], r["chg"]["h1"], r["age_h"], r["price_usd"],
-             ",".join(r["sig"]["flags"]), detail(r)) for r in rows])
+             ",".join(r["sig"]["flags"]), signal_detail(r)) for r in rows])
         self.db.executemany("INSERT INTO narratives(scan_id,name,score,members,vol_h1,vol_accel,early_share,top,members_json) "
                             "VALUES(?,?,?,?,?,?,?,?,?)", [
             (sid, n["narrative"], n["score"], n["members"], n["vol_h1"], n["vol_accel"], n["early_share"],
@@ -151,6 +155,37 @@ class Store:
             (sid, c["id"], c["name"], c["vol_chg_h1"], c["vol_chg_h6"], c["h24_volume"], c["h24_tx"]) for c in categories])
         self.db.commit()
         return sid
+
+    def latest_scan_id(self) -> int | None:
+        r = self.db.execute("SELECT id FROM scans ORDER BY id DESC LIMIT 1").fetchone()
+        return r[0] if r else None
+
+    def ensure_scan(self, ts: datetime | None = None, mode: str = "fast") -> int:
+        """The latest scan id, or a new empty scan so a fast-lane / instant coin can appear before the first full scan finishes."""
+        sid = self.latest_scan_id()
+        if sid:
+            return sid
+        ts = ts or datetime.now(timezone.utc)
+        cur = self.db.execute("INSERT INTO scans(ts,mode,tokens,api_calls) VALUES(?,?,?,?)", (ts.isoformat(), mode, 0, 0))
+        self.db.commit()
+        return cur.lastrowid
+
+    def upsert_signal(self, sid: int, r: dict) -> None:
+        """Insert or replace one coin on an existing scan so it shows up on the next /api/overview without waiting for a full scan."""
+        tok = r["token"]
+        self.db.execute("DELETE FROM signals WHERE scan_id=? AND token=?", (sid, tok))
+        self.db.execute("INSERT INTO signals(scan_id,token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (sid, tok, r["pool"], r["symbol"], r["name"], r["sig"]["score"], r["sig"]["stage"], r["liq"],
+                         (r.get("vol") or {}).get("m15"), (r.get("vol") or {}).get("h1"), (r.get("vol") or {}).get("h24"),
+                         (r.get("chg") or {}).get("h1"), r.get("age_h"), r.get("price_usd"),
+                         ",".join((r.get("sig") or {}).get("flags") or []), signal_detail(r)))
+        self.db.execute("UPDATE scans SET tokens=(SELECT COUNT(*) FROM signals WHERE scan_id=?) WHERE id=?", (sid, sid))
+        self.db.commit()
+
+    def scan_tokens(self, sid: int) -> set[str]:
+        return {r[0] for r in self.db.execute("SELECT token FROM signals WHERE scan_id=?", (sid,))}
+
 
     # ---- per-token history, source cache, confirmations ---------------------------
     def token_history(self, token: str, limit: int = 400) -> list[dict]:

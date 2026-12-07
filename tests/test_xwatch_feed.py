@@ -370,6 +370,20 @@ def test_overview_prefers_a_fresh_written_thesis_and_marks_the_source():
 
 
 
+def test_record_call_keeps_the_earliest_and_calls_for_returns_age():
+    from datetime import datetime, timezone, timedelta
+    from scanner.store import Store
+    db = Store(os.path.join(tempfile.mkdtemp(), "calls.db")).db
+    now = datetime(2026, 12, 7, 16, 0, tzinfo=timezone.utc)
+    earlier = now - timedelta(minutes=12)
+    later = now - timedelta(minutes=2)
+    assert xwatch.record_call(db, A, "caller1", earlier, url="https://x.com/caller1/status/1", now=now)
+    assert not xwatch.record_call(db, A, "caller2", later, url="https://x.com/caller2/status/2", now=now)
+    got = xwatch.calls_for(db, [A], now=now)
+    assert got[A]["handle"] == "caller1" and got[A]["age_s"] == 12 * 60
+    assert abs(got[A]["age_h"] - 0.2) < 1e-9
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_") and callable(fn):

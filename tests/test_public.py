@@ -10,6 +10,14 @@ KEY = "SENTINEL-COINGECKO-KEY-123"
 TOK = "123456:TEST-TOKEN-not-real"
 
 
+_TG_KEYS = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET")
+def _hold_tg():
+    return {k: os.environ[k] for k in _TG_KEYS if k in os.environ}
+def _restore_tg(prev):
+    for k in _TG_KEYS:
+        os.environ.pop(k, None)
+    os.environ.update(prev)
+
 def serve(d, public=True):
     import dashboard
     from http.server import ThreadingHTTPServer
@@ -72,7 +80,9 @@ def test_budgeted_client_only_serves_cached_candles_and_counts_calls():
 
 def test_public_server_is_read_only_rate_limited_and_never_leaks():
     os.environ.update(TAILWIND_PUBLIC="1", COINGECKO_API_KEY=KEY)
-    os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+    prev_tg = _hold_tg()
+    for k in _TG_KEYS:
+        os.environ.pop(k, None)
     try:
         with tempfile.TemporaryDirectory() as d:
             srv, base = serve(d)
@@ -90,7 +100,8 @@ def test_public_server_is_read_only_rate_limited_and_never_leaks():
             assert req(base + "/api/paper")[0] == 404                                                # paper trading hidden (stays per-browser)
             for path, body in (("/api/paper/open", {"token": "T" * 32, "size": 50}), ("/api/backtest/run", {}), ("/api/paper/1/close", {})):
                 code, r, _ = req(base + path, body); assert code == 403 and "read-only" in r["error"]
-            assert req(base + "/api/tg/status")[1] == {"enabled": False}                             # no bot token: 'coming soon'
+            st0 = req(base + "/api/tg/status")[1]
+            assert st0["enabled"] is False and st0["calls"]["enabled"] is False                             # no bot token: 'coming soon'
             assert req(base + "/api/tg/link", {"tiers": ["low"]})[1] == {"enabled": False}
             codes = [req(base + "/api/token/" + "T" * 32, headers={"X-Forwarded-For": "9.9.9.9"})[0] for _ in range(45)]
             assert codes.count(429) >= 4 and codes[0] == 200                                         # per-IP limit (40/min)
@@ -98,11 +109,15 @@ def test_public_server_is_read_only_rate_limited_and_never_leaks():
             assert code == 429 and hdr["Retry-After"] and req(base + "/api/token/" + "T" * 32, headers={"X-Forwarded-For": "8.8.8.8"})[0] == 200   # another visitor is fine
             srv.shutdown()
     finally:
-        os.environ.pop("TAILWIND_PUBLIC"); os.environ.pop("COINGECKO_API_KEY")
+        os.environ.pop("TAILWIND_PUBLIC", None); os.environ.pop("COINGECKO_API_KEY", None)
+        _restore_tg(prev_tg)
 
 
 def test_telegram_link_endpoint_with_a_bot_token():
+    prev_tg = _hold_tg()
     os.environ.update(TAILWIND_PUBLIC="1", TELEGRAM_BOT_TOKEN=TOK)
+    os.environ.pop("TELEGRAM_BOT_USERNAME", None)
+    os.environ.pop("TELEGRAM_WEBHOOK_SECRET", None)
     old = subs.HTTP
     subs.HTTP = lambda token, method, payload, timeout=15.0: (200, {"ok": True, "result": {"username": "TailwindTestBot"}})
     try:
@@ -124,7 +139,8 @@ def test_telegram_link_endpoint_with_a_bot_token():
             srv.shutdown()
     finally:
         subs.HTTP = old
-        os.environ.pop("TAILWIND_PUBLIC"); os.environ.pop("TELEGRAM_BOT_TOKEN")
+        os.environ.pop("TAILWIND_PUBLIC", None)
+        _restore_tg(prev_tg)
 
 
 def test_token_in_a_dev_environment_is_never_polled_unless_asked():

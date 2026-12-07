@@ -234,7 +234,9 @@ def classify(coin: dict, rug: dict | None = None) -> dict:
         reasons.append(REASON_SMART_SOLD)
 
     strength = coin.get("narr_strength") or coin.get("strength")
-    if strength in ("NONE", "No clear story") or coin.get("strength_label") == "No clear story":
+    srcs = set(coin.get("sources") or [])
+    # a fast-lane or X-search find is shown even before a story is written (the honest line still appears)
+    if (strength in ("NONE", "No clear story") or coin.get("strength_label") == "No clear story") and not (srcs & {"fast", "x_search"}):
         reasons.append(REASON_NO_STORY)
 
     return {"junk": bool(reasons), "junk_reasons": reasons}

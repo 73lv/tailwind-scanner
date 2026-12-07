@@ -31,6 +31,9 @@ def test_each_junk_rule_and_combined_reasons():
     assert REASON_LOW_LIQ not in filt.classify({"liq": 3_000, "narr_strength": "STRONG"})["junk_reasons"]
     assert filt.classify({"liq": None, "narr_strength": "STRONG"})["junk"] is False  # missing liquidity is not junk
     assert REASON_NO_STORY in filt.classify({"liq": 50_000, "narr_strength": "NONE"})["junk_reasons"]
+    assert REASON_NO_STORY not in filt.classify({"liq": 50_000, "narr_strength": "NONE", "sources": ["fast"]})["junk_reasons"]
+    assert REASON_NO_STORY not in filt.classify({"liq": 50_000, "narr_strength": "NONE", "sources": ["x_search"]})["junk_reasons"]
+    assert filt.classify({"liq": 50_000, "narr_strength": "NONE", "sources": ["fast"]})["junk"] is False
     assert filt.classify({"liq": 50_000, "narr_strength": "THIN"})["junk"] is False
 
     bundled = filt.classify({"liq": 50_000, "narr_strength": "STRONG"}, rug={"risks": ["Token is bundled"], "insiders": 0, "mint_revoked": True, "freeze_revoked": True})
