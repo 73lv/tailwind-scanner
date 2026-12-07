@@ -356,6 +356,11 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard", "index.html"), encoding="utf-8").read()
     assert "Show more" in html and "Show less" in html and "-webkit-line-clamp:3" in html
     assert "toggleShowMore" in html and "wireShowMore" in html
+    # 'thesis:' is a display label on line 1 (cards and the write-up), never stored, never doubled
+    assert "function thesisLead" in html and "function thesisHtml" in html
+    assert '<b class="tlbl">thesis:</b>' in html and ".tlbl{font-weight:650}" in html
+    assert "thesisHtml(thesisLines(k))" in html and "i===0?thesisLead(t):esc(t)" in html
+    assert r"/^\s*thesis:\s*/i" in html
     assert "tierchips" not in html and "ST-EMERGING" not in html and "Why the story is rated" not in html
     assert "getTiers" not in html and "badge ST-" not in html
     assert 'id="themes"' in html and "Last scans" in html and "function cardSrcs" in html
