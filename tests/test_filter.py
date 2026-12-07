@@ -182,8 +182,8 @@ def test_junk_min_liq_is_configurable():
     old = os.environ.get("JUNK_MIN_LIQ")
     try:
         os.environ["JUNK_MIN_LIQ"] = "4000"
-        assert REASON_LOW_LIQ in filt.classify({"liq": 3_999, "narr_strength": "STRONG"})["junk_reasons"]
-        assert REASON_LOW_LIQ not in filt.classify({"liq": 4_000, "narr_strength": "STRONG"})["junk_reasons"]
+        assert filt.reason_low_liq(4_000) in filt.classify({"liq": 3_999, "narr_strength": "STRONG"})["junk_reasons"]
+        assert filt.reason_low_liq(4_000) not in filt.classify({"liq": 4_000, "narr_strength": "STRONG"})["junk_reasons"]
     finally:
         if old is None:
             os.environ.pop("JUNK_MIN_LIQ", None)
@@ -194,22 +194,22 @@ def test_junk_min_liq_is_configurable():
 def test_cap_window_excludes_outside_range_and_keeps_unknown():
     os.environ.pop("LOW_CAP_MAX", None)                      # the shared fixtures pin 50000; this test checks the real $2K-$15K default
 
-    lo, hi = filt.cap_limits({"LOW_CAP_MIN": "", "LOW_CAP_MAX": ""})
-    assert lo == 2_000 and hi == 15_000
-    assert filt.cap_limits({"LOW_CAP_MIN": "3000", "LOW_CAP_MAX": "8000"}) == (3000.0, 8000.0)
+    assert filt.band_limits({"LOW_CAP_MIN": "", "LOW_CAP_MAX": ""})["low"] == (2_000, 15_000)
+    assert filt.cap_limits({}) == (2_000, 500_000)                                   # the whole live range: lowest tier min .. highest tier max
+    assert filt.band_limits({"LOW_CAP_MIN": "3000", "LOW_CAP_MAX": "8000"})["low"] == (3000.0, 8000.0)
     assert filt.cap_reason({"cap_usd": 1_500}) == REASON_CAP_LOW
-    assert filt.cap_reason({"cap_usd": 15_001}) == REASON_CAP_HIGH
+    assert filt.cap_reason({"cap_usd": 15_001}) == filt.REASON_CAP_GAP and filt.cap_reason({"cap_usd": 500_001}) == REASON_CAP_HIGH
     assert filt.cap_reason({"cap_usd": 2_000}) is None and filt.cap_reason({"cap_usd": 15_000}) is None
     assert filt.cap_reason({"cap_usd": 8_000}) is None
     # FDV is used when market cap is missing
-    assert filt.cap_reason({"fdv": 80_000}) == REASON_CAP_HIGH
+    assert filt.cap_reason({"fdv": 30_000}) == filt.REASON_CAP_GAP and filt.cap_reason({"fdv": 80_000}) is None
     assert filt.cap_reason({"mcap": 4_000}) is None
     # no cap data is kept
     assert filt.cap_reason({}) is None and filt.cap_reason({"cap_usd": None, "fdv": None}) is None
     # select always drops cap outliers, even with show_all, and does not junk-flag them
     rows = [
         {"symbol": "IN", "token": "A"*32, "narr_strength": "STRONG", "vol_h1": 1000, "liq": 3000, "cap_usd": 8_000},
-        {"symbol": "HI", "token": "B"*32, "narr_strength": "STRONG", "vol_h1": 9000, "liq": 3000, "cap_usd": 80_000},
+        {"symbol": "HI", "token": "B"*32, "narr_strength": "STRONG", "vol_h1": 9000, "liq": 3000, "cap_usd": 600_000},
         {"symbol": "LO", "token": "C"*32, "narr_strength": "STRONG", "vol_h1": 9000, "liq": 3000, "cap_usd": 500},
         {"symbol": "??", "token": "D"*32, "narr_strength": "STRONG", "vol_h1": 2000, "liq": 3000},
     ]
@@ -218,6 +218,49 @@ def test_cap_window_excludes_outside_range_and_keeps_unknown():
     assert counts["excluded_n"] == 2 and counts["excluded_by"] == {REASON_CAP_HIGH: 1, REASON_CAP_LOW: 1}
     assert {e["reason"] for e in counts["excluded"]} == {REASON_CAP_LOW, REASON_CAP_HIGH}
     assert all(not s.get("junk") for s in shown)
+
+
+def test_cap_tiers_boundaries_gap_and_unknown():
+    for k in ("LOW_CAP_MIN", "LOW_CAP_MAX", "AVG_CAP_MIN", "AVG_CAP_MAX", "HIGH_CAP_MIN", "HIGH_CAP_MAX"):
+        os.environ.pop(k, None)
+    assert filt.band_limits({}) == {"low": (2_000, 15_000), "average": (50_000, 150_000), "higher": (150_000, 500_000)}
+    got = {v: filt.band_of_cap(v) for v in (None, 1_999, 2_000, 15_000, 15_001, 49_999, 50_000, 149_999, 150_000, 500_000, 500_001)}
+    assert got == {None: "low", 1_999: None, 2_000: "low", 15_000: "low", 15_001: None, 49_999: None, 50_000: "average", 149_999: "average",
+                   150_000: "higher", 500_000: "higher", 500_001: None}
+    assert filt.band_of({"fdv": 60_000}) == "average" and filt.band_of({"mcap": 200_000, "fdv": 9_000}) == "higher" and filt.band_of({}) == "low"   # market cap first, FDV as the fallback
+    assert [filt.cap_reason({"cap_usd": v}) for v in (1_999, 30_000, 600_000)] == [REASON_CAP_LOW, filt.REASON_CAP_GAP, REASON_CAP_HIGH]
+    assert filt.in_range({"cap_usd": 80_000}) and filt.in_range({"cap_usd": 300_000}) and filt.in_range({}) and not filt.in_range({"cap_usd": 30_000})
+    env = {"AVG_CAP_MIN": "60000", "AVG_CAP_MAX": "100000", "HIGH_CAP_MIN": "100000", "HIGH_CAP_MAX": "400000"}      # env overrides each tier
+    assert filt.band_of_cap(70_000, env) == "average" and filt.band_of_cap(100_000, env) == "higher" and filt.band_of_cap(55_000, env) is None
+    assert filt.cap_limits(env) == (2_000, 400_000)
+    # select keeps every tier, drops the gap and the top, and the coin carries its tier in band_of
+    rows = [{"symbol": s, "token": s[0] * 32, "narr_strength": "STRONG", "vol_h1": 1, "liq": 90_000, "cap_usd": v} for s, v in (("LOW", 9_000), ("AVG", 80_000), ("HIGH", 300_000), ("GAP", 30_000), ("TOP", 900_000))]
+    shown, counts = filt.select(rows, show_all=True)
+    assert sorted(x["symbol"] for x in shown) == ["AVG", "HIGH", "LOW"] and counts["excluded_by"] == {filt.REASON_CAP_GAP: 1, REASON_CAP_HIGH: 1}
+
+
+def test_junk_liquidity_floor_follows_the_cap_tier():
+    for k in ("JUNK_MIN_LIQ", "JUNK_MIN_LIQ_AVG", "JUNK_MIN_LIQ_HIGH"):
+        os.environ.pop(k, None)
+    assert (filt.junk_min_liq({}), filt.junk_min_liq({}, "low"), filt.junk_min_liq({}, "average"), filt.junk_min_liq({}, "higher")) == (3_000, 3_000, 10_000, 25_000)
+
+    def junky(cap, liq):
+        r = filt.classify({"cap_usd": cap, "liq": liq, "narr_strength": "STRONG"})
+        return any(x.startswith("liquidity under") for x in r["junk_reasons"]), r["junk_reasons"]
+    assert junky(8_000, 2_999)[0] and not junky(8_000, 3_000)[0]                               # low: $3K
+    assert junky(80_000, 9_999)[0] and not junky(80_000, 10_000)[0]   # average: $10K (a low-tier liquidity is junk here)
+    assert junky(300_000, 24_999)[0] and not junky(300_000, 25_000)[0] and junky(300_000, 12_000)[0]            # higher: $25K
+    assert junky(None, 2_000)[0] and not junky(None, 3_500)[0]                                 # no cap data counts as low
+    assert "liquidity under $10K" in junky(80_000, 5_000)[1] and "liquidity under $25K" in junky(300_000, 5_000)[1] and REASON_LOW_LIQ in junky(8_000, 100)[1]
+    assert not junky(300_000, None)[0]                                                          # missing liquidity is never junk
+    os.environ.update({"JUNK_MIN_LIQ": "4000", "JUNK_MIN_LIQ_AVG": "12000", "JUNK_MIN_LIQ_HIGH": "30000"})
+    try:
+        assert junky(8_000, 3_999)[0] and not junky(8_000, 4_000)[0]
+        assert junky(80_000, 11_999)[0] and not junky(80_000, 12_000)[0]
+        assert junky(300_000, 29_999)[0] and not junky(300_000, 30_000)[0]
+    finally:
+        for k in ("JUNK_MIN_LIQ", "JUNK_MIN_LIQ_AVG", "JUNK_MIN_LIQ_HIGH"):
+            os.environ.pop(k, None)
 
 
 def test_alerts_skip_coins_outside_the_cap_window():
@@ -233,7 +276,7 @@ def test_alerts_skip_coins_outside_the_cap_window():
         scan([r])
         return r
 
-    high = row(token="H"*40, symbol="HI", narr_strength="STRONG", cap_usd=80_000)
+    high = row(token="H"*40, symbol="HI", narr_strength="STRONG", cap_usd=600_000)
     ok = row(token="W"*40, symbol="WW", narr_strength="STRONG", cap_usd=8_000)
     with tempfile.TemporaryDirectory() as d:
         db = Store(os.path.join(d, "a.db")).db

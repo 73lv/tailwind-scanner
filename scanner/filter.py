@@ -5,11 +5,12 @@ insider-heavy wallets on RugCheck, an active mint or freeze authority,
 concentrated holders, or no clear story. Missing data (RugCheck down, unknown
 authorities, no holder breakdown) is not junk by itself.
 
-A coin with liquidity under JUNK_MIN_LIQ (default $3K) is junk. Missing liquidity
-is not junk. $3K is low enough that it does not wipe out the $2K–$15K cap window.
+Liquidity floors follow the cap tier: junk when liquidity is under $3K in Low ($2K-$15K), $10K in Average ($50K-$150K)
+or $25K in Higher ($150K-$500K); env JUNK_MIN_LIQ (Low, the original knob), JUNK_MIN_LIQ_AVG, JUNK_MIN_LIQ_HIGH. Missing liquidity is not junk.
 
-Coins outside LOW_CAP_MIN–LOW_CAP_MAX (market cap, else FDV) are excluded entirely
-(not junk-flagged) with reason 'cap_low' or 'cap_high'. A coin with no cap data is kept.
+Cap tiers (market cap, else FDV): low $2K-$15K, average $50K-$150K, higher $150K-$500K (env LOW_CAP_MIN/MAX, AVG_CAP_MIN/MAX,
+HIGH_CAP_MIN/MAX). Coins in the gaps ($15K-$50K) or outside the whole range are excluded entirely (not junk-flagged) with reason
+'cap_low', 'cap_gap' or 'cap_high'. A coin with no cap data is kept and counts as Low.
 
 Default list: in-range, non-junk only, sorted Strong > Emerging > Thin, then 1h volume desc.
 Pass show_all=1 to include junk (cap-excluded coins stay out). Alerts never fire for junk or cap-excluded coins.
@@ -20,14 +21,25 @@ import os
 TOP10_MAX = 50.0
 INSIDER_HIGH = 20          # same count the write-up already treats as "may be bundled"
 
-# Live window: only coins in [LOW_CAP_MIN, LOW_CAP_MAX] are listed / alerted / written up.
-# Env overrides are USD floats. A coin with no cap (and no FDV) is kept.
-LOW_CAP_MIN = 2_000.0
-LOW_CAP_MAX = 15_000.0
-JUNK_MIN_LIQ = 3_000.0
+# Cap tiers (USD). A coin with no cap (and no FDV) is kept and counts as Low.
+BANDS = ("low", "average", "higher")
+BAND_DEFAULTS = {"low": (2_000.0, 15_000.0), "average": (50_000.0, 150_000.0), "higher": (150_000.0, 500_000.0)}
+BAND_ENV = {"low": ("LOW_CAP_MIN", "LOW_CAP_MAX"), "average": ("AVG_CAP_MIN", "AVG_CAP_MAX"), "higher": ("HIGH_CAP_MIN", "HIGH_CAP_MAX")}
+BAND_LABEL = {"low": "Low", "average": "Average", "higher": "Higher"}
+LOW_CAP_MIN, LOW_CAP_MAX = BAND_DEFAULTS["low"]
+JUNK_MIN_LIQ = 3_000.0                                                   # Low tier floor (env JUNK_MIN_LIQ)
+BAND_MIN_LIQ = {"low": JUNK_MIN_LIQ, "average": 10_000.0, "higher": 25_000.0}
+BAND_LIQ_ENV = {"low": "JUNK_MIN_LIQ", "average": "JUNK_MIN_LIQ_AVG", "higher": "JUNK_MIN_LIQ_HIGH"}
 REASON_LOW_LIQ = "liquidity under $3K"
 REASON_CAP_LOW = "cap_low"
 REASON_CAP_HIGH = "cap_high"
+REASON_CAP_GAP = "cap_gap"                                               # between two tiers ($15K-$50K)
+
+
+def reason_low_liq(floor: float) -> str:
+    k = floor / 1000.0
+    return f"liquidity under ${k:.0f}K" if abs(k - round(k)) < 1e-9 else f"liquidity under ${k:.1f}K"
+
 
 REASON_BUNDLED = "bundled wallets"
 REASON_INSIDERS = "high insider share"
@@ -91,29 +103,49 @@ def rug_from(row: dict) -> dict | None:
 
 
 
-def junk_min_liq(env=None) -> float:
-    """Liquidity floor for the junk flag, from JUNK_MIN_LIQ (default $3K)."""
-    env = os.environ if env is None else env
-    raw = env.get("JUNK_MIN_LIQ")
+def _env_num(env, key, default):
+    raw = env.get(key)
     if raw is None or str(raw).strip() == "":
-        return JUNK_MIN_LIQ
+        return default
     n = _num(raw)
-    return n if n is not None else JUNK_MIN_LIQ
+    return n if n is not None else default
+
+
+def junk_min_liq(env=None, band: str | None = None) -> float:
+    """Liquidity floor for the junk flag in one cap tier (default Low): $3K Low (JUNK_MIN_LIQ), $10K Average (JUNK_MIN_LIQ_AVG), $25K Higher (JUNK_MIN_LIQ_HIGH)."""
+    env = os.environ if env is None else env
+    band = band if band in BANDS else "low"
+    return _env_num(env, BAND_LIQ_ENV[band], BAND_MIN_LIQ[band])
+
+
+def band_limits(env=None) -> dict:
+    """{'low': (min, max), 'average': (min, max), 'higher': (min, max)} in USD, from the env overrides or the defaults."""
+    env = os.environ if env is None else env
+    out = {}
+    for b in BANDS:
+        d_lo, d_hi = BAND_DEFAULTS[b]
+        lo, hi = _env_num(env, BAND_ENV[b][0], d_lo), _env_num(env, BAND_ENV[b][1], d_hi)
+        out[b] = (hi, lo) if hi < lo else (lo, hi)
+    return out
 
 
 def cap_limits(env=None) -> tuple[float, float]:
-    """(min, max) USD from LOW_CAP_MIN / LOW_CAP_MAX, falling back to the module defaults."""
-    env = os.environ if env is None else env
-    def one(key, default):
-        raw = env.get(key)
-        if raw is None or str(raw).strip() == "":
-            return default
-        n = _num(raw)
-        return n if n is not None else default
-    lo, hi = one("LOW_CAP_MIN", LOW_CAP_MIN), one("LOW_CAP_MAX", LOW_CAP_MAX)
-    if hi < lo:
-        lo, hi = hi, lo
-    return lo, hi
+    """The whole live window: (lowest tier min, highest tier max). Coins in the gaps between tiers are still excluded (see band_of)."""
+    lim = band_limits(env)
+    return min(v[0] for v in lim.values()), max(v[1] for v in lim.values())
+
+
+def band_of_cap(v, env=None) -> str | None:
+    """'low' | 'average' | 'higher' for a cap value; None when it sits in a gap or outside every tier. Boundaries: each tier includes its minimum;
+    Average stops just under its maximum (that value is Higher's minimum). An unknown cap (None) is Low."""
+    if v is None:
+        return "low"
+    lim = band_limits(env)
+    for b in BANDS:
+        lo, hi = lim[b]
+        if lo <= v < hi or (v == hi and (b != "average" or hi != lim["higher"][0])):
+            return b
+    return None
 
 
 def cap_of(coin: dict) -> tuple[float | None, str | None]:
@@ -130,17 +162,23 @@ def cap_of(coin: dict) -> tuple[float | None, str | None]:
     return None, None
 
 
-def cap_reason(coin: dict, env=None) -> str | None:
-    """'cap_low' / 'cap_high' when the coin is outside the live window; None if it should be kept (including unknown cap)."""
+def band_of(coin: dict, env=None) -> str | None:
+    """The cap tier of a coin (market cap, else FDV); Low when it has no cap data; None when it is excluded."""
     v, _ = cap_of(coin)
-    if v is None:
+    return band_of_cap(v, env)
+
+
+def cap_reason(coin: dict, env=None) -> str | None:
+    """'cap_low' / 'cap_gap' / 'cap_high' when the coin is outside every tier; None if it should be kept (including unknown cap)."""
+    v, _ = cap_of(coin)
+    if v is None or band_of_cap(v, env) is not None:
         return None
     lo, hi = cap_limits(env)
     if v < lo:
         return REASON_CAP_LOW
     if v > hi:
         return REASON_CAP_HIGH
-    return None
+    return REASON_CAP_GAP
 
 
 def cap_exclusion(coin: dict, env=None) -> dict | None:
@@ -168,8 +206,9 @@ def classify(coin: dict, rug: dict | None = None) -> dict:
     """Return {junk, junk_reasons} for one coin. Does not mutate the coin."""
     reasons: list[str] = []
     liq = _num(coin.get("liq"))
-    if liq is not None and liq < junk_min_liq():
-        reasons.append(REASON_LOW_LIQ)
+    floor = junk_min_liq(band=band_of(coin) or "low")                # the floor follows the cap tier
+    if liq is not None and liq < floor:
+        reasons.append(reason_low_liq(floor))
 
     rug = rug if isinstance(rug, dict) else rug_from(coin)
     if isinstance(rug, dict):

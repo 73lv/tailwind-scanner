@@ -81,7 +81,7 @@ def test_public_server_is_read_only_rate_limited_and_never_leaks():
             assert req(base + "/api/app")[1]["public"] and not req(base + "/api/app")[1]["paper_trading"]
             c, o, _ = req(base + "/api/overview?tiers=low,mid")
             assert c == 200 and o["signals"][0]["symbol"] == "DOGX" and o["cap"]["tiers"] == ["low", "mid"]
-            assert req(base + "/api/overview?tiers=high")[1]["signals"] == []
+            assert req(base + "/api/overview")[1]["cap"]["bands"]["average"]["shown"] == 0
             blob = ""
             for path in ("/", "/api/overview", "/api/alerts", "/api/rotation", "/api/app", "/api/tg/status", "/healthz", "/api/token/" + "T" * 32):
                 st, body, _ = req(base + path) if path != "/" else (200, {"html": urllib.request.urlopen(base + "/").read().decode()}, None)

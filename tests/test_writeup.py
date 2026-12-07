@@ -320,6 +320,11 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     assert 'const CHIPS=[["all","All"],["hot","Hot now"],["new","New"],["watch","☆ Watchlist"]]' in html
     assert '["confirmed"' not in html and 'chip=h.get("chip")||"all"' in html and "HOTFALL" not in html and "HOT_MIN" not in html
     assert "Show all" in html and "pickTheme" in html
+    # market cap tier switch: Low / Average / Higher, default Low, plain chip buttons, per-tier filter, no Early tag or story badge
+    assert 'const BANDS=[["low","Low","$2K–$15K"],["average","Average","$50K–$150K"],["higher","Higher","$150K–$500K"]]' in html
+    assert 'band=h.get("band")||"low"' in html and "function pickBand" in html and 'class="seg"' in html and 'aria-label="Market cap tier"' in html
+    assert 'if(c!=="watch")l=l.filter(s=>bandOf(s)===S.band)' in html and "bandOf(s)===S.band&&isHidden(s)" in html
+    assert "<button class=\"ch ${S.band===k" in html and "Early" not in html[html.index("const BANDS"):html.index("function pickTheme")]
 
 
 

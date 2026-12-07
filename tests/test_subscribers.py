@@ -209,15 +209,15 @@ def test_process_scan_sends_to_subscribers_only_when_live_and_never_to_shared_ch
     db = mkdb()
     tg = Tg(); subs.HTTP = tg
     subs.upsert(db, 11, tiers=["mid"])
-    mid_row = mkrow(80, token="M" * 40, symbol="MIDC"); mid_row["fdv"], mid_row["mcap"] = 300_000, None
+    mid_row = mkrow(80, token="M" * 40, symbol="MIDC"); mid_row["fdv"], mid_row["mcap"] = 800_000, None
     mcap.mark([mid_row], 100_000, 50_000); scan([mid_row])
     env = {"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50", "TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_CHAT_ID": "999"}
     out = process_scan(db, Config(env), [mid_row], [], 1, datetime.now(timezone.utc), log=lambda *_: None)
-    assert out["new"] == 0 and out.get("skipped_cap") == 1 and not tg.sent()                            # mid cap is outside the live $2K–$15K window: no alert, even for a mid subscriber
+    assert out["new"] == 0 and out.get("skipped_cap") == 1 and not tg.sent()                            # $800K is above every cap tier: no alert, even for a mid subscriber
     db2 = mkdb(); subs.upsert(db2, 11, tiers=["mid"]); tg.calls.clear()
-    mid_row2 = mkrow(80, token="N" * 40, symbol="MIDD"); mid_row2["fdv"], mid_row2["mcap"] = 250_000, None; mcap.mark([mid_row2], 100_000, 50_000); scan([mid_row2])
+    mid_row2 = mkrow(80, token="N" * 40, symbol="MIDD"); mid_row2["fdv"], mid_row2["mcap"] = 30_000, None; mcap.mark([mid_row2], 100_000, 50_000); scan([mid_row2])
     out = process_scan(db2, Config({**env, "TELEGRAM_LIVE": "1"}), [mid_row2], [], 1, datetime.now(timezone.utc), log=lambda *_: None)
-    assert out["new"] == 0 and out.get("skipped_cap") == 1 and not tg.sent()                            # live on: still dropped; mid/high never leave the cap window
+    assert out["new"] == 0 and out.get("skipped_cap") == 1 and not tg.sent()                            # live on: still dropped; a $30K coin sits in the gap between tiers and never leaves the cap window
     db3 = mkdb(); tg.calls.clear()                                                                      # nobody wants Mid: a Mid coin raises no alert at all
     out = process_scan(db3, Config({**env, "TELEGRAM_LIVE": "1"}), [mid_row2], [], 1, datetime.now(timezone.utc), log=lambda *_: None)
     assert out["new"] == 0 and not tg.sent()

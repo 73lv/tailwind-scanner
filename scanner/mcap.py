@@ -129,6 +129,8 @@ def mark(rows: list[dict], max_mcap=None, early_mcap=None) -> dict:
         r["cap_usd"], r["cap_kind"] = pick(r.get("mcap"), r.get("fdv"))
         r["cap_status"] = status(r["cap_usd"], max_mcap, early_mcap)
         r["cap_tier"] = tier(r["cap_usd"])
+        from . import filter as _filt
+        r["band"] = _filt.band_of(r)                         # low / average / higher (None = excluded: in a gap or outside every tier)
         n[r["cap_status"]] += 1
     return n
 
@@ -153,10 +155,10 @@ def compact_money(v) -> str:
 
 
 def window_label(lo=None, hi=None, env=None) -> str:
-    """The live list window as '$2K-$15K' (or the env override)."""
+    """The live cap tiers as '$2K–$15K, $50K–$150K, $150K–$500K' (or the env overrides); two numbers give one range."""
     if lo is None or hi is None:
         from . import filter as filt
-        lo, hi = filt.cap_limits(env)
+        return ", ".join(f"{compact_money(a)}–{compact_money(b)}" for a, b in filt.band_limits(env).values())
     return f"{compact_money(lo)}" + "–" + f"{compact_money(hi)}"
 
 

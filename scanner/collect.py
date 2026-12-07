@@ -63,10 +63,10 @@ def normalise(pool: dict, tokens: dict, source: str, now: datetime) -> dict | No
 
 
 def collect(client, network="solana", trending=("5m", "1h", "6h", "24h"), new_pages=5, top_pages=1,
-            category_ids=(), log=print, trending_p2=("1h",)):
+            category_ids=(), log=print, trending_p2=("1h", "6h", "24h")):
     now = datetime.now(timezone.utc)
     plan = [(f"trending_{d}", lambda d=d: client.trending_pools(network, d)) for d in trending]
-    plan += [(f"trending_{d}_p2", lambda d=d: client.trending_pools(network, d, 2)) for d in trending_p2]     # sub-$100K coins are plentiful in page 2 / newer pools
+    plan += [(f"trending_{d}_p2", lambda d=d: client.trending_pools(network, d, 2)) for d in trending_p2]     # page 2 reaches the $50K-$500K coins that page 1 (the biggest movers) misses
     plan += [(f"new_p{p}", lambda p=p: client.new_pools(network, p)) for p in range(1, new_pages + 1)]
     plan += [(f"top_vol_p{p}", lambda p=p: client.top_pools(network, p)) for p in range(1, top_pages + 1)]
     plan += [(f"cat:{c}", lambda c=c: client.category_pools(c)) for c in category_ids]

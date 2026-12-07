@@ -37,6 +37,7 @@ header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;
 .chips .lb{flex:none;font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.05em;text-transform:uppercase;padding-right:2px}
 .ch{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--mut);border-radius:99px;padding:6px 14px;font-size:13.5px;cursor:pointer;white-space:nowrap;font-weight:500}
 .ch:hover{background:var(--hov);color:var(--txt)}.ch.on{background:var(--gsoft);color:var(--txt);font-weight:700;border-color:var(--g)}
+.seg{flex:none;display:inline-flex;gap:0}.seg .ch{border-radius:0;margin-left:-1px}.seg .ch:first-child{border-radius:99px 0 0 99px;margin-left:0}.seg .ch:last-child{border-radius:0 99px 99px 0}.seg .ch.on{position:relative}
 .ch small{color:var(--mut);font-weight:500;margin-left:3px}
 select{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:99px;padding:6px 12px;font:inherit;font-size:13.5px;flex:none;max-width:200px}
 input{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 9px;font:inherit;width:100%}
@@ -193,12 +194,15 @@ const ul=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 
 /* ---------- state in the URL hash: #chip=hot&theme=Tech%20%2F%20AI&t=<token>&v=alerts ---------- */
 const CHIPS=[["all","All"],["hot","Hot now"],["new","New"],["watch","☆ Watchlist"]];
-function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";return {chip,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v"),p:h.get("p")}}
-function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);if(n.v==="shared"&&n.p)h.set("p",n.p);history.replaceState(null,"","#"+h.toString())}
+const BANDS=[["low","Low","$2K–$15K"],["average","Average","$50K–$150K"],["higher","Higher","$150K–$500K"]];   /* market cap tiers: Low is the default */
+function parseHash(){const h=new URLSearchParams(location.hash.replace(/^#/,""));let chip=h.get("chip")||"all";if(!CHIPS.some(c=>c[0]===chip))chip="all";let band=h.get("band")||"low";if(!BANDS.some(b=>b[0]===band))band="low";return {chip,band,theme:h.get("theme")||"",t:h.get("t"),v:h.get("v"),p:h.get("p")}}
+function setHash(p){const n={...parseHash(),...p};const h=new URLSearchParams();if(n.chip&&n.chip!=="all")h.set("chip",n.chip);if(n.band&&n.band!=="low")h.set("band",n.band);if(n.theme)h.set("theme",n.theme);if(n.t)h.set("t",n.t);if(n.v)h.set("v",n.v);if(n.v==="shared"&&n.p)h.set("p",n.p);history.replaceState(null,"","#"+h.toString())}
 let APP={public:false,paper_trading:true}, TG=null;
 function toggleTheme(){const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("tw_theme",n)}catch(e){}$("#themebtn").textContent=n==="dark"?"☀️":"🌙"}
 let S=parseHash(), DATA=null, ROT=null, ALR=null, SHOWN=25, TOPEN=false;
 function pick(chip){S.chip=chip;SHOWN=25;setHash({chip});drawChips();drawView()}
+function pickBand(b){S.band=b;SHOWN=25;setHash({band:b});drawChips();drawView()}
+function bandOf(s){return s.band||"low"}
 function pickTheme(t){S.theme=t||"";SHOWN=25;setHash({theme:S.theme});drawThemes();drawChips();drawView()}
 
 /* ---------- watchlist (localStorage) ---------- */
@@ -237,7 +241,7 @@ function drawHeader(){const d=DATA;if(!d||d.empty||d.error){$("#headline").textC
   $("#wdot").className="dot"+(d.watcher.running?" on":"");$("#wdot").title=d.watcher.running?"Live: scanning every few minutes":"Watcher stopped";
   const tm=d.top_meta,tmL=tm?`<div style="font-weight:500;font-size:12.5px;margin-top:2px">🔥 Top narrative right now: <b>${esc(tm.name)}</b> · ${tm.n} coins · lead ${esc(tm.lead.symbol||"")}${tm.lead.cap?" "+esc(fmtc(tm.lead.cap))+" mcap":""}${tm.lead.vol_h1?", "+esc(fmtc(tm.lead.vol_h1))+" 1h volume":""}${tm.lead.liq?", "+esc(fmtc(tm.lead.liq))+" liquidity":""}</div>`:"";$("#headline").innerHTML=esc((d.headline||{}).text||"")+tmL;$("#headline").className="";
   $("#ref").textContent=`Scan ${Math.round(d.scan.age_s/60)} min ago · ${lagos(d.scan.ts)} Lagos`}
-function themeCounts(){const m={};((DATA||{}).signals||[]).forEach(s=>{if(realTheme(s.theme))m[s.theme]=(m[s.theme]||0)+1});return m}
+function themeCounts(){const m={};((DATA||{}).signals||[]).forEach(s=>{if(bandOf(s)===S.band&&realTheme(s.theme))m[s.theme]=(m[s.theme]||0)+1});return m}
 function drawThemes(){const el=$("#themes");if(!el)return;const d=DATA;if(!d||d.empty||d.error||!(d.narratives||[]).length){el.style.display="none";return}
   el.style.display="";el.className="themes"+(TOPEN?" open":"");
   const n=d.narratives.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).slice(0,8);
@@ -255,12 +259,14 @@ function heatStrip(){if(!ROT)return `<div class="mut">Loading…</div>`;if(ROT.e
   return h+`<div class="legend"><span>${lagos(ROT.ts[0])}</span><span class="sp"></span><i style="background:rgba(239,68,68,.9)"></i>cooling<i style="background:var(--flat)"></i>flat<i style="background:rgba(34,197,94,.9)"></i>heating up<span class="sp"></span><span>${lagos(ROT.ts[N-1])} Lagos</span></div></div>`}
 const THEME_LIST=["Animal","Tech / AI","Finance / DeFi","Gaming","Politics / Celebrity","Viral"];   /* static: always selectable, even before the first scan */
 function drawChips(){const c=themeCounts(),th=[...THEME_LIST,...Object.keys(c).filter(t=>!THEME_LIST.includes(t))];if(S.theme&&!th.includes(S.theme))th.push(S.theme);const nw=Object.keys(WL()).length,cp=(DATA&&DATA.cap)||{};
-  $("#chips").innerHTML=CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
+  const bl=BANDS.map(([k,l,r])=>`<button class="ch ${S.band===k?"on":""}" onclick="pickBand('${k}')" title="Market cap ${r}">${l}</button>`).join("");
+  $("#chips").innerHTML=`<span class="seg" role="group" aria-label="Market cap tier">${bl}</span>`+CHIPS.map(([k,l])=>`<button class="ch ${S.chip===k?"on":""}" onclick="pick('${k}')">${l}${k==="watch"&&nw?` (${nw})`:""}</button>`).join("")+
    `<select aria-label="Theme" onchange="pickTheme(this.value)"><option value="">All themes</option>${th.map(t=>`<option value="${esc(t)}" ${S.theme===t?"selected":""}>${esc(t)} (${c[t]||0})</option>`).join("")}</select>`;
   const sc=((DATA||{}).story||{}).counts||{};
-  const hid=(((DATA||{}).signals)||[]).filter(isHidden).length||(sc.hidden||sc.NONE||0);
+  const hid=(((DATA||{}).signals)||[]).filter(s=>bandOf(s)===S.band&&isHidden(s)).length;
   $("#chips").innerHTML+=`<label class="nostory" title="By default the list hides junk coins (thin liquidity, risky mint or holders, or no clear story). Turn this on to see them."><input type="checkbox" ${SHOWALL?"checked":""} onchange="toggleShowAll()"> Show all${hid?` (${hid} hidden)`:""}</label>`;
-  $("#capnote").textContent=cp.coins?`${cp.shown} coins · market cap is FDV when CoinGecko has no market cap yet`:""}
+  const nb=(((DATA||{}).signals)||[]).filter(s=>bandOf(s)===S.band).length;
+  $("#capnote").textContent=cp.coins?`${nb} ${S.band} cap coins · market cap is FDV when CoinGecko has no market cap yet`:""}
 
 /* ---------- the list of coin cards ---------- */
 const CHIPEMPTY={hot:"Nothing is hot right now. A coin is “hot” when it is just starting or gaining momentum and scores 50+.",
@@ -269,6 +275,7 @@ let SHOWALL=false;try{SHOWALL=localStorage.getItem("tw_showall")==="1"}catch(e){
 function toggleShowAll(){SHOWALL=!SHOWALL;try{localStorage.setItem("tw_showall",SHOWALL?"1":"0")}catch(e){}drawChips();drawView()}
 function isHidden(s){const c=s.card||{};return !!(s.junk||s.hidden||c.junk||c.hidden||(s.filter&&(s.filter.junk||s.filter.hidden)))}
 function filtered(){let l=(DATA.signals||[]).slice();const c=S.chip;
+  if(c!=="watch")l=l.filter(s=>bandOf(s)===S.band);
   if(c==="hot")l=l.filter(s=>s.card.hot);
   else if(c==="new")l=l.filter(s=>(s.age_h??99)<6);else if(c==="watch"){const w=WL();l=l.filter(s=>w[s.ca])}
   if(S.theme)l=l.filter(s=>s.theme===S.theme);
@@ -323,7 +330,7 @@ function drawView(){const v=$("#view"),d=DATA;
   if(d.error){v.innerHTML=`<div class="empty">Could not load data. Retrying…</div>`;return}
   if(d.empty){v.innerHTML=`<div class="empty"><div style="font-size:30px">⏳</div>The first scan is running. This page fills in by itself in a minute or two.</div>`;return}
   const l=filtered();let h="";
-  if(!l.length){h=`<div class="empty">${S.chip==="watch"?`<div style="font-size:30px">☆</div>${Object.keys(WL()).length?"None of your starred coins are on the latest scan.":"Your watchlist is empty. Tap the ☆ on a coin to follow it (saved in this browser only)."}`:esc(CHIPEMPTY[S.chip]||"Nothing matches.")}${S.theme?`<br><br><button class="btn sec" onclick="pickTheme('')">Show all themes</button>`:""}</div>`}
+  if(!l.length){h=`<div class="empty">${S.chip==="watch"?`<div style="font-size:30px">☆</div>${Object.keys(WL()).length?"None of your starred coins are on the latest scan.":"Your watchlist is empty. Tap the ☆ on a coin to follow it (saved in this browser only)."}`:esc(CHIPEMPTY[S.chip]||`No coins in the ${(BANDS.find(b=>b[0]===S.band)||[])[1]||"Low"} tier (${(BANDS.find(b=>b[0]===S.band)||[])[2]||""}) match right now.`)}${S.theme?`<br><br><button class="btn sec" onclick="pickTheme('')">Show all themes</button>`:""}</div>`}
   else h=`<div class="list">${HASH_COLS}${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
   if(S.chip==="watch"){const w=WL(),have=new Set((d.signals||[]).map(s=>s.ca)),off=Object.keys(w).filter(k=>!have.has(k));
     if(off.length)h+=`<h2>Not on the latest scan</h2><div style="display:flex;gap:6px;flex-wrap:wrap">${off.map(k=>`<button class="ch" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <span class="mut" style="font-size:11px">${esc(shortCA(k))}</span></button>`).join("")}</div>`}
@@ -573,7 +580,7 @@ async function paperEnter(tok){const b=$("#pb");b.disabled=true;$("#pmsg").textC
 
 
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#drawer").classList.contains("open"))closeD();else closeSheet()}});
-window.addEventListener("hashchange",()=>{const p=parseHash();S.chip=p.chip;S.theme=p.theme;S.v=p.v;drawChips();drawThemes();if(DATA)drawView();
+window.addEventListener("hashchange",()=>{const p=parseHash();S.chip=p.chip;S.band=p.band;S.theme=p.theme;S.v=p.v;drawChips();drawThemes();if(DATA)drawView();
   if(p.t)openD(p.t);else $("#drawer").classList.remove("open");if(p.v){$("#sheet").classList.add("open");drawSheet();if(p.v==="getalerts"&&!TG)loadTg();if(p.v==="track"&&!TRACK)loadTrack();if(p.v==="portfolio"||p.v==="shared")refreshPX()}else $("#sheet").classList.remove("open")});
 async function loadApp(){try{APP=await (await fetch("/api/app")).json()}catch(e){}
   if(!APP.paper_trading){$("#paperlink").style.display="none";$("#disc").textContent="Not financial advice. Do your own research.";if(S.v==="paper")closeSheet();if(DATA)drawView()}}

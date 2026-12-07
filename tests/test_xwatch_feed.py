@@ -221,7 +221,7 @@ def test_candidates_validate_dedupe_and_queue_without_lookups():
 def test_discovery_adds_in_range_coins_skips_the_rest_and_caches_negatives():
     store = Store(os.path.join(tempfile.mkdtemp(), "x.db"))
     xwatch.ingest(store.db, [], [cand(A, "WatcherGuru", 1, "AAA"), cand(B, "randomtrader", 2, "BBB"), cand(C, "elonmusk", 3, "CCC"), cand(D, "nypost", 4, "DDD")], now=NOW)
-    fc = FakeClient({A: pool_json(A, "AAA", "A Token", fdv=12_000, liq=8_000), B: pool_json(B, "BBB", "B Token", fdv=400_000, liq=90_000), D: pool_json(D, "DDD", "D Token", fdv=9_000, liq=1_500)})
+    fc = FakeClient({A: pool_json(A, "AAA", "A Token", fdv=12_000, liq=8_000), B: pool_json(B, "BBB", "B Token", fdv=700_000, liq=90_000), D: pool_json(D, "DDD", "D Token", fdv=9_000, liq=1_500)})
     rows = [{"token": D, "symbol": "DDD", "sources": ["new_p1"]}]                         # D is already tracked by the pool sources
     out = xwatch.discover(fc, store, rows, NOW, log=lambda *_: None, env={})
     assert out["added"] == 1 and out["out_of_range"] == 1 and out["not_found"] == 1 and out["known"] == 1

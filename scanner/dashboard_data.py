@@ -178,17 +178,17 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         comps.append({"symbol": r[2], "cap": cv, "theme": classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))["theme"],
                       "token": r[0], "name": r[3], "age_h": r[11], "liq": r[6], "vol_h1": r[8], "tweets": _tweet_urls(store, r[0]),
                       **lore_mod.comp_extra(r[3] or r[2], r[2], store.lore_get(r[0]), store.conf_get(r[0]))})
-    # a wider pool than 'top' is assessed (story research is cached), then the list is re-ranked with the story and cut to 'top'
-    pool_n = max(top * 3, 60)
+    # a wider pool than 'top' is assessed per cap tier (story research is cached), then each tier is re-ranked with the story and cut to 'top'
+    pool_n = max(top * 2, 45)
     def _row_cap(c):
         r, d, cv, ck, cs, tr = c
         return {"cap_usd": cv, "cap_kind": ck, "mcap": d.get("mcap"), "fdv": d.get("fdv"), "token": r[0], "symbol": r[2]}
     # live window first (before thesis): drop cap_low / cap_high entirely; unknown cap is kept
     in_window = [c for c in cand if filt.in_range(_row_cap(c))]
-    # default list is the live cap window (plus unknown cap). An explicit mid/high request still filters by tier.
-    if set(tiers) - {"low"}:
-        in_window = [c for c in in_window if c[5] in tiers]
-    shown = sorted(in_window, key=lambda c: -(c[0][4] + mc.boost(c[4])))[:pool_n]
+    band_of = {c[0][0]: filt.band_of(_row_cap(c)) for c in in_window}
+    shown = []
+    for b in filt.BANDS:                                   # Low / Average / Higher each get their own pool
+        shown += sorted([c for c in in_window if band_of[c[0][0]] == b], key=lambda c: -(c[0][4] + mc.boost(c[4])))[:pool_n]
     picks, over = shown, []
     sigs = []
     for r, d, cv, ck, cs, tr in picks + over:
@@ -199,6 +199,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
                      "chg": d.get("chg", {}), "chg_m5": (d.get("chg") or {}).get("m5"), "dex_id": d.get("dex_id"), "buys_h1": d.get("buys_h1"), "sells_h1": d.get("sells_h1"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "cap_usd": cv, "cap_kind": ck, "cap_status": cs, "cap_tier": tr,
                      "cg_categories": d.get("cg_categories", []), "image": d.get("image"),
                      "sources": d.get("sources"), "n_pools": d.get("n_pools")})
+        sigs[-1]["band"] = band_of[r[0]]
         c = classify(r[3], r[2], (d.get("enrich") or {}).get("category_ids"))     # theme computed on the fly, same rules as the scanner
         sigs[-1]["theme"], sigs[-1]["themes"], sigs[-1]["theme_evidence"] = c["theme"], [c["theme"]], c["evidence"]
     for s_ in sigs:                                       # tiny price history per coin (one point per scan), for the sparkline on each row
@@ -237,7 +238,16 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["card"]["more"] = wu_mod.more_payload((s["card"]["lore"] or {}).get("sources"), s.get("smart"), s.get("junk_reasons"))
         s.pop("lore_view", None)
     shown_n = len([s for s in sigs if s["narr_strength"] != "NONE"])
-    sigs, filt_counts = filt.select(sigs, show_all=show_all, top=top)
+    sigs, filt_counts = filt.select(sigs, show_all=show_all, top=None)
+    bands = {}
+    kept = []
+    for b in filt.BANDS:                                   # the list is cut per tier, so a busy tier never hides another
+        inb = [s for s in sigs if s.get("band") == b]
+        bands[b] = {"shown": len(inb[:top]), "clean": len([s for s in inb if not s.get("junk")]), "junk": len([s for s in inb if s.get("junk")]),
+                    "label": filt.BAND_LABEL[b], "min": filt.band_limits()[b][0], "max": filt.band_limits()[b][1], "min_liq": filt.junk_min_liq(band=b)}
+        kept += inb[:top]
+    sigs = kept
+    filt_counts["shown"] = len(sigs)
     dist = {k: len([s for s in sigs if s["narr_strength"] == k]) for k in ("STRONG", "EMERGING", "THIN", "NONE")}
     for i, n in enumerate(narr, 1):
         n["summary"] = explain_narrative(n)
@@ -254,7 +264,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
             "filter": filt_counts,
             "cap": {"tiers": list(tiers), "low_max": None if lo_max == float("inf") else lo_max, "mid_max": mid_max, "early": min(ea, lo_max), "low": counts["low"], "mid": counts["mid"],
                     "high": counts["high"], "unknown": counts["unknown"], "micro": counts["micro"], "min": mc.floor(), "early_n": counts["early"], "shown": len(sigs), "coins": len(cand), "note": mc.NOTE_FDV,
-                    "window_min": win_lo, "window_max": win_hi, "window": mc.window_label(win_lo, win_hi)},
+                    "window_min": win_lo, "window_max": win_hi, "window": mc.window_label(), "bands": bands},
             "hints": hn.header(H, sigs), "top_meta": wu_mod.top_meta(comps),
             "headline": plain.headline(sigs, narr), "narratives": narr, "unthemed": unthemed, "signals": sigs, "categories": cats,
             "attribution": "Data by Coingecko API"}

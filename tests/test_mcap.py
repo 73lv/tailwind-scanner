@@ -55,8 +55,9 @@ def test_overview_filters_by_tier_and_counts():
         s = o["signals"][0]
         assert s["cap_usd"] == 40_000 and s["cap_kind"] == "FDV" and s["cap_status"] == "early" and s["cap_tier"] == "low"
         assert s["card"]["cap"] == "$40K" and s["card"]["cap_label"] == "FDV" and s["card"]["early"] and s["card"]["tier"] == "low" and s["card"]["tier_label"] == "Low cap"
-        o2 = overview(st, d, tiers=("mid", "high"))                    # chips: Mid + High only -> the Low coin is hidden, themes still count every coin
-        assert o2["signals"] == [] and o2["cap"]["low"] == 1 and o2["narratives"]
+        o2 = overview(st, d, tiers=("mid", "high"))                    # the old Mid/High chips are gone: the argument no longer hides anything
+        assert [s["symbol"] for s in o2["signals"]] == ["DOGX"] and o2["signals"][0]["band"] == "low" and o2["cap"]["low"] == 1 and o2["narratives"]
+        assert o2["cap"]["bands"]["low"]["shown"] == 1 and o2["cap"]["bands"]["average"]["shown"] == 0 and o2["cap"]["bands"]["higher"]["shown"] == 0
         assert [x["symbol"] for x in overview(st, d, tiers="low,mid")["signals"]] == ["DOGX"]
         assert overview(st, d, tiers="garbage")["cap"]["tiers"] == ["low"]
         t = token_detail(st, None, "T" * 32)
@@ -71,7 +72,8 @@ def test_unknown_market_cap_is_shown_as_question_mark_and_is_not_a_pick():
         r["fdv"] = None
         st.save_scan(datetime.now(timezone.utc), "coingecko-pro", [r], [], [], 1)
         o = overview(st, d, tiers=("low", "mid", "high"))
-        assert o["signals"] == [] and o["cap"]["unknown"] == 1                 # no number: never listed, never given a tier
+        assert o["cap"]["unknown"] == 1 and [x["symbol"] for x in o["signals"]] == ["UNK"] and o["signals"][0]["band"] == "low"   # no cap data is kept, in the Low tier, and never a made-up number
+        assert o["signals"][0]["cap_usd"] is None
 
 
 def test_alerts_show_mcap_and_tier_and_skip_other_tiers():
@@ -89,10 +91,28 @@ def test_alerts_show_mcap_and_tier_and_skip_other_tiers():
         cfg = Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50", **(env or {})})
         return process_scan(db, cfg, [x], [], 1, datetime.now(timezone.utc), log=lambda *_: None)
     assert run(900_000)["new"] == 0 and (run(900_000).get("skipped_tier") == 1 or run(900_000).get("skipped_cap") == 1)  # High cap: outside the live window / alert tiers
-    assert run(300_000)["new"] == 0 and run(5_000)["new"] == 1                            # Mid is outside the live window; $5K is in it
-    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 0                          # mid opt-in still dropped by the $2K–$15K cap window
+    assert run(300_000)["new"] == 0 and run(5_000)["new"] == 1                            # $300K is in the Higher cap tier but the default alert tier is low
+    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 1                          # mid opt-in lets the Higher tier through
     assert run(5_000, {"ALERTS_TIERS": "low,mid,high"})["new"] == 1                       # $5K stays in the live window
-    assert run(20_000)["new"] == 0 and run(12_000)["new"] == 1                            # $20K is over the $15K max; $12K is in range
+    assert run(20_000)["new"] == 0 and run(12_000)["new"] == 1                            # $20K sits in the gap between Low and Average; $12K is in range
+
+
+def test_overview_lists_each_cap_tier_with_its_own_counts():
+    with tempfile.TemporaryDirectory() as d:
+        st = Store(os.path.join(d, "b.db"))
+        rows = []
+        for i, (sym, v) in enumerate((("LOWA", 9_000), ("AVGA", 80_000), ("AVGB", 120_000), ("HIGA", 300_000), ("GAPA", 30_000), ("TOPA", 900_000))):
+            r = pool(token=chr(65 + i) * 32, symbol=sym, name=sym + " coin", pool=chr(97 + i) * 32, price_usd=1.0, url="u", fdv=float(v))
+            r["sig"] = score_pool(r)
+            rows.append(r)
+        st.save_scan(datetime.now(timezone.utc), "coingecko-pro", rows, [], [], 1)
+        o = overview(st, d)
+        by = {s["symbol"]: s["band"] for s in o["signals"]}
+        assert by == {"LOWA": "low", "AVGA": "average", "AVGB": "average", "HIGA": "higher"}          # gap and above-$500K coins are not listed
+        b = o["cap"]["bands"]
+        assert [(k, b[k]["shown"]) for k in ("low", "average", "higher")] == [("low", 1), ("average", 2), ("higher", 1)]
+        assert (b["average"]["min"], b["average"]["max"], b["average"]["min_liq"], b["higher"]["min_liq"], b["low"]["min_liq"]) == (50_000, 150_000, 10_000, 25_000, 3_000)
+        assert o["cap"]["window"] == "$2K–$15K, $50K–$150K, $150K–$500K"
 
 
 if __name__ == "__main__":
