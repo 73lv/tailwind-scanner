@@ -7,7 +7,7 @@ tied to it, and the post its own X link cites. Website text, token-page descript
     "there's chatter on x about <keyword>" / "so i think $TICKER could run as a <topic> play" line.
     Only real-data lines:
     - if buys clearly exceed sells: "there's signs of real buying, N buys vs M sells in the last hour."
-    - if a real non-own-account X post is linked to the coin: "@handle posted about it on x."
+    - (removed, Adam) the "@handle posted about it on x." line is never written by the template
     - otherwise: "no clear story on x yet, it's just trading on momentum."
   A handwritten thesis (ingest, thesis_source=written) overrides this. The UI still prefixes line 1 with 'thesis:'.
   thesis        the lines joined; thesis_short the first line, clipped; lead is always empty.
@@ -692,15 +692,8 @@ def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t:
     """Template fallback only: real-data lines, never a keyword-meta chatter story. A handwritten thesis overrides this later.
 
     If buys clearly exceed sells: "there's signs of real buying, N buys vs M sells in the last hour."
-    If a real non-own-account X post is linked: "@handle posted about it on x."
     Otherwise: "no clear story on x yet, it's just trading on momentum."
     The vamp is a card badge, never a thesis line."""
-    ev = ev or {}
-    posts = x_posts(ev)
-    own = _own_words(name, sym)
-    own_handles = ev.get("own_handles") or []
-    others = [q for q in posts if q.get("handle") and not _is_own(q["handle"], own, own_handles, sym)]
-
     def tidy(line: str) -> str:
         out = _lc_keep(line, [])
         out = re.sub(r"\s{2,}", " ", out).strip()
@@ -713,11 +706,7 @@ def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t:
     signs = _buying_counts(t or {}, dex)
     if signs:
         lines.append(signs if signs.endswith(".") else signs + ".")
-    for q in others:
-        handle = (q.get("handle") or "").lstrip("@")
-        if handle:
-            lines.append(f"@{handle} posted about it on x.")
-            break
+    # Adam hates "@handle posted about it on x.": the template never adds it. With no buying line, the honest no-story line is used.
     if not lines:
         return [HONEST_LINE]
     return [x for x in (tidy(x) for x in lines) if x][:3]

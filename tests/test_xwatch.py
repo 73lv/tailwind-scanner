@@ -139,7 +139,7 @@ def test_thesis_comes_from_the_x_posts_and_skips_the_coins_own_account():
     th = w["thesis"]
     assert "chatter on x" not in " ".join(w["thesis_lines"]) and "so i think" not in " ".join(w["thesis_lines"])
     assert any(l.startswith("there's signs of real buying") for l in w["thesis_lines"])
-    assert "@elonmusk posted about it on x." in w["thesis_lines"]
+    assert w["thesis_lines"] == ["there's signs of real buying, 80 buys vs 40 sells in the last hour."]
     assert "survives Q-day" not in th and "per the X post" not in th              # the coin's own account is never the catalyst
     assert w["lead"] == ""
     assert "holds" not in th.lower() and "dies if" not in th.lower() and not th.startswith("Thesis")

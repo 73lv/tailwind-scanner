@@ -59,7 +59,7 @@ def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
     th = w["thesis"]
     assert "chatter on x" not in th and "so i think $PQC" not in th
     assert "there's signs of real buying" in th or "@" in th or "no clear story on x yet" in th
-    assert "posted about it on x." in th and "@" in th and "following" not in th
+    assert "posted about it on x." not in th and "following" not in th
     assert "chatter on x" not in th and "quantum-resistant encryption" not in th
     assert "The cat that survives Q-day" not in th and "survives Q-day" not in w["first"]
     assert "holds" not in th.lower() and "dies if" not in th.lower()
@@ -146,7 +146,7 @@ def test_vamp_clause_names_the_original_ticker_and_mcap():
     assert "per the X post" not in w["thesis"]
     assert w["thesis_lines"] and 1 <= len(w["thesis_lines"]) <= 3 and all("vamp of" not in x.lower() for x in w["thesis_lines"])
     assert w["thesis"] == " ".join(w["thesis_lines"])
-    assert len(w["thesis_short"]) <= 110 and 2 <= len(sentences(w["thesis"])) <= 3
+    assert len(w["thesis_short"]) <= 110 and 1 <= len(sentences(w["thesis"])) <= 3   # template is now just the buying line (no "@handle posted about it on x.")
 
 
 def test_the_writeup_follows_the_format_rules_everywhere():
@@ -160,7 +160,7 @@ def test_the_writeup_follows_the_format_rules_everywhere():
     assert "survives Q-day" not in text
     assert not w["thesis"].startswith(("Early", "Why now", "Thesis:", "Lead:", "thesis:", "lead:"))
     assert all("OG" not in s["label"] for s in lv["sources"] if s["kind"] in ("post", "news", "site"))             # OG never sits on an X link
-    assert 2 <= len(sentences(w["thesis"])) <= 3 and len(w["thesis_short"]) <= 110 and len(w["thesis"]) <= 320
+    assert 1 <= len(sentences(w["thesis"])) <= 3 and len(w["thesis_short"]) <= 110 and len(w["thesis"]) <= 320
     assert w["lead"] in ("", None)
     assert "holds" not in w["thesis"].lower() and "dies if" not in w["thesis"].lower()
     # age of the coin stays out of the thesis (it is a header badge)
@@ -297,10 +297,10 @@ def test_live_junk_topics_and_promo_catalysts_are_dropped():
     hood = lines("Bitcoiner", "BITCOINER", "Sat The Cat leads Robinhood Chain’s 24h gainers, with Bitcoiner in second. Both pools are less than a day old.", "HoodFyn")
     assert "chatter on x" not in " ".join(hood) and all("so i think" not in x for x in hood)
     # a real linked post is cited; we never invent a keyword story, even from a weak or promo post
-    assert lines("Sat", "SAT", "@DeltaXtc Good morning sir Megz  Sat the cat? Millions by the end of the day", "jerryguy00") == ["@jerryguy00 posted about it on x."]
-    assert lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors") == ["@jup_enjoyoors posted about it on x."]
+    assert lines("Sat", "SAT", "@DeltaXtc Good morning sir Megz  Sat the cat? Millions by the end of the day", "jerryguy00") == [writeup.HONEST_LINE]
+    assert lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors") == [writeup.HONEST_LINE]
     assert "vamp" not in " ".join(lines("Poppy", "POPPY", "literally going to wrong charity #vamp", "jup_enjoyoors"))
-    assert lines("BackPay", "BackPay", "I just joined the queue to claim $BACKPAY My spot in the queue: #21,400 Get paid for your X activity", "Lfuadbr") == ["@Lfuadbr posted about it on x."]
+    assert lines("BackPay", "BackPay", "I just joined the queue to claim $BACKPAY My spot in the queue: #21,400 Get paid for your X activity", "Lfuadbr") == [writeup.HONEST_LINE]
     promo = lines("QRL", "QRL", "Quantum-resistant since 2018. The world’s most secure and awesome digital asset storage for everyone entirely free.", "Atlantis_Ex")
     assert all("awesome" not in x and "free" not in x for x in promo) and not any(x.startswith("most importantly") for x in promo)
     stub = lines("Cat", "CAT", "In Thailand, a cat bit police officers and was booked as a known delinquent complete with a full", "Rainmaker1973")
@@ -318,7 +318,7 @@ def test_topic_skips_profanity_and_filler_words():
         return writeup.compose(name, sym, None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": text, "handle": handle}})["thesis_lines"]
     g = lines("Gemma", "GEMMA", "Okay holy fuck read 4chan now has an AI mascot girl, Gemma-Chan Shes blowing up rn with hacked posts etc, LOOK", "fearonchain")
     assert "chatter on x" not in " ".join(g) and "fuck" not in " ".join(g) and "so i think" not in " ".join(g)
-    assert lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt") == ["@creamyxbt posted about it on x."]
+    assert lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt") == [writeup.HONEST_LINE]
     assert all("dies if" not in x for x in lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt"))
 
 
@@ -328,9 +328,7 @@ def test_thesis_lines_split_context_signs_and_catalyst():
     w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "quantum", "n": 3}, t, None, None, "EMERGING",
                         {"role": "vamp", "og": {"symbol": "OGX", "cap": 7700}}, [], {}, ev)
     lines = w["thesis_lines"]
-    assert len(lines) == 2
-    assert lines[0] == "there's signs of real buying, 156 buys vs 100 sells in the last hour."
-    assert lines[1] == "@WatcherGuru posted about it on x."
+    assert lines == ["there's signs of real buying, 156 buys vs 100 sells in the last hour."]
     assert all("chatter on x" not in x and "so i think" not in x and "most importantly" not in x for x in lines)
     assert all("vamp of" not in x.lower() and "check the ca" not in x.lower() for x in lines)
     assert "vamp of" not in w["thesis"] and "vamp of" not in w["thesis_short"]
@@ -349,7 +347,6 @@ def test_template_fallback_is_real_data_only_never_chatter_story():
     w = writeup.compose("Post-Quantum Cat", "PQC", {"kw": "attention"}, t, None, None, "EMERGING", None, [], {}, ev)
     assert w["thesis_lines"] == [
         "there's signs of real buying, 80 buys vs 40 sells in the last hour.",
-        "@elonmusk posted about it on x.",
     ]
     blob = " ".join(w["thesis_lines"])
     assert "chatter on x" not in blob and "so i think" not in blob and "attention play" not in blob
@@ -380,7 +377,8 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     # 'thesis:' is a display label on line 1 (cards and the write-up), never stored, never doubled
     assert "function thesisLead" in html and "function thesisHtml" in html
     assert '<b class="tlbl">thesis:</b>' in html and ".tlbl{font-weight:650}" in html
-    assert "thesisHtml(thesisLines(k))" in html and "i===0?thesisLead(t):esc(t)" in html
+    assert "thesisHtml(thesisLines(k).slice(0,1))" in html and "i===0?thesisLead(t):esc(t)" in html   # row: line 1 only, lines 2-3 under Show more
+    assert "thesisRestHtml(thesisLines(k))" in html
     assert r"/^\s*thesis:\s*/i" in html
     # called tag + New chip recency; Alerts panel (group calls) hides as 'soon' until the bot is on
     assert "function recencyH" in html and "calledB(s.called)" in html and "called ${esc(lab)} ago" in html
@@ -402,6 +400,45 @@ def test_dashboard_page_clamps_the_thesis_and_uses_show_more():
     assert "function tierEmpty" in html and "coins in the ${bd[1]} tier" in html
     assert "<button class=\"ch ${S.band===k" in html and "Early" not in html[html.index("const BANDS"):html.index("function pickTheme")]
 
+
+
+def test_row_shows_written_line_one_and_rest_under_show_more_and_template_drops_posted_about():
+    """Adam, 8 Dec 2026: the list row showed the template while the detail panel showed the written thesis.
+    The row now renders thesis line 1 only and puts lines 2-3 under Show more, from the same thesisLines() the detail uses.
+    The template never writes "@handle posted about it on x."; it keeps the buying line, else the honest no-story line."""
+    import shutil, subprocess
+    html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard", "index.html"), encoding="utf-8").read()
+    card_js = html[html.index("function coinCard"):html.index("function drawView")]
+    assert '<div class="nar">${thesisHtml(thesisLines(k).slice(0,1))}</div>' in card_js
+    assert "${thesisRestHtml(thesisLines(k))}${moreHtml(" in card_js
+    assert "thesisLines(k).length>1" in card_js
+    node = shutil.which("node")
+    if node:
+        a = html.index("function clipStory")
+        b = html.index("function storyLine")
+        r0 = html.index("function thesisRestHtml")
+        r1 = html.index("\n", html.index("return rest.length", r0))
+        js = ("const esc=x=>String(x??'');\n" + html[a:b] + html[r0:r1] + r"""
+const written=["pump fun dropped new terms for deposit matching, so i think $assets could run as a pump fun digital assets play.",
+  "there's signs of real buying, 588 buys vs 223 sells in the last hour.",
+  "most importantly, @bondorindexoor posted that pump fun's new deposit matching terms now call the coins on it \"digital assets\"."];
+const row={card:{lore:{thesis_lines:written,thesis_source:"written"}}};
+const lines=thesisLines(row.card);
+const visible=thesisHtml(lines.slice(0,1));
+const rest=thesisRestHtml(lines);
+if(!visible.includes("pump fun dropped new terms")) throw new Error("row line 1 is not the written line: "+visible);
+if(visible.includes("signs of real buying")) throw new Error("row shows more than line 1");
+if(!rest.includes("588 buys vs 223 sells")||!rest.includes("most importantly, @bondorindexoor")) throw new Error("rest missing: "+rest);
+console.log("node ok");
+""")
+        out = subprocess.run([node, "-e", js], capture_output=True, text=True)
+        assert out.returncode == 0 and "node ok" in out.stdout, out.stderr
+    # template: no "@handle posted about it on x."
+    ev = {"x_watch": {"catalysts": [{"handle": "elonmusk", "text": "We need quantum security now."}], "mentions": []}}
+    buying = writeup.compose("Post-Quantum Cat", "PQC", None, {"buys_h1": 80, "sells_h1": 40}, None, None, "EMERGING", None, [], {}, ev)["thesis_lines"]
+    assert buying == ["there's signs of real buying, 80 buys vs 40 sells in the last hour."]
+    nobuy = writeup.compose("Post-Quantum Cat", "PQC", None, {"buys_h1": 10, "sells_h1": 10}, None, None, "EMERGING", None, [], {}, ev)["thesis_lines"]
+    assert nobuy == [writeup.HONEST_LINE]
 
 
 if __name__ == "__main__":
