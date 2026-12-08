@@ -312,6 +312,8 @@ function sparkMini(v,up){if(!v||v.length<3)return `<span class="mut" style="font
 const SRCICON={og:"↩ ",post:"𝕏 ",news:"📰 ",trending:"📈 ",site:"🌐 ",watch:"👁 ",link:"🔗 ",context:"📰 ",social:"💬 "};
 const srcShort=x=>({post:"post by "+((x.label.match(/\(@([^)]+)\)/)||[])[1]?"@"+x.label.match(/\(@([^)]+)\)/)[1]:"X"),site:"website"}[x.kind]||x.label.replace(/ \(.*\)$/,""));
 const srcChip=x=>`<a class="sc" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(x.label+": "+x.title)}" onclick="event.stopPropagation()">${SRCICON[x.kind]||"🔗 "}${esc(srcShort(x))} ↗</a>`;
+/* The coin's own website / X account chips (kept); X posts, original-token, news, trends, GeckoTerminal and Telegram links are source links (removed). */
+const ownChip=x=>!!x&&(x.kind==="site"||(x.kind==="link"&&/^(website|x account)$/i.test(String(x.label||"").trim())));
 function cardSrcs(s){const k=s.card||{},seen=new Set(),out=[];
   const isWeb=x=>x&&(x.kind==="site"||(x.kind==="link"&&/^website$/i.test(x.label||"")));
   const add=x=>{const u=safeUrl(x&&x.url);if(!u)return;const key=isWeb(x)?"website":u.toLowerCase().replace(/^https?:\/\/(www\.)?/,"").replace(/\/+$/,"");if(seen.has(key))return;seen.add(key);out.push({...x,url:u})};
@@ -319,7 +321,8 @@ function cardSrcs(s){const k=s.card||{},seen=new Set(),out=[];
   const p=k.profile||{};
   (p.websites||[]).forEach(u=>add({kind:"site",label:"Website",title:u,url:u}));
   if(p.twitter)add({kind:"link",label:"X account",title:"@"+p.twitter,url:"https://x.com/"+encodeURIComponent(p.twitter)});
-  return out.slice(0,5)}
+  /* Adam, 8 Dec 2026: "remove the links" = the source links under each coin. Only the coin's own website and X chips stay. */
+  return out.filter(ownChip).slice(0,5)}
 function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp.length>1?sp[sp.length-1]>=sp[0]:(s.chg_h1||0)>=0,srcs=cardSrcs(s);
   return `<div class="coin ${k.strength==="NONE"?"ns":""}" onclick="openD('${esc(s.ca)}')">
    ${starBtn(s.ca,s.symbol,s.name,s.price)}<span class="rk hm">${i+1}</span>
@@ -353,8 +356,8 @@ function writeupBlock(d){const L=d.lore||{},W=L.writeup||d.writeup||{},k=d.card|
   const lines=thesisLines({lore:L,writeup:W,thesis_lines:W.thesis_lines,thesis:W.thesis||(typeof d.thesis==="string"?d.thesis:"")});
   if(!lines.length)return "";
   return `<div class="sec th">${lines.map((t,i)=>`<p class="wu">${i===0?thesisLead(t):esc(t)}</p>`).join("")}</div>`}
-function loreSources(d){const L=d.lore;if(!L)return "";const srcs=(L.sources||[]).filter(x=>safeUrl(x.url));
-  return `<div class="srcs" style="margin:2px 0 8px">${srcs.length?srcs.map(srcChip).join(""):`<span class="mut" style="font-size:13px">No sources found: nothing was invented to fill the gap.</span>`}</div>`}
+function loreSources(d){const L=d.lore;if(!L)return "";const srcs=cardSrcs({card:{...(d.card||{}),lore:L,profile:(d.card||{}).profile||(d.thesis||{}).profile}});   /* same chips as the row: own website / X only */
+  return srcs.length?`<div class="srcs" style="margin:2px 0 8px">${srcs.map(srcChip).join("")}</div>`:""}
 async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open"); $("#dbody").innerHTML=`<div class="empty">Loading…</div>`;
   let d;try{d=await (await fetch("/api/token/"+tok)).json()}catch(e){d={error:"Could not load this coin."}}
   if(d.error){$("#dbody").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return}
@@ -376,7 +379,7 @@ async function openD(tok){ setHash({t:tok}); $("#drawer").classList.add("open");
   <details class="md"><summary>More</summary>
    ${trackLine(d.ca)}
    <div class="sec risk"><h3>Risks</h3>${ul(p.risks)}</div>
-   <div class="sec"><h3>Sources</h3>${loreSources(d)}${outside||((p.sources_note&&!/could not reach|HTTP\s*\d/i.test(p.sources_note))?`<div class="mut" style="font-size:14px">${esc(p.sources_note)}</div>`:"")}${outside&&p.sources_note&&!/could not reach|HTTP\s*\d/i.test(p.sources_note)?`<div class="mut" style="font-size:12px">${esc(p.sources_note)}</div>`:""}${ctx}</div>
+   ${loreSources(d)?`<div class="sec"><h3>Sources</h3>${loreSources(d)}</div>`:""}
    <div class="mut" style="font-size:13px;margin:4px 0 8px">${esc(d.summary||"")}</div>
    <div class="mut" style="font-size:12px">Price, 5-minute candles (last ~6h) ${chg!=null?`<span class="${chg>=0?"pos":"neg"}">${chg>=0?"+":""}${chg.toFixed(1)}%</span>`:""}</div>${candles(c)}
    <div class="mut" style="font-size:12px;margin-top:10px">Score history (per scan)</div>${spark((d.history||[]).map(x=>x.score),70,"#38bdf8","rgba(56,189,248,.12)")}
