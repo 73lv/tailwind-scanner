@@ -842,7 +842,9 @@ def written_of(db, address: str, now: datetime | None = None) -> dict | None:
         return None
     age = now.timestamp() - float(row[3] or 0)
     return {"address": address, "lines": [str(x) for x in lines[:3]], "post_url": row[1], "handle": row[2],
-            "received_at": float(row[3] or 0), "age_s": round(age), "fresh": 0 <= age < THESIS_TTL_H * 3600}
+            "received_at": float(row[3] or 0), "age_s": round(age),
+            # overview / detail pass the scan time as `now`; a thesis pushed after that scan has a negative age but is the newest one, so it counts as fresh
+            "fresh": age < THESIS_TTL_H * 3600}
 
 
 def written_for(db, address: str, now: datetime | None = None) -> dict | None:
@@ -854,9 +856,11 @@ def written_for(db, address: str, now: datetime | None = None) -> dict | None:
 def apply_written(lv: dict, token: str, db, now: datetime | None = None) -> str:
     """If a fresh handwritten thesis exists, put it on lv['writeup'] and return 'written'; otherwise 'template'."""
     rec = written_for(db, token, now)
-    wu = lv.setdefault("writeup", {}) if isinstance(lv, dict) else None
-    if not wu:
+    if not isinstance(lv, dict):
         return "template"
+    wu = lv.get("writeup")
+    if not isinstance(wu, dict):                                # a missing or empty write-up is fine: the written lines fill it
+        wu = lv["writeup"] = {}
     if rec:
         from . import writeup as wu_mod
         lines = rec["lines"]

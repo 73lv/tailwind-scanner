@@ -372,6 +372,33 @@ def test_overview_prefers_a_fresh_written_thesis_and_marks_the_source():
 
 
 
+def test_written_thesis_pushed_after_the_scan_shows_on_overview_and_detail():
+    """Deploy wipes the DB, the first scan runs, then the feed pushes theses: that scan is older than the theses.
+    The written lines must still replace the template on the overview row and the detail panel (and an empty write-up must not block them)."""
+    from scanner.dashboard_data import overview, token_detail
+    from test_scoring import pool
+    from scanner.scoring import score_pool
+    scan_t = datetime.now(timezone.utc) - timedelta(minutes=5)
+    with tempfile.TemporaryDirectory() as d:
+        st = Store(os.path.join(d, "t.db"))
+        r = pool(token=A, symbol="PQC", name="Post-Quantum Cat", pool="P" * 32, price_usd=0.5, url="u", fdv=8_000.0)
+        r["sig"] = score_pool(r)
+        st.save_scan(scan_t, "coingecko-pro", [r], [], [], 1)
+        written = ["quantum resistance is getting talked about on x, so i think $pqc could run as a quantum security play.",
+                   "there's signs of real buying, 20 buys vs 10 sells in the last hour."]
+        xwatch.ingest(st.db, [], theses=[_thesis(A, written)], now=datetime.now(timezone.utc))
+        row = next(s for s in overview(st, d)["signals"] if s["token"] == A)
+        assert row["thesis_source"] == "written" and row["card"]["lore"]["thesis_source"] == "written"
+        assert row["card"]["lore"]["thesis_lines"] == written
+        det = token_detail(st, None, A, live=False)
+        assert det["thesis_source"] == "written" and det["lore"]["writeup"]["thesis_lines"] == written
+        # empty write-up dict on the lore view: still replaced
+        lv = {"writeup": {}, "story": []}
+        assert xwatch.apply_written(lv, A, st.db, scan_t) == "written" and lv["writeup"]["thesis_lines"] == written
+        # still expires 6 hours after it was pushed
+        assert xwatch.written_for(st.db, A, datetime.now(timezone.utc) + timedelta(hours=7)) is None
+
+
 def test_record_call_keeps_the_earliest_and_calls_for_returns_age():
     from datetime import datetime, timezone, timedelta
     from scanner.store import Store
