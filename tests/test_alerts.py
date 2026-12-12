@@ -22,7 +22,7 @@ def env(**kw):
     return e
 
 
-def mkrow(score=66.0, liq=90_000, token=CA, symbol="CLAU", name="Cat Claudia", stage="BUILDING", flags=(), buy=0.66):
+def mkrow(score=66.0, liq=7_000, token=CA, symbol="CLAU", name="Cat Claudia", stage="BUILDING", flags=(), buy=0.66):
     r = pool(token=token, symbol=symbol, name=name, pool="POOL" + token[:8], price_usd=0.01, url="u", liq=liq, age_h=2.0, fdv=8_000)
     r["cap_usd"], r["cap_kind"], r["cap_status"], r["cap_tier"] = 8_000.0, "MCap", "early", "low"
     r["sig"] = score_pool(r)
@@ -148,11 +148,11 @@ def test_followups_invalidated_and_confirmed_are_threaded_and_once():
         st = Store(os.path.join(d, "t.db")); now = datetime.now(timezone.utc); cfg = Config(env())
         r0 = [mkrow(52)]; process_scan(st.db, cfg, r0, scan(r0), 1, now)
         r1 = [mkrow(66)]; process_scan(st.db, cfg, r1, scan(r1), 2, now + timedelta(minutes=5))
-        bad = [mkrow(66, liq=40_000)]                                                     # liquidity < 60% of the 90K at alert
+        bad = [mkrow(66, liq=3_500)]                                                      # liquidity < 60% of the 7K at alert (still over the $3K Low floor)
         out = process_scan(st.db, cfg, bad, scan(bad), 3, now + timedelta(minutes=10))
         assert out["followups"] == 1
         f = feed(st.db)[0]
-        assert f["trigger"] == "followup_invalidated" and f["reply_to"] and "below 60%" in f["rendered"]["telegram"]["text"] and "$40.0K" in f["rendered"]["telegram"]["text"]
+        assert f["trigger"] == "followup_invalidated" and f["reply_to"] and "below 60%" in f["rendered"]["telegram"]["text"] and "$3.5K" in f["rendered"]["telegram"]["text"]
         assert process_scan(st.db, cfg, bad, scan(bad), 4, now + timedelta(minutes=15))["followups"] == 0   # only once
         # confirmed path (new coin)
         t2 = "E" * 44
@@ -171,7 +171,7 @@ def test_telegram_message_is_short_plain_and_has_full_ca():
     L = t.split("\n")
     assert len(L) <= 10, L                                                       # scannable: at most ~10 lines
     assert L[0].startswith("🟡 <b>CLAU · Watch</b>") or L[0].startswith("🟢 <b>CLAU · Strong</b>")
-    for frag in ("+25% 1h", "$90.0K liquidity", "640 holders", "⚠️ <b>Risk:</b>", "🚪 <b>Exit:</b> Liquidity falls below $54.0K", f"<code>{CA}</code>", "Not financial advice"):
+    for frag in ("+25% 1h", "$7.0K liquidity", "640 holders", "⚠️ <b>Risk:</b>", "🚪 <b>Exit:</b> Liquidity falls below $4.2K", f"<code>{CA}</code>", "Not financial advice"):
         assert frag in t, frag
     for jargon in ("HIGH", "MEDIUM", "BUILDING", "EARLY", "accel", "pace", "Score", "Theme:"):
         assert jargon not in t, jargon
@@ -209,7 +209,7 @@ def test_live_send_is_mocked_threaded_and_never_leaks_secrets():
         assert [b["text"] for b in tg["reply_markup"]["inline_keyboard"][0]] == ["Chart", "Jupiter quote"]      # http://127.0.0.1 button dropped
         xc = next(c for c in net.calls if "api.x.com" in c[0])
         assert xc[2]["Authorization"].startswith("OAuth ") and len(xc[1]["text"]) <= 280 and "ats" not in xc[2]["Authorization"]
-        bad = [mkrow(66, liq=30_000)]; process_scan(st.db, cfg, bad, scan(bad), 3, now + timedelta(minutes=10), log=logs.append)
+        bad = [mkrow(66, liq=3_500)]; process_scan(st.db, cfg, bad, scan(bad), 3, now + timedelta(minutes=10), log=logs.append)
         tg2 = [c for c in net.calls if "telegram" in c[0]][-1][1]
         assert tg2["reply_to_message_id"] == 777                                               # follow-up is a reply to the original message
         dump = json.dumps([dict(a) for a in feed(st.db)]) + " ".join(logs) + json.dumps([c[1] for c in net.calls if "telegram" not in c[0]])

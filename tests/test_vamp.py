@@ -142,6 +142,40 @@ def test_dashboard_rows_and_detail_carry_the_vamp_badge():
         assert "vamp" in det["lore"]
 
 
+
+def test_a_vamp_that_already_holds_3x_the_originals_liquidity_is_displaced():
+    me = dict(ME, liq=30_000.0)
+    r = vamp.detect(me, [peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=305000.0, liq=10_000.0)], None)
+    assert r["role"] == "vamp" and r["displaced"] is True and r["og"]["liq"] == 10_000.0     # exactly 3x counts
+    r = vamp.detect(dict(me, liq=29_999.0), [peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=305000.0, liq=10_000.0)], None)
+    assert r["role"] == "vamp" and r["displaced"] is False                                   # just under 3x is a plain vamp
+    r = vamp.detect(dict(ME, liq=None), [peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=305000.0, liq=10_000.0)], None)
+    assert r["displaced"] is False                                                           # unknown liquidity never counts as displaced
+    r = vamp.detect(me, [peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=305000.0, liq=None)], None)
+    assert r["displaced"] is False
+    og = vamp.detect(ME, [peer("B" * 44, "PQC", "Post-Quantum Cat", 5)], None)
+    assert og["role"] == "og" and "displaced" not in og                                      # only a vamp carries the flag
+
+
+def test_assess_passes_the_coins_liquidity_to_the_vamp_check():
+    rec, _ = gathered()
+    og = peer(OG_CA, "PQC", "Post-Quantum Cat", 14, cap=305000.0, liq=10_000.0)
+    big = lore.assess(T(liq=40_000.0), rec, None, NOW, comps=[og], copycats=1)["vamp"]
+    small = lore.assess(T(liq=12_000.0), rec, None, NOW, comps=[og], copycats=1)["vamp"]
+    assert big["role"] == small["role"] == "vamp" and big["displaced"] is True and small["displaced"] is False
+
+
+def test_displaced_vamp_passes_the_filter_and_a_plain_vamp_is_junk():
+    from scanner import filter as filt
+    coin = {"liq": 8_000, "cap_usd": 8_000, "narr_strength": "STRONG"}
+    plain = {"role": "vamp", "displaced": False, "og": {"ca": OG_CA}}
+    assert filt.REASON_VAMP in filt.classify(coin, vamp=plain)["junk_reasons"]
+    assert filt.classify(coin, vamp=dict(plain, displaced=True))["junk_reasons"] == []
+    assert filt.classify(coin, vamp={"role": "og", "copies": []})["junk_reasons"] == [] and filt.classify(coin, vamp={"role": None})["junk"] is False
+    assert filt.REASON_VAMP in filt.classify({**coin, "lore_view": {"vamp": plain}})["junk_reasons"]       # found on the row's lore_view too
+    assert filt.REASON_VAMP in filt.classify({**coin, "card": {"lore": {"vamp": plain}}})["junk_reasons"]  # and on the card's lore (carries 'displaced' too)
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):

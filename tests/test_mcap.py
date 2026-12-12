@@ -86,7 +86,7 @@ def test_alerts_show_mcap_and_tier_and_skip_other_tiers():
     import sqlite3
     from scanner.alerts import ensure_schema
     def run(value, env=None):
-        x = mkrow(80, token="Z" * 40, symbol="BIG"); x["fdv"] = value; x["mcap"] = None; mcap.mark([x], 100_000, 50_000); scan([x])
+        x = mkrow(80, token="Z" * 40, symbol="BIG", liq=90_000 if value > 50_000 else 4_000); x["fdv"] = value; x["mcap"] = None; mcap.mark([x], 100_000, 50_000); scan([x])
         db = Store(os.path.join(tempfile.mkdtemp(), "a.db")).db; ensure_schema(db)
         cfg = Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50", **(env or {})})
         return process_scan(db, cfg, [x], [], 1, datetime.now(timezone.utc), log=lambda *_: None)

@@ -11,9 +11,10 @@ from test_lore import T, NOW, MINT, TURL, gathered
 N = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
 
 
-def test_watchlist_has_the_49_accounts_and_bezos():
-    assert len(xwatch.WATCH_ACCOUNTS) == 49
-    assert len(set(h.lower() for h in xwatch.WATCH_ACCOUNTS)) == 49
+def test_watchlist_has_the_57_accounts_and_bezos():
+    assert len(xwatch.WATCH_ACCOUNTS) == 57
+    assert len(set(h.lower() for h in xwatch.WATCH_ACCOUNTS)) == 57
+    assert {"Reuters", "AP", "CNBC", "WSJ", "BBCWorld", "FoxNews", "CNN", "ABC"} <= set(xwatch.WATCH_ACCOUNTS)
     assert "JeffBezos" in xwatch.WATCH_ACCOUNTS and "blueorigin" in xwatch.WATCH_ACCOUNTS
     assert "elonmusk" in xwatch.WATCH_ACCOUNTS
 

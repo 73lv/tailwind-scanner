@@ -111,7 +111,7 @@ def _lore_row(lv: dict) -> dict:
             "play": lv["thesis"]["play"], "researched": lv["researched"], "first": wu.get("first"),
             "thesis": wu.get("thesis"), "thesis_lines": list(wu.get("thesis_lines") or []), "lead": wu.get("lead"),
             "thesis_source": lv.get("thesis_source") or "template",
-            "vamp": {k: (lv.get("vamp") or {}).get(k) for k in ("role", "badge", "og", "copies_n", "line")},
+            "vamp": {k: (lv.get("vamp") or {}).get(k) for k in ("role", "badge", "og", "copies_n", "line", "displaced")},
             "meta": ((lv.get("wu_args") or {}).get("meta") or {}).get("kw"), "evidence_hits": ((lv.get("evidence_theme") or {}).get("hits") or [])[:6]}
 
 
@@ -243,7 +243,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["card"]["smart"] = smartwallets.card_view(s["smart"])
         s["card"]["profile"] = _profile_links(th)
         rec = store.lore_get(s["token"]) or {}
-        filt.stamp(s, rug=rec.get("rug") if isinstance(rec, dict) else None)
+        filt.stamp(s, rug=rec.get("rug") if isinstance(rec, dict) else None, jup=rec.get("jup") if isinstance(rec, dict) else None, vamp=lv.get("vamp"))
         s["card"]["more"] = wu_mod.more_payload((s["card"]["lore"] or {}).get("sources"), s.get("smart"), s.get("junk_reasons"))
         s.pop("lore_view", None)
     shown_n = len([s for s in sigs if s["narr_strength"] != "NONE"])
@@ -373,7 +373,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     src = xwatch.apply_written(lv, token, store.db, now)
     lv.pop("wu_args", None)
     rec = rec or store.lore_get(token) or {}
-    filt.stamp(tv, rug=rec.get("rug") if isinstance(rec, dict) else None)
+    filt.stamp(tv, rug=rec.get("rug") if isinstance(rec, dict) else None, jup=rec.get("jup") if isinstance(rec, dict) else None, vamp=lv.get("vamp"))
     card = plain.card_fields({**tv, "lore_view": lv}, nv_, th_["conviction"])
     card["junk"], card["junk_reasons"], card["hidden"] = tv["junk"], list(tv["junk_reasons"]), tv["junk"]
     card["smart"] = smartwallets.card_view(tv.get("smart"))

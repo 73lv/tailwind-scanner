@@ -558,12 +558,12 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
     by_token = {r["token"]: r for r in rows}
     cands = []
     for r in sorted(rows, key=lambda r: -(r["sig"]["score"] + lore.RANK_BOOST.get(r.get("narr_strength") or "", 0.0))):      # best story first
-        filt.apply(r, rug=filt.rug_from(r))
+        filt.apply(r, rug=filt.rug_from(r), jup=filt.jup_from(r), vamp=filt.vamp_from(r))
         if not filt.in_range(r):                    # outside the live $2K–$15K window (or the env override): never alert
             out["skipped_cap"] = out.get("skipped_cap", 0) + 1
             continue
         if "junk" not in r:
-            filt.stamp(r, rug=filt.rug_from(r))
+            filt.stamp(r, rug=filt.rug_from(r), jup=filt.jup_from(r), vamp=filt.vamp_from(r))
         if r.get("junk"):                           # junk coins (no story, bundled/insiders, mint/freeze, concentrated holders) never alert
             out["skipped_junk"] = out.get("skipped_junk", 0) + 1
             if r.get("narr_strength") == "NONE" or filt.REASON_NO_STORY in (r.get("junk_reasons") or []):

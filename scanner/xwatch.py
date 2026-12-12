@@ -46,6 +46,8 @@ WATCH_ACCOUNTS = (
     "Polymarket",
     # Memecoin/on-chain
     "Pumpfun", "a1lon9", "blknoiz06", "lookonchain", "MustStopMurad", "CryptoWizardd",
+    # Mainstream news wires (matches /workspace/watchlist/accounts.json, 57 accounts)
+    "Reuters", "AP", "CNBC", "WSJ", "BBCWorld", "FoxNews", "CNN", "ABC",
 )
 WATCH_SET = {h.lower() for h in WATCH_ACCOUNTS}
 

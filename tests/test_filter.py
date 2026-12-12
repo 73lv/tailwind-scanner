@@ -290,6 +290,214 @@ def test_alerts_skip_coins_outside_the_cap_window():
 
 
 
+
+# ---- P0 safety cuts (SAFETY_V2) ---------------------------------------------------------------------------------------------------------
+import copy
+
+
+def _with_env(**kv):
+    class _E:
+        def __enter__(s):
+            s.old = {k: os.environ.get(k) for k in kv}
+            for k, v in kv.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        def __exit__(s, *a):
+            for k, v in s.old.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+    return _E()
+
+
+def _clean(**kw):
+    """A Low-tier coin that passes every rule: liq between the floor and 1.5x the cap, healthy trading, no story gate (STRONG)."""
+    c = {"liq": 6_000, "cap_usd": 8_000, "narr_strength": "STRONG", "chg_h1": 12.0, "flags": [], "metrics": {"txn_per_trader_1h": 3.0, "vol_accel_15m_vs_1h": 1.2},
+         "enrich": {"mint_authority": "no", "freeze_authority": "no", "top10_pct_ex_lp": 18.0}}
+    c.update(kw)
+    return c
+
+
+def _reasons(coin, **kw):
+    return filt.classify(coin, **kw)["junk_reasons"]
+
+
+def test_p0_clean_coin_and_missing_rug_jup_vamp_are_never_junk():
+    assert filt.classify(_clean()) == {"junk": False, "junk_reasons": []}
+    assert filt.classify(_clean(), rug=None, jup=None, vamp=None)["junk"] is False
+    assert filt.classify(_clean(rug=None, jup=None, vamp=None))["junk"] is False
+    empty = {"liq": None, "narr_strength": None}
+    assert filt.classify(empty, rug={}, jup={}, vamp={}) == {"junk": False, "junk_reasons": []}
+    # a cached RugCheck summary from before lore version 6 has none of the new keys: still clean
+    old_rug = {"holders": 90, "insiders": 2, "risks": [], "mint_revoked": True, "freeze_revoked": True, "rugged": False}
+    assert filt.classify(_clean(), rug=old_rug)["junk"] is False
+    # every new field explicitly null
+    nulls = {k: None for k in ("creator_rug", "creator_tokens_n", "creator_tokens_max_cap", "top10_ex_infra", "dev_pct", "lp_unlocked", "launchpad", "t22_flags")}
+    assert filt.classify(_clean(), rug={**old_rug, **nulls}, jup={"holder_change_1h": None, "traders_1h": None})["junk"] is False
+    assert filt.classify(_clean(metrics={}, flags=None, chg_h1=None, cap_usd=None, liq=None))["junk"] is False       # no metrics, flags, change, cap or liquidity at all
+
+
+def test_p0_creator_history_cuts():
+    assert _reasons(_clean(), rug={"creator_rug": True}) == [filt.REASON_CREATOR_RUG]
+    assert _reasons(_clean(), rug={"creator_rug": False}) == []
+    dead = lambda n, cap: {"creator_tokens_n": n, "creator_tokens_max_cap": cap}
+    assert _reasons(_clean(), rug=dead(3, 14_999.0)) == [filt.REASON_DEAD_LAUNCHES]
+    assert _reasons(_clean(), rug=dead(42, 0)) == [filt.REASON_DEAD_LAUNCHES]
+    assert _reasons(_clean(), rug=dead(2, 100.0)) == []                       # only two earlier launches
+    assert _reasons(_clean(), rug=dead(3, 15_000.0)) == []                    # one of them got to $15K: not a dead dev
+    assert _reasons(_clean(), rug=dead(5, None)) == []                        # unknown caps are never a reason
+    assert _reasons(_clean(), rug=dead(None, 100.0)) == []
+
+
+def test_p0_token_2022_dev_and_lp_cuts():
+    assert _reasons(_clean(), rug={"t22_flags": ["transferHook"]}) == [filt.REASON_T22]
+    assert _reasons(_clean(), rug={"t22_flags": []}) == [] and _reasons(_clean(), rug={"t22_flags": None}) == []
+    assert _reasons(_clean(), rug={"dev_pct": 15.1}) == [filt.REASON_DEV]
+    assert _reasons(_clean(), rug={"dev_pct": 15.0}) == [] and _reasons(_clean(), rug={"dev_pct": None}) == []
+    assert _reasons(_clean(), rug={"dev_pct": 99.9, "t22_flags": ["transferFee"]}) == [filt.REASON_T22, filt.REASON_DEV]
+    assert _reasons(_clean(), rug={"lp_unlocked": True, "launchpad": "raydium"}) == [filt.REASON_LP_UNLOCKED]
+    assert _reasons(_clean(), rug={"lp_unlocked": True, "launchpad": None}) == [filt.REASON_LP_UNLOCKED]
+    for lp in ("pump_fun", "meteora_dbc", "raydium_launchlab"):
+        assert _reasons(_clean(), rug={"lp_unlocked": True, "launchpad": lp}) == [], lp         # bonding-curve launchpads hold the LP themselves
+    assert _reasons(_clean(), rug={"lp_unlocked": False, "launchpad": "raydium"}) == []
+
+
+def test_p0_top10_band_follows_the_cap_tier_and_uses_the_new_text():
+    assert filt.REASON_TOP10 == "top 10 holders too concentrated" and filt.TOP10_BAND == {"low": 40.0, "average": 35.0, "higher": 30.0}
+    low, avg, high = _clean(), _clean(cap_usd=100_000, liq=40_000), _clean(cap_usd=300_000, liq=60_000)
+    at = lambda coin, v: _reasons(coin, rug={"top10_ex_infra": v})
+    assert at(low, 40.0) == [] and at(low, 40.1) == [filt.REASON_TOP10]
+    assert at(avg, 35.0) == [] and at(avg, 35.1) == [filt.REASON_TOP10]
+    assert at(high, 30.0) == [] and at(high, 30.1) == [filt.REASON_TOP10]
+    assert at(low, 35.1) == [] and at(avg, 38.0) == [filt.REASON_TOP10]                          # the same share is fine in Low, junk in Average
+    assert at(_clean(cap_usd=None), 41.0) == [filt.REASON_TOP10] and at(low, None) == []         # unknown cap counts as Low
+    assert _reasons(_clean(enrich={"top10_pct_ex_lp": 51.0, "mint_authority": "no", "freeze_authority": "no"}), rug={"top10_ex_infra": 45.0}) == [filt.REASON_TOP10]   # one reason, not two
+
+
+def test_p0_wash_trading_divergence_and_sanity_cuts():
+    wash = lambda tpt, tr=None, flags=(), **kw: _clean(metrics={"txn_per_trader_1h": tpt, "vol_accel_15m_vs_1h": 1.2}, flags=list(flags), **({"traders_h1": tr} if tr is not None else {}), **kw)
+    assert _reasons(wash(10.1, 10)) == [filt.REASON_WASH]
+    assert _reasons(wash(10.0, 50)) == [] and _reasons(wash(10.1, 9)) == []                       # exactly 10 txns per trader is fine; under 10 traders is too small to judge
+    assert _reasons(wash(25.0, flags=["BOT_LIKE"])) == [filt.REASON_WASH]                         # trader count unknown, the scanner already saw >= 10 traders (BOT_LIKE)
+    assert _reasons(wash(25.0)) == []                                                             # nothing proves 10 traders: not rejected
+    assert _reasons(wash(25.0), jup={"traders_1h": 40}) == [filt.REASON_WASH]                     # Jupiter's trader count works too
+    assert _reasons(wash(25.0, traders={"h1": 12})) == [filt.REASON_WASH]
+    assert _reasons(_clean(sig={"metrics": {"txn_per_trader_1h": 30.0}, "flags": ["BOT_LIKE"]}, metrics=None, flags=None)) == [filt.REASON_WASH]   # alert rows keep these under sig
+    div = lambda hc, acc: _reasons(_clean(metrics={"vol_accel_15m_vs_1h": acc}), jup={"holder_change_1h": hc})
+    assert div(-20.0, 1.5) == [filt.REASON_DIVERGENCE] and div(-55.0, 4.0) == [filt.REASON_DIVERGENCE]
+    assert div(-19.9, 3.0) == [] and div(-30.0, 1.49) == [] and div(5.0, 9.0) == [] and div(None, 9.0) == []
+    assert _reasons(_clean(metrics={}), jup={"holder_change_1h": -50}) == []                      # no volume metric: not rejected
+    assert _reasons(_clean(liq=12_001, cap_usd=8_000)) == [filt.REASON_FAKE_LIQ]                  # just over 1.5x the cap
+    assert _reasons(_clean(liq=12_000, cap_usd=8_000)) == [] and _reasons(_clean(liq=11_999, cap_usd=8_000)) == [] and _reasons(_clean(liq=6_000, cap_usd=0)) == []
+    assert _reasons(_clean(chg_h1=-30.0)) == [filt.REASON_DUMP] and _reasons(_clean(chg_h1=-29.9)) == []
+    assert _reasons(_clean(chg_h1=None, chg={"h1": -45.0})) == [filt.REASON_DUMP]
+    assert _reasons(_clean(flags=["OLD_POOL"])) == [filt.REASON_OLD] and _reasons(_clean(flags="OLD_POOL,THIN_LIQ")) == [filt.REASON_OLD]
+    assert _reasons(_clean(sig={"flags": ["OLD_POOL"]}, flags=None)) == [filt.REASON_OLD]
+    assert _reasons(_clean(flags=["BOT_LIKE", "LOW_ACTIVITY", "FEW_TRADERS"])) == []              # score-only flags never hide a coin on their own
+
+
+def test_p0_vamp_cut_and_row_lookups():
+    plain = {"role": "vamp", "displaced": False}
+    assert _reasons(_clean(), vamp=plain) == [filt.REASON_VAMP] and _reasons(_clean(), vamp={"role": "vamp"}) == [filt.REASON_VAMP]
+    assert _reasons(_clean(), vamp={"role": "vamp", "displaced": True}) == []
+    assert _reasons(_clean(), vamp={"role": "og"}) == [] and _reasons(_clean(), vamp={"role": None}) == []
+    rug, jup, vm = {"creator_rug": True}, {"holder_change_1h": -30.0}, {"role": "vamp"}
+    assert filt.rug_from({"rug": rug}) is rug and filt.jup_from({"jup": jup}) is jup and filt.vamp_from({"vamp": vm}) is vm
+    assert filt.jup_from({"lore_view": {"jup": jup}}) is jup and filt.jup_from({"lore_rec": {"jup": jup}}) is jup
+    assert filt.jup_from({"lore_view": {"wu_args": {"jup": jup}}}) is jup                         # lore_view keeps jup / rug under wu_args
+    assert filt.rug_from({"lore_view": {"wu_args": {"rug": rug}}}) is rug
+    assert filt.vamp_from({"lore_view": {"vamp": vm}}) is vm and filt.vamp_from({"card": {"lore": {"vamp": vm}}}) is vm
+    assert filt.jup_from({}) is None and filt.vamp_from({"card": None}) is None and filt.jup_from(None) is None and filt.vamp_from({"vamp": "x"}) is None
+    assert _reasons(_clean(lore_view={"wu_args": {"rug": rug, "jup": {}}, "vamp": vm})) == [filt.REASON_CREATOR_RUG, filt.REASON_VAMP]   # classify finds all three on the row
+
+
+def test_p0_explicit_args_win_over_the_row_and_pass_through_apply_stamp_and_is_junk():
+    row = _clean(rug={"creator_rug": True}, jup={"holder_change_1h": -40}, metrics={"vol_accel_15m_vs_1h": 2.0}, card={})
+    assert _reasons(row, rug={"creator_rug": False}) == [filt.REASON_DIVERGENCE]
+    assert _reasons(row, rug={}, jup={"holder_change_1h": 0}) == []
+    c = copy.deepcopy(row)
+    out = filt.apply(c, rug={}, jup=None, vamp={"role": "vamp"})
+    assert c["junk"] is True and c["junk_reasons"] == out["junk_reasons"] == [filt.REASON_DIVERGENCE, filt.REASON_VAMP]
+    c = copy.deepcopy(row)
+    filt.stamp(c, rug={}, jup={}, vamp={"role": "vamp", "displaced": True})
+    assert c["junk"] is False and c["hidden"] is False and c["card"]["junk"] is False
+    filt.stamp(c, rug={"dev_pct": 40}, jup={}, vamp=None)
+    assert c["card"]["junk_reasons"] == [filt.REASON_DEV] and c["card"]["hidden"] is True
+    assert filt.is_junk(_clean(), rug={"dev_pct": 40}, jup=None) and not filt.is_junk(_clean(), jup={"holder_change_1h": -90})
+    assert filt.is_junk(_clean(), vamp={"role": "vamp"}) and not filt.is_junk(_clean(), jup=None, vamp=None)
+    stale = _clean(); stale["junk"] = False
+    assert filt.is_junk(stale) is False and filt.is_junk(stale, rug={"dev_pct": 40}) is True       # a stamped flag is reused only when nothing is passed in
+
+
+def test_p0_safety_v2_off_rolls_every_new_rule_back():
+    bad = _clean(liq=20_000, chg_h1=-50.0, flags=["OLD_POOL"], rug={"creator_rug": True, "dev_pct": 50, "t22_flags": ["transferHook"], "lp_unlocked": True, "top10_ex_infra": 90,
+                                                                        "creator_tokens_n": 9, "creator_tokens_max_cap": 10},
+                 jup={"holder_change_1h": -50}, metrics={"txn_per_trader_1h": 40.0, "vol_accel_15m_vs_1h": 3.0}, traders_h1=100)
+    on = _reasons(bad, vamp={"role": "vamp"})
+    assert set(on) == {filt.REASON_CREATOR_RUG, filt.REASON_DEAD_LAUNCHES, filt.REASON_T22, filt.REASON_DEV, filt.REASON_LP_UNLOCKED, filt.REASON_TOP10, filt.REASON_WASH,
+                       filt.REASON_DIVERGENCE, filt.REASON_FAKE_LIQ, filt.REASON_DUMP, filt.REASON_OLD, filt.REASON_VAMP} and len(on) == 12
+    for off in ("0", "false", "FALSE", "no", "off", " Off "):
+        with _with_env(SAFETY_V2=off):
+            assert filt.safety_v2() is False
+            assert filt.classify(bad, vamp={"role": "vamp"}) == {"junk": False, "junk_reasons": []}, off
+    for on_v in (None, "1", "true", "yes", "", "on"):
+        with _with_env(SAFETY_V2=on_v):
+            assert filt.safety_v2() is True and len(_reasons(bad, vamp={"role": "vamp"})) == 12, on_v
+    with _with_env(SAFETY_V2="0"):                                                                 # the original rules keep working with the flag off
+        assert filt.classify(_clean(liq=2_000)) == {"junk": True, "junk_reasons": [REASON_LOW_LIQ]}
+        assert REASON_BUNDLED in _reasons(_clean(), rug={"risks": ["Bundled wallets"], "creator_rug": True})
+        assert filt.REASON_CREATOR_RUG not in _reasons(_clean(), rug={"risks": ["Bundled wallets"], "creator_rug": True})
+    assert filt.safety_v2({"SAFETY_V2": "0"}) is False and filt.safety_v2({}) is True
+
+
+def test_p0_the_old_liquidity_floors_stay_and_no_volume_or_trader_gate_exists():
+    assert REASON_LOW_LIQ in _reasons(_clean(liq=2_999))
+    assert _reasons(_clean(liq=3_000)) == []
+    assert _reasons(_clean(liq=9_999, cap_usd=100_000)) == [filt.reason_low_liq(10_000)] and _reasons(_clean(liq=24_999, cap_usd=300_000)) == [filt.reason_low_liq(25_000)]
+    thin = _clean(vol_h1=120.0, flags=["LOW_ACTIVITY", "FEW_TRADERS"], traders_h1=3, metrics={"txn_per_trader_1h": 2.0})
+    assert _reasons(thin) == []                                                                    # low 1h volume or few traders only lowers the score
+
+
+def test_p0_siq_from_the_real_report_is_cut_and_overview_applies_it():
+    from scanner import lore
+    report = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "rc_siq.json"), encoding="utf-8"))
+    old = lore.HTTP
+    lore.HTTP = lambda url, **k: (200, json.dumps(report))
+    try:
+        rug, _ = lore.fetch_rug("S" * 44)
+    finally:
+        lore.HTTP = old
+    assert filt.classify(_clean(), rug=rug)["junk_reasons"] == [filt.REASON_CREATOR_RUG, filt.REASON_DEAD_LAUNCHES]    # 4 earlier launches, none past $5.9K
+    with tempfile.TemporaryDirectory() as d, _with_env(LOW_CAP_MAX="50000"):                       # the seeded fixture's cap is above the real $15K Low limit
+        st = seeded(d)
+        token = "T" * 32                                                                           # the seeded (story-less) coin
+        before = overview(st, d)["signals"][0]
+        assert before["token"] == token and filt.REASON_CREATOR_RUG not in before["junk_reasons"]
+        rec = {"v": lore.VERSION, "ts": datetime.now(timezone.utc).isoformat(), "failed": {}, "rug": rug, "jup": {"holder_change_1h": -60.0}}
+        st.lore_put(token, rec)
+        s = overview(st, d)["signals"][0]
+        assert s["junk"] is True and filt.REASON_CREATOR_RUG in s["junk_reasons"] and s["card"]["hidden"] is True and s["card"]["junk_reasons"] == s["junk_reasons"]
+        det = token_detail(st, None, token)
+        assert det["card"]["junk"] is True and filt.REASON_CREATOR_RUG in det["junk_reasons"] and filt.REASON_DEAD_LAUNCHES in det["card"]["junk_reasons"]
+        with _with_env(SAFETY_V2="0"):                                                             # rolled back: the same stored report no longer cuts the coin
+            back = overview(st, d)["signals"][0]
+            assert filt.REASON_CREATOR_RUG not in back["junk_reasons"] and REASON_NO_STORY in back["junk_reasons"]
+            assert filt.REASON_CREATOR_RUG not in token_detail(st, None, token)["junk_reasons"]
+
+
+def test_p0_alerts_never_fire_for_a_serial_rugger_or_a_plain_vamp_but_stay_quiet_on_missing_data():
+    cfg = alerts.Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50"})
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+    def run(**extra):
+        r = mkrow(80, token="R" * 40, symbol="RUG"); r.update(extra); scan([r])
+        with tempfile.TemporaryDirectory() as d:
+            return alerts.process_scan(Store(os.path.join(d, "a.db")).db, cfg, [r], [], 1, now, log=lambda m: None)
+    assert run()["new"] == 1
+    assert run(vamp={"role": "vamp", "displaced": False})["new"] == 0
+    assert run(vamp={"role": "vamp", "displaced": True})["new"] == 1
+    assert run(sig={**mkrow(80)["sig"], "metrics": {**mkrow(80)["sig"]["metrics"], "vol_accel_15m_vs_1h": 2.0}}, jup={"holder_change_1h": -30.0})["new"] == 0   # holders leaving while volume spikes
+    out = run(rug={"creator_rug": True})
+    assert out["new"] == 0 and out["skipped_junk"] == 1
+    assert run(rug=None, jup=None, vamp=None)["new"] == 1                                         # null rug / jup / vamp: still clean
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):

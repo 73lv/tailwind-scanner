@@ -29,7 +29,9 @@ from . import writeup as wu_mod
 from . import signals as sig_mod
 
 UA = "Mozilla/5.0 (compatible; tailwind-scanner/1.0; hackathon project; +https://github.com/73lv/tailwind-scanner)"
-VERSION = 5
+VERSION = 6                       # 6: RugCheck creator history / token-2022 / holder fields for the P0 safety filter
+T22 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"                       # Token-2022 program id
+T22_HARD = ("permanentDelegate", "transferHook", "nonTransferable", "pausableConfig", "transferFeeConfig")
 LEVELS = ["NONE", "THIN", "EMERGING", "STRONG"]
 LABEL = {"STRONG": "Strong story", "EMERGING": "Emerging story", "THIN": "Thin story", "NONE": "No clear story"}
 RANK_BOOST = {"STRONG": 25.0, "EMERGING": 12.0, "THIN": -3.0, "NONE": -30.0}
@@ -214,6 +216,7 @@ def _jup_view(j: dict) -> dict:
     return {"twitter": j.get("twitter"), "website": j.get("website"), "telegram": j.get("telegram"), "dev": j.get("dev"), "holders": j.get("holderCount"),
             "launchpad": j.get("launchpad"), "graduated_at": j.get("graduatedAt"), "created_at": j.get("createdAt"),
             "organic": j.get("organicScore"), "organic_label": j.get("organicScoreLabel"), "icon": j.get("icon"),
+            "buy_vol_1h": s1.get("buyVolume"), "buy_organic_vol_1h": s1.get("buyOrganicVolume"),
             "holder_change_1h": s1.get("holderChange"), "organic_buyers_1h": s1.get("numOrganicBuyers"), "traders_1h": s1.get("numTraders"),
             "audit": {"suspicious": bool(a.get("isSus")), "dev_pct": a.get("devBalancePercentage"), "top_holders_pct": a.get("topHoldersPercentage"),
                       "dev_mints": a.get("devMints"), "dev_migrations": a.get("devMigrations")}}
@@ -347,9 +350,36 @@ def fetch_rug(mint: str) -> tuple[dict | None, str | None]:
     if not isinstance(d, dict) or "mint" not in d:
         return None, (f"RugCheck HTTP {st}" if st else "RugCheck unreachable")
     risks = [str(r.get("name")) for r in d.get("risks") or [] if isinstance(r, dict) and r.get("name") and str(r.get("level", "")).lower() != "info"]
+    # P0 safety fields (read the FULL risks list, not the first five): creator history, Token-2022 extensions, holders without pools / infra, dev share, LP lock
+    names = [str(r.get("name")) for r in d.get("risks") or [] if isinstance(r, dict)]
+    te = d.get("token_extensions") or {}
+    t22 = []
+    if d.get("tokenProgram") == T22:
+        t22 = [k for k in T22_HARD if te.get(k) not in (None, False, {}, [])]
+        das = te.get("defaultAccountState")
+        if das not in (None, {}, []) and "initialized" not in json.dumps(das).lower():
+            t22.append("defaultAccountState")
+    if ((d.get("transferFee") or {}).get("pct") or 0) > 0:
+        t22.append("transferFee")
+    pools = {m.get("pubkey") for m in d.get("markets") or []}
+    accs = {a for m in d.get("markets") or [] for a in (m.get("liquidityA"), m.get("liquidityB"))}
+    infra = {a for a, v in (d.get("knownAccounts") or {}).items() if (v or {}).get("type") in ("AMM", "LOCKER", "CLOB")}
+    real = [h for h in d.get("topHolders") or [] if h.get("owner") not in pools | infra and h.get("address") not in accs | infra]
+    sup = ((d.get("token") or {}).get("supply")) or 0
+    ct = d.get("creatorTokens") or []
+    extra = {
+        "token_program": d.get("tokenProgram"), "t22_flags": t22, "creator": d.get("creator"),
+        "creator_rug": "Creator history of rugged tokens" in names or bool(d.get("rugged")),
+        "creator_tokens_n": len(ct),
+        "creator_tokens_max_cap": max((c.get("marketCap") or 0) for c in ct) if ct else None,
+        "top10_ex_infra": round(sum(h.get("pct") or 0 for h in real[:10]), 1) if real else None,
+        "dev_pct": round(100 * (d.get("creatorBalance") or 0) / sup, 1) if sup else None,
+        "lp_unlocked": "Large Amount of LP Unlocked" in names,
+        "launchpad": (d.get("launchpad") or {}).get("platform"),
+    }
     return {"holders": d.get("totalHolders"), "insiders": d.get("graphInsidersDetected") or 0, "risks": risks[:5], "creator_balance": d.get("creatorBalance"),
             "mint_revoked": d.get("mintAuthority") in (None, ""), "freeze_revoked": d.get("freezeAuthority") in (None, ""), "score": d.get("score_normalised"),
-            "rugged": bool(d.get("rugged"))}, None
+            "rugged": bool(d.get("rugged")), **extra}, None
 
 
 def fetch_followers(handles: list[str]) -> dict:
@@ -759,7 +789,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     # ---- vamp / OG: is this a copy of an earlier token on the same story? ---------------------------------------------------------
     j_created = _dt(jup.get("created_at")) if jup else None
     me_v = {"token": t["token"], "symbol": sym, "name": name, "created": j_created or ((now - timedelta(hours=t["age_h"])) if t.get("age_h") is not None else None),
-            "tweets": [x["url"] for x in tweets]}
+            "tweets": [x["url"] for x in tweets], "liq": t.get("liq")}
     scan_peers = [{"token": c["token"], "symbol": c.get("symbol"), "name": c.get("name"), "created": (now - timedelta(hours=c["age_h"])) if c.get("age_h") is not None else None,
                    "cap": c.get("cap"), "liq": c.get("liq"), "tweets": c.get("tweets") or []} for c in (comps or []) if c.get("token")]
     vm = vamp_mod.detect(me_v, scan_peers, (rec or {}).get("peers"))

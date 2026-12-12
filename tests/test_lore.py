@@ -307,6 +307,87 @@ def test_alerts_skip_coins_with_no_story():
     assert out.get("skipped_nostory") == 1 and out["new"] == 0
 
 
+
+# ---- P0 safety fields (RugCheck report -> fetch_rug, Jupiter buy volume) ----------------------------------------------------------
+RC_SIQ = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "rc_siq.json"), encoding="utf-8"))
+
+
+def _rug_of(report):
+    old = lore.HTTP
+    lore.HTTP = lambda url, **k: (200, json.dumps(report))
+    try:
+        rug, fail = lore.fetch_rug("M" * 44)
+    finally:
+        lore.HTTP = old
+    assert fail is None
+    return rug
+
+
+def test_lore_version_is_6_so_old_records_are_researched_again():
+    assert lore.VERSION == 6
+    rec = {"v": 5, "ts": NOW.isoformat(), "failed": {}}
+    assert lore.needs_refresh(rec, NOW) and not lore.needs_refresh({**rec, "v": 6}, NOW)
+
+
+def test_fetch_rug_reads_the_safety_fields_off_the_real_siq_report():
+    r = _rug_of(RC_SIQ)
+    assert r["creator_rug"] is True and r["creator_tokens_n"] == len(RC_SIQ["creatorTokens"]) == 4
+    assert abs(r["creator_tokens_max_cap"] - max(c["marketCap"] for c in RC_SIQ["creatorTokens"])) < 1e-9 and r["creator_tokens_max_cap"] < 15_000
+    assert r["top10_ex_infra"] == 19.8 and r["dev_pct"] == 4.1 and r["t22_flags"] == [] and r["launchpad"] == "pump_fun"
+    assert r["token_program"] == lore.T22 and r["creator"] == RC_SIQ["creator"] and r["lp_unlocked"] is False
+    assert r["risks"] == ["Creator history of rugged tokens"] and r["holders"] == 97 and r["mint_revoked"] and r["freeze_revoked"]   # the old keys are unchanged
+    assert r["rugged"] is False and r["insiders"] == 0 and r["creator_balance"] == RC_SIQ["creatorBalance"]
+
+
+def test_fetch_rug_checks_the_full_risk_list_not_just_the_first_five():
+    d = json.loads(json.dumps(RC_SIQ))
+    d["risks"] = [{"name": f"Minor risk {i}", "level": "warn"} for i in range(6)] + [{"name": "Large Amount of LP Unlocked", "level": "danger"}]
+    r = _rug_of(d)
+    assert r["lp_unlocked"] is True and len(r["risks"]) == 5 and "Large Amount of LP Unlocked" not in r["risks"] and r["creator_rug"] is False
+    d["risks"] = [{"name": "Creator history of rugged tokens", "level": "danger"}] * 1 + d["risks"]
+    assert _rug_of(d)["creator_rug"] is True
+    d2 = json.loads(json.dumps(RC_SIQ)); d2["risks"] = []; d2["rugged"] = True
+    assert _rug_of(d2)["creator_rug"] is True                                      # RugCheck's own rugged flag counts too
+
+
+def test_fetch_rug_flags_token_2022_extensions_and_transfer_fees():
+    d = json.loads(json.dumps(RC_SIQ))
+    d["token_extensions"] = {"transferHook": {"programId": "H"}, "permanentDelegate": None, "nonTransferable": False, "pausableConfig": {}, "defaultAccountState": "frozen"}
+    assert _rug_of(d)["t22_flags"] == ["transferHook", "defaultAccountState"]
+    d["token_extensions"] = {"defaultAccountState": "Initialized"}
+    assert _rug_of(d)["t22_flags"] == []                                           # an initialized default account state is harmless
+    d["token_extensions"], d["transferFee"] = {}, {"pct": 5}
+    assert _rug_of(d)["t22_flags"] == ["transferFee"]
+    d["tokenProgram"] = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"           # classic SPL token: extensions are ignored, only a fee counts
+    d["token_extensions"], d["transferFee"] = {"transferHook": {"x": 1}}, {"pct": 0}
+    assert _rug_of(d)["t22_flags"] == []
+
+
+def test_fetch_rug_top_holders_leave_out_pools_and_infrastructure():
+    d = {"mint": "M", "tokenProgram": "x", "token": {"supply": 1000}, "creatorBalance": 100, "risks": [],
+         "markets": [{"pubkey": "POOL", "liquidityA": "VA", "liquidityB": "VB"}],
+         "knownAccounts": {"LOCK": {"type": "LOCKER"}, "AMM1": {"type": "AMM"}, "NOPE": {"type": "CREATOR"}},
+         "topHolders": [{"address": "a1", "owner": "POOL", "pct": 40.0}, {"address": "VA", "owner": "o", "pct": 30.0}, {"address": "a3", "owner": "LOCK", "pct": 20.0},
+                        {"address": "NOPE", "owner": "NOPE", "pct": 5.0}, {"address": "a5", "owner": "w5", "pct": 3.5}]}
+    r = _rug_of(d)
+    assert r["top10_ex_infra"] == 8.5 and r["dev_pct"] == 10.0 and r["creator_tokens_n"] == 0 and r["creator_tokens_max_cap"] is None
+    d["topHolders"], d["token"] = [], {}
+    r = _rug_of(d)
+    assert r["top10_ex_infra"] is None and r["dev_pct"] is None and r["launchpad"] is None and r["t22_flags"] == []     # nothing known -> None, never a made-up number
+
+
+def test_jup_view_keeps_buy_volume_and_dev_mints_stay_out_of_the_filter():
+    from scanner import filter as filt
+    j = dict(JUP[0], stats1h={"holderChange": 40.0, "numTraders": 300, "buyVolume": 12345.6, "buyOrganicVolume": 800.0})
+    j["audit"] = dict(j["audit"], devMints=197_432)
+    v = lore._jup_view(j)
+    assert v["buy_vol_1h"] == 12345.6 and v["buy_organic_vol_1h"] == 800.0 and v["audit"]["dev_mints"] == 197_432 and v["holder_change_1h"] == 40.0
+    assert lore._jup_view(dict(JUP[0], stats1h={}))["buy_vol_1h"] is None
+    row = {"liq": 50_000, "narr_strength": "STRONG", "cap_usd": 8_000, "jup": v}
+    row["liq"] = 8_000
+    assert filt.classify(row)["junk_reasons"] == []                                 # a shared deployer's 197,432 mints never rejects a coin
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):

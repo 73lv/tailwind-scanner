@@ -45,7 +45,24 @@ REASON_BUNDLED = "bundled wallets"
 REASON_INSIDERS = "high insider share"
 REASON_MINT = "mint authority not revoked"
 REASON_FREEZE = "freeze authority not revoked"
-REASON_TOP10 = "top 10 holders over 50%"
+REASON_TOP10 = "top 10 holders too concentrated"
+# P0 safety (SAFETY_V2): hard cuts from RugCheck creator history, Token-2022 extensions, Jupiter holder stats, wash trading and vamps
+TOP10_BAND = {"low": 40.0, "average": 35.0, "higher": 30.0}     # holders (pools / LP / locker accounts excluded) may hold at most this share, per cap tier
+DEV_MAX_PCT = 15.0
+DEAD_LAUNCHES_MIN, DEAD_LAUNCH_CAP = 3, 15_000.0                # 3+ earlier launches by the same dev that never got past $15K
+LP_LAUNCHPADS = frozenset({"pump_fun", "meteora_dbc", "raydium_launchlab"})   # bonding-curve style launchpads: unlocked LP is normal there
+WASH_TXN_PER_TRADER, WASH_MIN_TRADERS = 10.0, 10
+REASON_CREATOR_RUG = "dev has rugged before"
+REASON_DEAD_LAUNCHES = "dev has several dead launches"
+REASON_T22 = "risky token extensions"
+REASON_DEV = "dev holds too much"
+REASON_LP_UNLOCKED = "liquidity not locked"
+REASON_WASH = "wash trading"
+REASON_DIVERGENCE = "holders leaving while volume spikes"
+REASON_FAKE_LIQ = "liquidity larger than market cap"
+REASON_DUMP = "dumping"
+REASON_OLD = "old pool"
+REASON_VAMP = "copy of an earlier coin"
 REASON_NO_STORY = "no clear story"
 REASON_SMART_SOLD = "smart wallets sold"          # tracked smart wallets sold most of their position (scanner/smartwallets.py)
 SMART_BOOST = 0.5                                  # sort lift inside a strength tier: smart money in
@@ -99,8 +116,116 @@ def rug_from(row: dict) -> dict | None:
         src = row.get(key)
         if isinstance(src, dict) and isinstance(src.get("rug"), dict):
             return src["rug"]
+        wa = src.get("wu_args") if isinstance(src, dict) else None
+        if isinstance(wa, dict) and isinstance(wa.get("rug"), dict):      # lore_view keeps the cached RugCheck summary under wu_args
+            return wa["rug"]
     return None
 
+
+
+def _sub(row: dict, key: str):
+    """First dict under row[key], or under the lore holders of a row (lore / lore_view / lore_rec / card.lore, and lore_view's wu_args for jup / rug)."""
+    if not isinstance(row, dict):
+        return None
+    if isinstance(row.get(key), dict):
+        return row[key]
+    for k in ("lore", "lore_view", "lore_rec"):
+        src = row.get(k)
+        if isinstance(src, dict):
+            if isinstance(src.get(key), dict):
+                return src[key]
+            wa = src.get("wu_args")
+            if isinstance(wa, dict) and isinstance(wa.get(key), dict):
+                return wa[key]
+    card = row.get("card")
+    lore = card.get("lore") if isinstance(card, dict) else None
+    if isinstance(lore, dict) and isinstance(lore.get(key), dict):
+        return lore[key]
+    return None
+
+
+def jup_from(row: dict) -> dict | None:
+    """Pull the Jupiter token view (lore._jup_view: holder_change_1h, traders_1h, audit...) off a scan row, lore cache record, or lore_view."""
+    return _sub(row, "jup")
+
+
+def vamp_from(row: dict) -> dict | None:
+    """Pull the vamp / OG verdict (vamp.detect + 'displaced') off a scan row, lore_view, or the card's lore."""
+    return _sub(row, "vamp")
+
+
+def safety_v2(env=None) -> bool:
+    """P0 safety cuts are on unless SAFETY_V2 is 0 / false / no / off (a one-line rollback)."""
+    env = os.environ if env is None else env
+    return str(env.get("SAFETY_V2", "1")).strip().lower() not in ("0", "false", "no", "off")
+
+
+def _flags(coin: dict) -> set:
+    sig = coin.get("sig") if isinstance(coin.get("sig"), dict) else {}
+    fl = coin.get("flags") or sig.get("flags") or []
+    if isinstance(fl, str):
+        fl = fl.split(",")
+    return {str(x) for x in fl}
+
+
+def _metric(coin: dict, key: str):
+    for m in (coin.get("metrics"), (coin.get("sig") or {}).get("metrics") if isinstance(coin.get("sig"), dict) else None):
+        if isinstance(m, dict) and _num(m.get(key)) is not None:
+            return _num(m.get(key))
+    return None
+
+
+def _traders_h1(coin: dict, jup: dict | None):
+    t = _num(coin.get("traders_h1"))
+    if t is None and isinstance(coin.get("traders"), dict):
+        t = _num(coin["traders"].get("h1"))
+    if t is None and isinstance(jup, dict):
+        t = _num(jup.get("traders_1h"))
+    return t
+
+
+def safety_reasons(coin: dict, rug: dict | None, jup: dict | None, vm: dict | None, band: str) -> list[str]:
+    """The P0 hard cuts. Every input is optional: missing rug / jup / vamp / metric never rejects a coin. Jupiter's dev_mints is deliberately unused (shared deployers report hundreds of thousands)."""
+    out: list[str] = []
+    r = rug if isinstance(rug, dict) else {}
+    if r.get("creator_rug"):
+        out.append(REASON_CREATOR_RUG)
+    n_ct, max_ct = _num(r.get("creator_tokens_n")), _num(r.get("creator_tokens_max_cap"))
+    if n_ct is not None and n_ct >= DEAD_LAUNCHES_MIN and max_ct is not None and max_ct < DEAD_LAUNCH_CAP:
+        out.append(REASON_DEAD_LAUNCHES)
+    if isinstance(r.get("t22_flags"), (list, tuple)) and r["t22_flags"]:
+        out.append(REASON_T22)
+    dev = _num(r.get("dev_pct"))
+    if dev is not None and dev > DEV_MAX_PCT:
+        out.append(REASON_DEV)
+    if r.get("lp_unlocked") and r.get("launchpad") not in LP_LAUNCHPADS:
+        out.append(REASON_LP_UNLOCKED)
+    t10 = _num(r.get("top10_ex_infra"))
+    if t10 is not None and t10 > TOP10_BAND.get(band, TOP10_BAND["low"]):
+        out.append(REASON_TOP10)
+
+    flags = _flags(coin)
+    tpt, traders = _metric(coin, "txn_per_trader_1h"), _traders_h1(coin, jup)
+    if tpt is not None and tpt > WASH_TXN_PER_TRADER and ((traders is not None and traders >= WASH_MIN_TRADERS) or (traders is None and "BOT_LIKE" in flags)):
+        out.append(REASON_WASH)
+    hc = _num((jup or {}).get("holder_change_1h")) if isinstance(jup, dict) else None
+    acc = _metric(coin, "vol_accel_15m_vs_1h")
+    if hc is not None and acc is not None and hc <= -20 and acc >= 1.5:
+        out.append(REASON_DIVERGENCE)
+    cap, _k = cap_of(coin)
+    liq = _num(coin.get("liq"))
+    if cap is not None and cap > 0 and liq is not None and liq / cap > 1.5:
+        out.append(REASON_FAKE_LIQ)
+    c1 = _num(coin.get("chg_h1"))
+    if c1 is None:
+        c1 = _num((coin.get("chg") or {}).get("h1")) if isinstance(coin.get("chg"), dict) else None
+    if c1 is not None and c1 <= -30:
+        out.append(REASON_DUMP)
+    if "OLD_POOL" in flags:
+        out.append(REASON_OLD)
+    if isinstance(vm, dict) and vm.get("role") == "vamp" and not vm.get("displaced"):
+        out.append(REASON_VAMP)
+    return out
 
 
 def _env_num(env, key, default):
@@ -202,11 +327,12 @@ def partition(coins: list[dict], env=None) -> tuple[list[dict], list[dict]]:
     return kept, excluded
 
 
-def classify(coin: dict, rug: dict | None = None) -> dict:
-    """Return {junk, junk_reasons} for one coin. Does not mutate the coin."""
+def classify(coin: dict, rug: dict | None = None, jup: dict | None = None, vamp: dict | None = None) -> dict:
+    """Return {junk, junk_reasons} for one coin. Does not mutate the coin. rug / jup / vamp default to what the row carries (rug_from / jup_from / vamp_from)."""
     reasons: list[str] = []
     liq = _num(coin.get("liq"))
-    floor = junk_min_liq(band=band_of(coin) or "low")                # the floor follows the cap tier
+    band = band_of(coin) or "low"
+    floor = junk_min_liq(band=band)                                  # the floor follows the cap tier
     if liq is not None and liq < floor:
         reasons.append(reason_low_liq(floor))
 
@@ -229,6 +355,13 @@ def classify(coin: dict, rug: dict | None = None) -> dict:
     if t10 is not None and t10 > TOP10_MAX:
         reasons.append(REASON_TOP10)
 
+    if safety_v2():
+        jup = jup if isinstance(jup, dict) else jup_from(coin)
+        vm = vamp if isinstance(vamp, dict) else vamp_from(coin)
+        for why in safety_reasons(coin, rug, jup, vm, band):
+            if why not in reasons:
+                reasons.append(why)
+
     from . import smartwallets as _sw
     if _sw.is_dump(coin.get("smart")):             # no smart-wallet data is neutral, never junk
         reasons.append(REASON_SMART_SOLD)
@@ -242,16 +375,16 @@ def classify(coin: dict, rug: dict | None = None) -> dict:
     return {"junk": bool(reasons), "junk_reasons": reasons}
 
 
-def apply(coin: dict, rug: dict | None = None) -> dict:
+def apply(coin: dict, rug: dict | None = None, jup: dict | None = None, vamp: dict | None = None) -> dict:
     """Set coin['junk'] and coin['junk_reasons']; return the same classify dict."""
-    out = classify(coin, rug)
+    out = classify(coin, rug, jup, vamp)
     coin["junk"], coin["junk_reasons"] = out["junk"], out["junk_reasons"]
     return out
 
 
-def stamp(coin: dict, rug: dict | None = None) -> dict:
+def stamp(coin: dict, rug: dict | None = None, jup: dict | None = None, vamp: dict | None = None) -> dict:
     """Apply flags and copy them onto coin['card'] (and coin['hidden']) so the UI can hide drop-in."""
-    out = apply(coin, rug)
+    out = apply(coin, rug, jup, vamp)
     coin["hidden"] = out["junk"]
     card = coin.get("card")
     if isinstance(card, dict):
@@ -261,10 +394,10 @@ def stamp(coin: dict, rug: dict | None = None) -> dict:
     return out
 
 
-def is_junk(coin: dict, rug: dict | None = None) -> bool:
-    if "junk" in coin and rug is None:
+def is_junk(coin: dict, rug: dict | None = None, jup: dict | None = None, vamp: dict | None = None) -> bool:
+    if "junk" in coin and rug is None and jup is None and vamp is None:
         return bool(coin["junk"])
-    return classify(coin, rug)["junk"]
+    return classify(coin, rug, jup, vamp)["junk"]
 
 
 def sort_key(coin: dict):

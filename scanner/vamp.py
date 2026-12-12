@@ -90,7 +90,9 @@ def detect(me: dict, scan_peers: list[dict] | None, searched: list[dict] | None)
     later = [p for p in cluster if p["present"] and (p["created"] - mine).total_seconds() >= MIN_GAP_S]
     if earlier:
         og = min(earlier, key=lambda p: p["created"])
-        return {"role": "vamp", "og": _view(og), "copies": [], "basis": og["basis"]}
+        # displaced: this copy already holds at least 3x the original's liquidity, so the liquidity moved to it (the safety filter lets it through)
+        displaced = bool(me.get("liq") and og.get("liq") and me["liq"] >= 3 * og["liq"])
+        return {"role": "vamp", "og": _view(og), "copies": [], "basis": og["basis"], "displaced": displaced}
     if later:
         later.sort(key=lambda p: p["created"])
         return {"role": "og", "og": None, "copies": [_view(p) for p in later], "basis": sorted({b for p in later for b in p["basis"]})}
@@ -100,4 +102,4 @@ def detect(me: dict, scan_peers: list[dict] | None, searched: list[dict] | None)
 def _view(p: dict) -> dict:
     ca = p["token"]
     return {"ca": ca, "short": short_ca(ca), "symbol": p.get("symbol"), "name": p.get("name"), "cap": p.get("cap"), "created_at": p["created"].isoformat() if p.get("created") else None,
-            "url": p.get("url") or f"https://dexscreener.com/solana/{ca}", "src": p.get("src"), "basis": p.get("basis")}
+            "url": p.get("url") or f"https://dexscreener.com/solana/{ca}", "src": p.get("src"), "basis": p.get("basis"), "liq": p.get("liq")}

@@ -328,10 +328,30 @@ def is_early(coin: dict) -> bool:
     return not (set(flags) & set(NOT_EARLY_FLAGS))
 
 
+def min_score(env=None) -> float:
+    """Minimum scanner score (0-100) a coin needs to be announced; env CALLS_MIN_SCORE, default 55."""
+    env = os.environ if env is None else env
+    try:
+        return float(env.get("CALLS_MIN_SCORE", 55))
+    except (TypeError, ValueError):
+        return 55.0
+
+
+def score_of(coin: dict) -> float:
+    """The scanner score of a coin row (sig.score on a scan row, score on a dashboard row). Unknown score counts as 0, so it is not announced."""
+    sig = coin.get("sig") if isinstance(coin.get("sig"), dict) else {}
+    n = filt._num(sig.get("score"))
+    if n is None:
+        n = filt._num(coin.get("score"))
+    return n if n is not None else 0.0
+
+
 def is_callable(coin: dict) -> bool:
     """A coin that should be announced: Low tier ($2K-$15K cap, liquidity >= $3K), caught early (pool < 6h old, not
-    already run), and not junk (no-story alone is allowed for a fast or X-search find)."""
+    already run), scanner score >= CALLS_MIN_SCORE (55), and not junk (no-story alone is allowed for a fast or X-search find)."""
     if not is_low_tier(coin) or not is_early(coin):
+        return False
+    if score_of(coin) < min_score():                   # a coin below the minimum scanner score is never announced
         return False
     reasons = [r for r in (filt.classify(coin).get("junk_reasons") or []) if r != filt.REASON_NO_STORY]
     return not reasons

@@ -115,7 +115,7 @@ def test_format_and_announce_dedupes_and_drops_403():
         callsbot.subscribe(st.db, 11, typ="group", path=path)
         callsbot.subscribe(st.db, 22, typ="group", path=path)
         coin = {"token": "C" * 32, "ca": "C" * 32, "symbol": "RUN", "name": "Runner", "band": "low", "cap_usd": 8000,
-                "cap_kind": "FDV", "liq": 5000, "chg_h1": 12.5, "pool": "P" * 32, "age_h": 0.5, "sig": {"stage": "BUILDING", "flags": []},
+                "cap_kind": "FDV", "liq": 5000, "chg_h1": 12.5, "pool": "P" * 32, "age_h": 0.5, "sig": {"stage": "BUILDING", "flags": [], "score": 60.0},
                 "sources": ["fast"], "thesis_lines": ["there's chatter on x about escaped tigers, so i think $RUN could run as that play."]}
         text = callsbot.format_call(coin, "https://tailwind-scanner.onrender.com")
         assert text.startswith("$RUN — Runner") and "thesis: there's chatter" in text and f"`{'C'*32}`" in text
@@ -130,7 +130,7 @@ def test_format_and_announce_dedupes_and_drops_403():
 
 def _coin(tok, **kw):
     c = {"token": tok * 32, "ca": tok * 32, "symbol": tok, "name": tok, "cap_usd": 8000, "liq": 5000, "age_h": 0.5,
-         "sig": {"stage": "BUILDING", "flags": []}, "sources": ["fast"]}
+         "sig": {"stage": "BUILDING", "flags": [], "score": 60.0}, "sources": ["fast"]}
     c.update(kw)
     return c
 
@@ -152,7 +152,7 @@ def test_calls_only_low_tier_caught_early():
     assert not callsbot.is_callable(_coin("M", cap_usd=None))              # unknown cap is not a known low cap
     assert not callsbot.is_callable(_coin("N", cap_usd=1500))              # under $2K
     assert callsbot.is_callable(_coin("O", cap_usd=15000))                 # Low tier top is included
-    assert callsbot.is_callable(_coin("P", cap_usd=2000))
+    assert callsbot.is_callable(_coin("P", cap_usd=2000, liq=3000))        # liquidity 1.5x the cap is the most the safety filter allows
     assert not callsbot.is_callable(_coin("Q", liq=2500))                  # under the $3K Low liquidity floor
     assert not callsbot.is_callable(_coin("R", liq=None))
 
@@ -205,6 +205,37 @@ def test_set_webhook_includes_secret_token():
     method, payload = callsbot.HTTP.calls[-1]
     assert method == "setWebhook" and payload["secret_token"] == SECRET
     assert payload["url"].endswith("/api/telegram/webhook/" + SECRET)
+
+
+
+def test_calls_need_a_scanner_score_of_55_and_the_minimum_is_configurable():
+    def sc(tok, score, **kw):
+        return _coin(tok, sig={"stage": "BUILDING", "flags": [], "score": score}, **kw)
+    assert not callsbot.is_callable(sc("A", 54))
+    assert callsbot.is_callable(sc("B", 55)) and callsbot.is_callable(sc("C", 55.0)) and callsbot.is_callable(sc("D", 90))
+    assert not callsbot.is_callable(sc("E", 54.9))
+    assert callsbot.is_callable({**_coin("F"), "sig": {"stage": "BUILDING", "flags": []}, "score": 60})        # a dashboard row keeps its score at the top level
+    assert not callsbot.is_callable({**_coin("G"), "sig": {"stage": "BUILDING", "flags": []}})                 # no score at all is not announced
+    assert not callsbot.is_callable({**_coin("H"), "sig": {"stage": "BUILDING", "flags": [], "score": None}})
+    old = os.environ.get("CALLS_MIN_SCORE")
+    try:
+        os.environ["CALLS_MIN_SCORE"] = "70"
+        assert not callsbot.is_callable(sc("I", 69)) and callsbot.is_callable(sc("J", 70))
+        os.environ["CALLS_MIN_SCORE"] = "40"
+        assert callsbot.is_callable(sc("K", 40)) and not callsbot.is_callable(sc("L", 39))
+        os.environ["CALLS_MIN_SCORE"] = "junk"                                       # a bad value falls back to 55
+        assert callsbot.is_callable(sc("M", 55)) and not callsbot.is_callable(sc("N", 54))
+    finally:
+        os.environ.pop("CALLS_MIN_SCORE", None) if old is None else os.environ.__setitem__("CALLS_MIN_SCORE", old)
+    assert callsbot.min_score({"CALLS_MIN_SCORE": "61"}) == 61.0 and callsbot.min_score({}) == 55.0
+
+
+def test_a_call_is_still_dropped_when_a_p0_safety_rule_cuts_it():
+    ok = _coin("A", sig={"stage": "BUILDING", "flags": [], "score": 80})
+    assert callsbot.is_callable(ok)
+    assert not callsbot.is_callable({**ok, "rug": {"creator_rug": True}})                  # a serial rugger never gets announced
+    assert not callsbot.is_callable({**ok, "chg_h1": -35.0})
+    assert callsbot.is_callable({**ok, "rug": None, "jup": None})
 
 
 if __name__ == "__main__":
