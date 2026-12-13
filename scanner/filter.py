@@ -5,11 +5,11 @@ insider-heavy wallets on RugCheck, an active mint or freeze authority,
 concentrated holders, or no clear story. Missing data (RugCheck down, unknown
 authorities, no holder breakdown) is not junk by itself.
 
-Liquidity floors follow the cap tier: junk when liquidity is under $3K in Low ($2K-$15K), $10K in Average ($50K-$150K)
+Liquidity floors follow the cap tier: junk when liquidity is under $3K in Low ($2K-$20K), $10K in Average ($20K-$150K)
 or $25K in Higher ($150K-$500K); env JUNK_MIN_LIQ (Low, the original knob), JUNK_MIN_LIQ_AVG, JUNK_MIN_LIQ_HIGH. Missing liquidity is not junk.
 
-Cap tiers (market cap, else FDV): low $2K-$15K, average $50K-$150K, higher $150K-$500K (env LOW_CAP_MIN/MAX, AVG_CAP_MIN/MAX,
-HIGH_CAP_MIN/MAX). Coins in the gaps ($15K-$50K) or outside the whole range are excluded entirely (not junk-flagged) with reason
+Cap tiers (market cap, else FDV): low $2K-$20K, average $20K-$150K, higher $150K-$500K (env LOW_CAP_MIN/MAX, AVG_CAP_MIN/MAX,
+HIGH_CAP_MIN/MAX). Coins in any gap between tiers (none by default since Low ends where Average starts) or outside the whole range are excluded entirely (not junk-flagged) with reason
 'cap_low', 'cap_gap' or 'cap_high'. A coin with no cap data is kept and counts as Low.
 
 Default list: in-range, non-junk only, sorted Strong > Emerging > Thin, then 1h volume desc.
@@ -23,7 +23,7 @@ INSIDER_HIGH = 20          # same count the write-up already treats as "may be b
 
 # Cap tiers (USD). A coin with no cap (and no FDV) is kept and counts as Low.
 BANDS = ("low", "average", "higher")
-BAND_DEFAULTS = {"low": (2_000.0, 15_000.0), "average": (50_000.0, 150_000.0), "higher": (150_000.0, 500_000.0)}
+BAND_DEFAULTS = {"low": (2_000.0, 20_000.0), "average": (20_000.0, 150_000.0), "higher": (150_000.0, 500_000.0)}
 BAND_ENV = {"low": ("LOW_CAP_MIN", "LOW_CAP_MAX"), "average": ("AVG_CAP_MIN", "AVG_CAP_MAX"), "higher": ("HIGH_CAP_MIN", "HIGH_CAP_MAX")}
 BAND_LABEL = {"low": "Low", "average": "Average", "higher": "Higher"}
 LOW_CAP_MIN, LOW_CAP_MAX = BAND_DEFAULTS["low"]
@@ -33,7 +33,7 @@ BAND_LIQ_ENV = {"low": "JUNK_MIN_LIQ", "average": "JUNK_MIN_LIQ_AVG", "higher": 
 REASON_LOW_LIQ = "liquidity under $3K"
 REASON_CAP_LOW = "cap_low"
 REASON_CAP_HIGH = "cap_high"
-REASON_CAP_GAP = "cap_gap"                                               # between two tiers ($15K-$50K)
+REASON_CAP_GAP = "cap_gap"                                               # between two tiers (only possible with env overrides)
 
 
 def reason_low_liq(floor: float) -> str:
@@ -266,9 +266,11 @@ def band_of_cap(v, env=None) -> str | None:
     if v is None:
         return "low"
     lim = band_limits(env)
-    for b in BANDS:
+    for i, b in enumerate(BANDS):
         lo, hi = lim[b]
-        if lo <= v < hi or (v == hi and (b != "average" or hi != lim["higher"][0])):
+        nxt = BANDS[i + 1] if i + 1 < len(BANDS) else None
+        shared = nxt is not None and hi == lim[nxt][0]          # the next tier starts where this one ends: that value belongs to the next tier
+        if lo <= v < hi or (v == hi and not shared):
             return b
     return None
 

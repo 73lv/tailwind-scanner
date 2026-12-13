@@ -2,7 +2,7 @@
 
 One Tailwind Telegram bot (TELEGRAM_BOT_TOKEN, from @BotFather). People open t.me/<bot>?start=<code> (the 'Get alerts' button on the site makes
 a one-time code that carries the tiers they picked) or just send /start. Each subscriber stores their own filters in SQLite:
-market-cap tiers (Low / Mid / High), an optional theme filter, a minimum conviction, and paused / active. Every alert Tailwind raises is
+market-cap tiers (Low $2K-$20K / Average $20K-$150K / Higher $150K-$500K), an optional theme filter, a minimum conviction, and paused / active. Every alert Tailwind raises is
 sent to the subscribers whose filters match, in the same short plain-English format as the other channels (ticker, conviction, confirmed
 badge, tier + market cap, one-line story, key numbers, one risk, the exit level, the full CA in a tap-to-copy <code> block, sources and
 Chart / Jupiter / Tailwind-page buttons).
@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib, json, os, re, secrets, threading, time, urllib.error, urllib.request
 from datetime import datetime, timezone, timedelta
 from . import mcap as mc
+from . import filter as filt
 from .themes import THEME_ORDER
 
 SCHEMA = """
@@ -28,7 +29,38 @@ CODE_TTL_S = 30 * 60
 DEDUPE_MIN = 180
 CONV_NEED = {"ANY": 0, "MEDIUM": 2, "HIGH": 3}            # Watch+ / Strong only
 CONV_WORD = {"ANY": "any (even Weak)", "MEDIUM": "Watch or Strong", "HIGH": "Strong only"}
-TIER_TEXT = {"low": "Low cap $10K–$100K", "mid": "Mid cap $100K–$500K", "high": "High cap $500K+"}
+# Tailwind's current market-cap tiers (same bands as the website: scanner.filter.BAND_DEFAULTS).
+TIERS = ("low", "average", "higher")
+LEGACY_TIERS = {"mid": "average", "high": "higher"}          # tiers stored before the bands changed
+TIER_NAME = {"low": "Low", "average": "Average", "higher": "Higher"}
+
+
+def _range(b: str) -> str:
+    lo, hi = filt.band_limits()[b]
+    return f"{mc.compact_money(lo)}–{mc.compact_money(hi)}"
+
+
+TIER_TEXT = {b: f"{TIER_NAME[b]} {mc.compact_money(filt.BAND_DEFAULTS[b][0])}–{mc.compact_money(filt.BAND_DEFAULTS[b][1])}" for b in TIERS}
+
+
+def parse_tiers(s, default=("low",)) -> tuple[str, ...]:
+    """'low,average' / list -> tuple of current tiers in order. Legacy 'mid' -> 'average', 'high' -> 'higher'. Falls back to the default."""
+    items = s.split(",") if isinstance(s, str) else list(s or [])
+    want = {LEGACY_TIERS.get(x, x) for x in (str(i).strip().lower() for i in items)}
+    out = tuple(t for t in TIERS if t in want)
+    return out or tuple(default)
+
+
+def card_tier(card: dict) -> str | None:
+    """The current tier of an alert card: 'low' / 'average' / 'higher'; None when the cap sits in a gap or outside every tier;
+    '' when the cap is unknown (tier unknown: not filtered)."""
+    if card.get("band") in TIERS:
+        return card["band"]
+    cap = card.get("cap_usd")
+    if cap is None:
+        return ""
+    return filt.band_of_cap(cap)
+
 SLEEP = 0.04                                              # spacing between sends (tests set 0)
 DISCLAIMER = "Not financial advice. Paper trade first. Data by CoinGecko API."
 
@@ -65,7 +97,7 @@ def _now() -> datetime:
 def get(db, chat_id: int) -> dict | None:
     ensure_schema(db)
     r = db.execute("SELECT chat_id,username,tiers,themes,min_conv,paused,active FROM tg_subs WHERE chat_id=?", (chat_id,)).fetchone()
-    return None if not r else {"chat_id": r[0], "username": r[1], "tiers": [t for t in (r[2] or "").split(",") if t], "themes": [t for t in (r[3] or "").split("|") if t],
+    return None if not r else {"chat_id": r[0], "username": r[1], "tiers": list(parse_tiers(r[2] or "low")), "themes": [t for t in (r[3] or "").split("|") if t],
                                "min_conv": r[4] or "ANY", "paused": bool(r[5]), "active": bool(r[6])}
 
 
@@ -74,11 +106,11 @@ def upsert(db, chat_id: int, username: str | None = None, tiers=None, **kw) -> d
     cur = get(db, chat_id)
     now = _now().isoformat()
     if not cur:
-        db.execute("INSERT INTO tg_subs(chat_id,username,tiers,created,updated) VALUES(?,?,?,?,?)", (chat_id, username, ",".join(mc.parse_tiers(tiers or "low")), now, now))
+        db.execute("INSERT INTO tg_subs(chat_id,username,tiers,created,updated) VALUES(?,?,?,?,?)", (chat_id, username, ",".join(parse_tiers(tiers or "low")), now, now))
     else:
         db.execute("UPDATE tg_subs SET active=1, updated=?, username=COALESCE(?,username) WHERE chat_id=?", (now, username, chat_id))
         if tiers:
-            db.execute("UPDATE tg_subs SET tiers=? WHERE chat_id=?", (",".join(mc.parse_tiers(tiers)), chat_id))
+            db.execute("UPDATE tg_subs SET tiers=? WHERE chat_id=?", (",".join(parse_tiers(tiers)), chat_id))
     for k, v in kw.items():
         col = {"themes": "themes", "min_conv": "min_conv", "paused": "paused"}[k]
         db.execute(f"UPDATE tg_subs SET {col}=? WHERE chat_id=?", ("|".join(v) if k == "themes" else int(v) if k == "paused" else v, chat_id))
@@ -97,7 +129,7 @@ def wanted_tiers(db) -> set[str]:
     ensure_schema(db)
     out: set[str] = set()
     for (t,) in db.execute("SELECT tiers FROM tg_subs WHERE active=1 AND paused=0"):
-        out |= set(mc.parse_tiers(t))
+        out |= set(parse_tiers(t))
     return out
 
 
@@ -110,7 +142,7 @@ def new_code(db, tiers=("low",)) -> str:
     ensure_schema(db)
     code = secrets.token_urlsafe(9)
     db.execute("DELETE FROM tg_codes WHERE created<?", (time.time() - 24 * 3600,))
-    db.execute("INSERT INTO tg_codes(code,tiers,created) VALUES(?,?,?)", (code, ",".join(mc.parse_tiers(tiers)), time.time()))
+    db.execute("INSERT INTO tg_codes(code,tiers,created) VALUES(?,?,?)", (code, ",".join(parse_tiers(tiers)), time.time()))
     db.commit()
     return code
 
@@ -123,7 +155,7 @@ def use_code(db, code: str, chat_id: int) -> list[str] | None:
         return None
     db.execute("UPDATE tg_codes SET used_chat=? WHERE code=?", (chat_id, code))
     db.commit()
-    return [t for t in r[0].split(",") if t]
+    return list(parse_tiers(r[0]))
 
 
 def bot_username(db, token: str) -> str | None:
@@ -155,13 +187,17 @@ def _kb(rows):
 def status_text(s: dict) -> str:
     th = ", ".join(s["themes"]) if s["themes"] else "all themes"
     return (f"<b>Your Tailwind alerts</b>\n{'⏸ Paused' if s['paused'] else '▶️ Active'}\n"
-            f"Tiers: {', '.join(TIER_TEXT[t] for t in s['tiers'])}\nThemes: {th}\nConviction: {CONV_WORD[s['min_conv']]}\n\n"
+            f"Tiers: {', '.join(TIER_TEXT.get(t, t) for t in s['tiers'])}\nThemes: {th}\nConviction: {CONV_WORD[s['min_conv']]}\n\n"
             f"/tiers · /themes · /minconviction · /pause · /resume · /stop")
 
 
 def tiers_view(s: dict):
-    rows = [[{"text": ("✅ " if t in s["tiers"] else "▫️ ") + TIER_TEXT[t], "callback_data": f"t:{t}"}] for t in mc.TIERS]
-    return "Which market-cap tiers do you want alerts for? Tap to switch on or off (at least one stays on). Coins under $10K are never alerted.", _kb(rows)
+    rows = [[{"text": ("✅ " if t in s["tiers"] else "▫️ ") + TIER_TEXT[t], "callback_data": f"t:{t}"}] for t in TIERS]
+    bands = ", ".join(f"{TIER_NAME[b]} {_range(b)}" for b in TIERS)
+    lim = filt.band_limits()
+    gap = any(lim[TIERS[i]][1] < lim[TIERS[i + 1]][0] for i in range(len(TIERS) - 1))
+    return (f"Which market-cap tiers do you want alerts for? Tap to switch on or off (at least one stays on). "
+            f"Tailwind only alerts on {bands}; coins under {mc.compact_money(lim['low'][0])}{' or between the tiers' if gap else ''} are never alerted."), _kb(rows)
 
 
 def themes_view(s: dict):
@@ -231,8 +267,9 @@ class Bot:
         if not s:
             return
         kind, _, v = data.partition(":")
-        if kind == "t" and v in mc.TIERS:
-            tiers = [t for t in mc.TIERS if (t in s["tiers"]) != (t == v)] or s["tiers"]       # toggle; never empty
+        v = LEGACY_TIERS.get(v, v) if kind == "t" else v               # buttons on messages sent before the tiers changed
+        if kind == "t" and v in TIERS:
+            tiers = [t for t in TIERS if (t in s["tiers"]) != (t == v)] or s["tiers"]       # toggle; never empty
             s = upsert(self.db, cid, tiers=tiers); view = tiers_view
         elif kind == "h":
             th = [] if v == "all" else [t for t in THEME_ORDER if (t in s["themes"]) != (v.isdigit() and int(v) < len(THEME_ORDER) and THEME_ORDER[int(v)] == t)]
@@ -317,7 +354,8 @@ def start_background(db_path: str, token: str, log=print) -> threading.Event:
 def _matches(sub: dict, card: dict, trigger: str, rank: dict) -> bool:
     if trigger == "theme_rising":
         return not sub["themes"] or card.get("name") in sub["themes"]
-    if card.get("tier") and card["tier"] not in sub["tiers"]:
+    t = card_tier(card)
+    if t is None or (t and t not in sub["tiers"]):                   # None: outside every current tier
         return False
     if sub["themes"] and card.get("theme") not in sub["themes"]:
         return False

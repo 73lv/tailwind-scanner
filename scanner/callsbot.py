@@ -1,5 +1,5 @@
 """Public Telegram group-calls bot: posts a call when a new non-junk Low-tier coin is caught early
-(Low tier $2K-$15K with liquidity >= $3K, pool under 6 hours old, not already run).
+(Low tier $2K-$20K with liquidity >= $3K, pool under 6 hours old, not already run).
 
 Enabled only when TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME are both set. The webhook
 is /api/telegram/webhook/<TELEGRAM_WEBHOOK_SECRET> and is registered with setWebhook
@@ -289,7 +289,7 @@ def _send(tok: str, chat_id: int, text: str) -> int:
 
 
 # Telegram calls: only Low-tier coins the scanner caught early (Adam, 7 Dec 2026: "Only send low caps you find early").
-CALLS_BAND = "low"                 # Low tier: market cap $2K-$15K (filter.BAND_DEFAULTS), liquidity >= $3K floor
+CALLS_BAND = "low"                 # Low tier: market cap $2K-$20K (filter.BAND_DEFAULTS), liquidity >= $3K floor
 EARLY_MAX_AGE_H = 6.0              # the dashboard "New" chip: pool under 6 hours old
 NOT_EARLY_STAGES = ("EXTENDED", "REVIVAL", "MATURE")   # already ran, or an old pool
 NOT_EARLY_FLAGS = ("OVEREXTENDED", "OLD_POOL")
@@ -304,7 +304,7 @@ def _pool_age_h(coin: dict):
 
 
 def is_low_tier(coin: dict) -> bool:
-    """Low tier with a known market cap (or FDV) of $2K-$15K and liquidity at or above the $3K Low floor."""
+    """Low tier with a known market cap (or FDV) of $2K-$20K and liquidity at or above the $3K Low floor."""
     cap, _ = filt.cap_of(coin)
     if cap is None or filt.band_of_cap(cap) != CALLS_BAND:
         return False
@@ -347,7 +347,7 @@ def score_of(coin: dict) -> float:
 
 
 def is_callable(coin: dict) -> bool:
-    """A coin that should be announced: Low tier ($2K-$15K cap, liquidity >= $3K), caught early (pool < 6h old, not
+    """A coin that should be announced: Low tier ($2K-$20K cap, liquidity >= $3K), caught early (pool < 6h old, not
     already run), scanner score >= CALLS_MIN_SCORE (55), and not junk (no-story alone is allowed for a fast or X-search find)."""
     if not is_low_tier(coin) or not is_early(coin):
         return False

@@ -128,7 +128,7 @@ def test_telegram_link_endpoint_with_a_bot_token():
             code, r, _ = req(base + "/api/tg/link", {"tiers": ["mid", "high"]})
             assert code == 200 and r["url"].startswith("https://t.me/TailwindTestBot?start=") and TOK not in json.dumps(r)
             db = Store(os.path.join(d, "t.db")).db
-            assert db.execute("SELECT tiers FROM tg_codes").fetchone()[0] == "mid,high"
+            assert db.execute("SELECT tiers FROM tg_codes").fetchone()[0] == "average,higher"
             codes = [req(base + "/api/tg/link", {"tiers": ["low"]}, {"X-Forwarded-For": "7.7.7.7"})[0] for _ in range(8)]
             assert 429 in codes                                                                       # 6 links / hour / IP
             # optional webhook mode: only the secret path is accepted, and it feeds the same bot

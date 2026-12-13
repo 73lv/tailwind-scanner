@@ -33,7 +33,8 @@ def test_eligible_requires_tier_liquidity_and_buys():
     assert not fastlane.eligible(row(8_000, 2_000, 20, 10))              # under the $3K low-tier floor
     assert not fastlane.eligible(row(8_000, 5_000, 10, 20))              # sells >= buys
     assert fastlane.eligible(row(8_000, 5_000, 10, 20, buys_m5=8, sells_m5=2))  # 5m buying is enough
-    assert not fastlane.eligible(row(30_000, 20_000, 50, 10))             # $15K-$50K gap
+    assert fastlane.eligible(row(30_000, 20_000, 50, 10))                  # $30K is Average now (Average starts at $20K)
+    assert not fastlane.eligible(row(600_000, 30_000, 50, 10))             # above $500K: outside every tier
     assert fastlane.eligible(row(80_000, 12_000, 30, 10))                 # average tier, $10K floor
     assert not fastlane.eligible(row(80_000, 8_000, 30, 10))
 

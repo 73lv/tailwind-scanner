@@ -136,7 +136,7 @@ def _coin(tok, **kw):
 
 
 def test_calls_only_low_tier_caught_early():
-    # Low tier ($2K-$15K, liq >= $3K) AND pool < 6h old AND not already run / old pool
+    # Low tier ($2K-$20K, liq >= $3K) AND pool < 6h old AND not already run / old pool
     assert callsbot.is_callable(_coin("A"))
     assert callsbot.is_callable(_coin("B", age_h=5.9))
     assert not callsbot.is_callable(_coin("C", age_h=6.0))                 # not in the New chip window

@@ -86,15 +86,19 @@ def test_alerts_show_mcap_and_tier_and_skip_other_tiers():
     import sqlite3
     from scanner.alerts import ensure_schema
     def run(value, env=None):
-        x = mkrow(80, token="Z" * 40, symbol="BIG", liq=90_000 if value > 50_000 else 4_000); x["fdv"] = value; x["mcap"] = None; mcap.mark([x], 100_000, 50_000); scan([x])
+        x = mkrow(80, token="Z" * 40, symbol="BIG", liq=30_000 if value >= 150_000 else 15_000 if value >= 20_000 else 4_000); x["fdv"] = value; x["mcap"] = None; mcap.mark([x], 100_000, 50_000); scan([x])
         db = Store(os.path.join(tempfile.mkdtemp(), "a.db")).db; ensure_schema(db)
         cfg = Config({"ALERTS_ENABLED": "true", "ALERTS_DRY_RUN": "true", "ALERTS_MIN_SCORE": "50", **(env or {})})
         return process_scan(db, cfg, [x], [], 1, datetime.now(timezone.utc), log=lambda *_: None)
     assert run(900_000)["new"] == 0 and (run(900_000).get("skipped_tier") == 1 or run(900_000).get("skipped_cap") == 1)  # High cap: outside the live window / alert tiers
     assert run(300_000)["new"] == 0 and run(5_000)["new"] == 1                            # $300K is in the Higher cap tier but the default alert tier is low
-    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 1                          # mid opt-in lets the Higher tier through
+    assert run(300_000, {"ALERTS_TIERS": "low,mid"})["new"] == 0                          # legacy 'mid' now means Average ($50K-$150K): $300K is Higher
+    assert run(300_000, {"ALERTS_TIERS": "low,higher"})["new"] == 1                       # higher opt-in lets the Higher tier through
+    assert run(80_000, {"ALERTS_TIERS": "low,mid"})["new"] == 1                           # legacy mid opt-in lets an Average coin through
     assert run(5_000, {"ALERTS_TIERS": "low,mid,high"})["new"] == 1                       # $5K stays in the live window
-    assert run(20_000)["new"] == 0 and run(12_000)["new"] == 1                            # $20K sits in the gap between Low and Average; $12K is in range
+    assert run(20_000)["new"] == 0 and run(12_000)["new"] == 1                            # $20K is Average now, and the default alert tier is Low; $12K is in Low
+    assert run(20_000, {"ALERTS_TIERS": "average"})["new"] == 1                           # $20K alerts for Average
+    assert run(1_000)["new"] == 0                                                        # under $2K: never alerted
 
 
 def test_overview_lists_each_cap_tier_with_its_own_counts():
@@ -108,11 +112,11 @@ def test_overview_lists_each_cap_tier_with_its_own_counts():
         st.save_scan(datetime.now(timezone.utc), "coingecko-pro", rows, [], [], 1)
         o = overview(st, d)
         by = {s["symbol"]: s["band"] for s in o["signals"]}
-        assert by == {"LOWA": "low", "AVGA": "average", "AVGB": "average", "HIGA": "higher"}          # gap and above-$500K coins are not listed
+        assert by == {"LOWA": "low", "AVGA": "average", "AVGB": "average", "GAPA": "average", "HIGA": "higher"}          # $30K is Average now; above-$500K coins are not listed
         b = o["cap"]["bands"]
-        assert [(k, b[k]["shown"]) for k in ("low", "average", "higher")] == [("low", 1), ("average", 2), ("higher", 1)]
-        assert (b["average"]["min"], b["average"]["max"], b["average"]["min_liq"], b["higher"]["min_liq"], b["low"]["min_liq"]) == (50_000, 150_000, 10_000, 25_000, 3_000)
-        assert o["cap"]["window"] == "$2K–$15K, $50K–$150K, $150K–$500K"
+        assert [(k, b[k]["shown"]) for k in ("low", "average", "higher")] == [("low", 1), ("average", 3), ("higher", 1)]
+        assert (b["average"]["min"], b["average"]["max"], b["average"]["min_liq"], b["higher"]["min_liq"], b["low"]["min_liq"]) == (20_000, 150_000, 10_000, 25_000, 3_000)
+        assert o["cap"]["window"] == "$2K–$20K, $20K–$150K, $150K–$500K"
 
 
 if __name__ == "__main__":

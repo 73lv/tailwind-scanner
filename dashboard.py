@@ -294,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
         store = self._store()
         try:
             return {"enabled": True, "username": subscribers.bot_username(store.db, token), "live": os.environ.get("TELEGRAM_LIVE", "0") in ("1", "true", "yes"),
-                    "tiers": {t: subscribers.TIER_TEXT[t] for t in mcap.TIERS}, "calls": calls}
+                    "tiers": {t: subscribers.TIER_TEXT[t] for t in subscribers.TIERS}, "calls": calls}
         finally:
             store.db.close()
 
@@ -412,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = {}
             store = self._store()
             try:
-                url = subscribers.link_url(store.db, token, mcap.parse_tiers(body.get("tiers") or "low"))
+                url = subscribers.link_url(store.db, token, subscribers.parse_tiers(body.get("tiers") or "low"))
                 return self._json({"enabled": True, "url": url} if url else {"enabled": True, "error": "bot name unavailable"}, 200 if url else 503)
             finally:
                 store.db.close()

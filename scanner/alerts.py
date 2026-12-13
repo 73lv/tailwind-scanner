@@ -67,6 +67,8 @@ class Config:
         self.triggers = {t.strip() for t in (g("ALERTS_TRIGGERS") or ",".join(TRIGGERS)).split(",") if t.strip()}
         self.dashboard_url = (g("ALERTS_DASHBOARD_URL") or g("PUBLIC_URL") or g("RENDER_EXTERNAL_URL") or "http://127.0.0.1:8787").rstrip("/")
         self.channel_tiers = mc.parse_tiers(g("ALERTS_TIERS") or "low")          # market-cap tiers the shared channels (chat/Discord/X/webhook) get; subscribers choose their own
+        from . import subscribers as _subs
+        self.channel_bands = _subs.parse_tiers(g("ALERTS_TIERS") or "low")      # the same setting in Tailwind's current tiers (low / average / higher; legacy mid -> average, high -> higher)
         self.subscribers = bool(g("TELEGRAM_BOT_TOKEN")) and bb("TELEGRAM_SUBSCRIPTIONS", True)   # live sending additionally needs TELEGRAM_LIVE=1
         self.telegram_live = bb("TELEGRAM_LIVE", False)                          # subscriber alerts really send only when this is on (and a bot token is set)
         self.flags = {"telegram": bb("ALERTS_TELEGRAM_ENABLED", True), "discord": bb("ALERTS_DISCORD_ENABLED", False),
@@ -486,8 +488,9 @@ def _store_alert(db, now, trigger, token, symbol, theme, score, conviction, stat
 
 def _dispatch(db, cfg, now, trigger, token, symbol, theme, score, conviction, card, extra=None, reply_alert=None, log=print):
     ch = cfg.render_channels()
-    tier = card.get("tier") if isinstance(card, dict) else None
-    if tier and tier not in cfg.channel_tiers:                  # shared channels only get their tiers; the subscribers channel filters per user
+    from . import subscribers as subs
+    tier = subs.card_tier(card) if isinstance(card, dict) and "theme_rising" != trigger else ""
+    if tier != "" and tier not in cfg.channel_bands:            # shared channels only get their current tiers; the subscribers channel filters per user
         ch = [c for c in ch if c == "subscribers"]
     if not ch:
         return None
@@ -546,7 +549,7 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
     ensure_schema(db)
     ts = _now_ts(now)
     from . import subscribers as subs
-    tiers_on = set(cfg.channel_tiers) | (subs.wanted_tiers(db) if cfg.subscribers else set())     # tiers someone wants alerts for
+    tiers_on = set(cfg.channel_bands) | (subs.wanted_tiers(db) if cfg.subscribers else set())     # current tiers someone wants alerts for
     since = (now - timedelta(hours=1)).isoformat()
 
     def sent_last_hour(tier=None):
@@ -559,7 +562,7 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
     cands = []
     for r in sorted(rows, key=lambda r: -(r["sig"]["score"] + lore.RANK_BOOST.get(r.get("narr_strength") or "", 0.0))):      # best story first
         filt.apply(r, rug=filt.rug_from(r), jup=filt.jup_from(r), vamp=filt.vamp_from(r))
-        if not filt.in_range(r):                    # outside the live $2K–$15K window (or the env override): never alert
+        if not filt.in_range(r):                    # outside the live $2K–$20K window (or the env override): never alert
             out["skipped_cap"] = out.get("skipped_cap", 0) + 1
             continue
         if "junk" not in r:
@@ -569,7 +572,7 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
             if r.get("narr_strength") == "NONE" or filt.REASON_NO_STORY in (r.get("junk_reasons") or []):
                 out["skipped_nostory"] = out.get("skipped_nostory", 0) + 1
             continue
-        rt = r.get("cap_tier") or ("low" if "cap_status" not in r else None)
+        rt = (r.get("band") or filt.band_of(r)) if "cap_status" in r else "low"     # current tier: low / average / higher
         if rt not in tiers_on:                      # alerts only for tiers somebody wants (default Low cap); unknown market cap never alerts
             out["skipped_tier"] = out.get("skipped_tier", 0) + 1
             continue
@@ -660,7 +663,7 @@ def process_scan(db, cfg: Config, rows: list[dict], narr: list[dict], sid: int, 
                 out["followups"] += 1
     # remember state for every decent coin (drives upgrade + new-cross detection next scan)
     for r in rows:
-        if r["sig"]["score"] >= 40 and (r.get("cap_tier") or ("low" if "cap_status" not in r else None)) in tiers_on:
+        if r["sig"]["score"] >= 40 and ((r.get("band") or filt.band_of(r)) if "cap_status" in r else "low") in tiers_on:
             db.execute("INSERT INTO alert_state(token,last_conviction,last_score,last_seen,last_alert_ts) VALUES(?,?,?,?,NULL) "
                        "ON CONFLICT(token) DO UPDATE SET last_conviction=excluded.last_conviction,last_score=excluded.last_score,last_seen=excluded.last_seen",
                        (r["token"], r["thesis"]["conviction"], r["sig"]["score"], now.isoformat()))
