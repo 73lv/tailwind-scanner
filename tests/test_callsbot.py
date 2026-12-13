@@ -208,12 +208,12 @@ def test_set_webhook_includes_secret_token():
 
 
 
-def test_calls_need_a_scanner_score_of_55_and_the_minimum_is_configurable():
+def test_calls_need_a_scanner_score_of_30_and_the_minimum_is_configurable():
     def sc(tok, score, **kw):
         return _coin(tok, sig={"stage": "BUILDING", "flags": [], "score": score}, **kw)
-    assert not callsbot.is_callable(sc("A", 54))
-    assert callsbot.is_callable(sc("B", 55)) and callsbot.is_callable(sc("C", 55.0)) and callsbot.is_callable(sc("D", 90))
-    assert not callsbot.is_callable(sc("E", 54.9))
+    assert not callsbot.is_callable(sc("A", 29))
+    assert callsbot.is_callable(sc("B", 30)) and callsbot.is_callable(sc("C", 30.0)) and callsbot.is_callable(sc("D", 90))
+    assert not callsbot.is_callable(sc("E", 29.9))
     assert callsbot.is_callable({**_coin("F"), "sig": {"stage": "BUILDING", "flags": []}, "score": 60})        # a dashboard row keeps its score at the top level
     assert not callsbot.is_callable({**_coin("G"), "sig": {"stage": "BUILDING", "flags": []}})                 # no score at all is not announced
     assert not callsbot.is_callable({**_coin("H"), "sig": {"stage": "BUILDING", "flags": [], "score": None}})
@@ -223,11 +223,11 @@ def test_calls_need_a_scanner_score_of_55_and_the_minimum_is_configurable():
         assert not callsbot.is_callable(sc("I", 69)) and callsbot.is_callable(sc("J", 70))
         os.environ["CALLS_MIN_SCORE"] = "40"
         assert callsbot.is_callable(sc("K", 40)) and not callsbot.is_callable(sc("L", 39))
-        os.environ["CALLS_MIN_SCORE"] = "junk"                                       # a bad value falls back to 55
-        assert callsbot.is_callable(sc("M", 55)) and not callsbot.is_callable(sc("N", 54))
+        os.environ["CALLS_MIN_SCORE"] = "junk"                                       # a bad value falls back to 30
+        assert callsbot.is_callable(sc("M", 30)) and not callsbot.is_callable(sc("N", 29))
     finally:
         os.environ.pop("CALLS_MIN_SCORE", None) if old is None else os.environ.__setitem__("CALLS_MIN_SCORE", old)
-    assert callsbot.min_score({"CALLS_MIN_SCORE": "61"}) == 61.0 and callsbot.min_score({}) == 55.0
+    assert callsbot.min_score({"CALLS_MIN_SCORE": "61"}) == 61.0 and callsbot.min_score({}) == 30.0
 
 
 def test_a_call_is_still_dropped_when_a_p0_safety_rule_cuts_it():

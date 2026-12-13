@@ -75,6 +75,7 @@ One Tailwind bot (`TELEGRAM_BOT_TOKEN`, created with @BotFather) can serve many 
 
 - With no token the site says **"Telegram alerts coming soon"** and nothing runs.
 - Subscriber alerts are rendered **dry-run** (visible under Alerts preview) until `TELEGRAM_LIVE=1`.
+- One bot token can serve both the DM alerts and the group calls. Telegram allows a single update consumer per token, so `scanner/tgingress.py` routes everything through the calls webhook (private chats and inline buttons to the DM bot, groups to the calls bot). If that webhook cannot be registered, one polling loop does the same job. Group calls need a scanner score of `CALLS_MIN_SCORE` (default 30).
 - The subscription bot runs only on a public deployment (`TAILWIND_PUBLIC=1`) or with `TELEGRAM_SUBSCRIPTIONS=1`, so a token that merely sits in a developer shell is never polled.
 
 ## Deploy (public web app)

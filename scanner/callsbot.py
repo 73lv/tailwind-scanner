@@ -328,13 +328,16 @@ def is_early(coin: dict) -> bool:
     return not (set(flags) & set(NOT_EARLY_FLAGS))
 
 
+DEFAULT_MIN_SCORE = 30
+
+
 def min_score(env=None) -> float:
-    """Minimum scanner score (0-100) a coin needs to be announced; env CALLS_MIN_SCORE, default 55."""
+    """Minimum scanner score (0-100) a coin needs to be announced; env CALLS_MIN_SCORE, default 30."""
     env = os.environ if env is None else env
     try:
-        return float(env.get("CALLS_MIN_SCORE", 55))
+        return float(env.get("CALLS_MIN_SCORE", DEFAULT_MIN_SCORE))
     except (TypeError, ValueError):
-        return 55.0
+        return float(DEFAULT_MIN_SCORE)
 
 
 def score_of(coin: dict) -> float:
@@ -348,7 +351,7 @@ def score_of(coin: dict) -> float:
 
 def is_callable(coin: dict) -> bool:
     """A coin that should be announced: Low tier ($2K-$20K cap, liquidity >= $3K), caught early (pool < 6h old, not
-    already run), scanner score >= CALLS_MIN_SCORE (55), and not junk (no-story alone is allowed for a fast or X-search find)."""
+    already run), scanner score >= CALLS_MIN_SCORE (30), and not junk (no-story alone is allowed for a fast or X-search find)."""
     if not is_low_tier(coin) or not is_early(coin):
         return False
     if score_of(coin) < min_score():                   # a coin below the minimum scanner score is never announced
@@ -471,7 +474,7 @@ def set_webhook(public_url: str, env=None) -> bool:
     code, d = HTTP(tok, "setWebhook", {
         "url": f"{base}/api/telegram/webhook/{secret}",
         "secret_token": secret,
-        "allowed_updates": ["message", "my_chat_member"],
+        "allowed_updates": ["message", "my_chat_member", "callback_query", "channel_post"],     # callback_query: the DM bot shares this webhook (see tgingress)
         "drop_pending_updates": False,
     })
     return 200 <= code < 300 and bool((d or {}).get("ok"))

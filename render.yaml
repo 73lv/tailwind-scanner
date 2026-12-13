@@ -30,6 +30,10 @@ services:
       - key: ALERTS_ENABLED
         value: "true"
       - key: ALERTS_DRY_RUN
-        value: "true"
+        value: "false"
+      - key: TELEGRAM_LIVE
+        value: "1"
+      - key: CALLS_MIN_SCORE
+        value: "30"
       - key: TELEGRAM_BOT_TOKEN           # optional: set later to switch Telegram alerts on (also set TELEGRAM_LIVE=1 to really send)
         sync: false

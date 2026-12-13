@@ -282,18 +282,18 @@ class Bot:
         t, kb = view(s)
         self.call("editMessageText", {"chat_id": cid, "message_id": mid, "text": t, "reply_markup": kb})
 
-    def poll_once(self, timeout: int = 25) -> int:
+    def poll_once(self, timeout: int = 25, dispatch=None, allowed=None) -> int:
         ensure_schema(self.db)
         r = self.db.execute("SELECT v FROM tg_state WHERE k='offset'").fetchone()
         off = int(r[0]) if r else 0
-        code, d = HTTP(self.token, "getUpdates", {"offset": off, "timeout": timeout, "allowed_updates": ["message", "callback_query"]}, timeout + 10)
+        code, d = HTTP(self.token, "getUpdates", {"offset": off, "timeout": timeout, "allowed_updates": allowed or ["message", "callback_query"]}, timeout + 10)
         if code != 200:
             return -code
         n = 0
         for u in d.get("result") or []:
             off = max(off, u["update_id"] + 1)
             try:
-                self.handle(u)
+                (dispatch or (lambda x: self.handle(x)))(u)
             except Exception:
                 pass                                                  # one bad update never stops the bot
             n += 1
@@ -311,8 +311,9 @@ def set_webhook(db, token: str, public_url: str) -> bool:
     return code == 200
 
 
-def run_poller(db_path: str, token: str, stop: threading.Event, log=print) -> None:
-    """Long-poll loop for a background thread. Opens its own SQLite connection."""
+def run_poller(db_path: str, token: str, stop: threading.Event, log=print, router=None, allowed=None) -> None:
+    """Long-poll loop for a background thread. Opens its own SQLite connection. router(db, update) replaces the DM-only handler when the
+    calls bot shares this token (scanner/tgingress), so the one poller serves DMs and groups."""
     from .store import Store
     db = Store(db_path).db
     bot = Bot(token, db)
@@ -321,7 +322,7 @@ def run_poller(db_path: str, token: str, stop: threading.Event, log=print) -> No
     fails = 0
     while not stop.is_set():
         try:
-            n = bot.poll_once()
+            n = bot.poll_once(dispatch=(lambda u: router(db, u)) if router else None, allowed=allowed)
         except Exception as e:
             n = -1
             log(f"[telegram] poll error {type(e).__name__}")
@@ -344,9 +345,9 @@ def token_if_enabled() -> str:
     return tok if public or flag in ("1", "true", "yes", "on") else ""
 
 
-def start_background(db_path: str, token: str, log=print) -> threading.Event:
+def start_background(db_path: str, token: str, log=print, router=None, allowed=None) -> threading.Event:
     stop = threading.Event()
-    threading.Thread(target=run_poller, args=(db_path, token, stop, log), daemon=True, name="tg-bot").start()
+    threading.Thread(target=run_poller, args=(db_path, token, stop, log, router, allowed), daemon=True, name="tg-bot").start()
     return stop
 
 

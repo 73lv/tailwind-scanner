@@ -16,7 +16,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
 from scanner.dashboard_data import overview, token_detail, rotation, top_pick
 from scanner.paper import Ledger
-from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch, callsbot
+from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch, callsbot, tgingress
 
 _OV_CACHE: dict = {}                                              # /api/overview answers by query string, kept for _OV_TTL seconds (cleared on every X ingest)
 _OV_TTL = float(os.environ.get("TAILWIND_OVERVIEW_CACHE_S", "120") or 0)
@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             return {"enabled": False, "calls": calls}
         store = self._store()
         try:
-            return {"enabled": True, "username": subscribers.bot_username(store.db, token), "live": os.environ.get("TELEGRAM_LIVE", "0") in ("1", "true", "yes"),
+            return {"enabled": True, "username": subscribers.bot_username(store.db, token), "live": os.environ.get("TELEGRAM_LIVE", "0").strip().lower() in ("1", "true", "yes", "on"), "dry_run": alerts.Config().dry_run, "ingress": tgingress.MODE,
                     "tiers": {t: subscribers.TIER_TEXT[t] for t in subscribers.TIERS}, "calls": calls}
         finally:
             store.db.close()
@@ -334,7 +334,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             callsbot.ensure(store.db)
             callsbot.load_mirror(store.db, callsbot.mirror_path(self.server.db_path))
-            return self._json(callsbot.handle_update(store.db, body, path=callsbot.mirror_path(self.server.db_path)))
+            sub_tok = subscribers.token_if_enabled() if tgingress.shared_token() else None      # shared token: DMs + inline buttons go to the subscription bot
+            return self._json(tgingress.route(store.db, body, sub_token=sub_tok, calls_path=callsbot.mirror_path(self.server.db_path)))
         finally:
             store.db.close()
 
@@ -492,6 +493,7 @@ def main(argv=None):
     print(f"Tailwind dashboard ({mode}) on http://{a.host}:{a.port}  (source: {real.mode}, db: {path}) - Data by Coingecko API", flush=True)
     if os.environ.get("TAILWIND_EMBEDDED_WATCHER", "").lower() in ("1", "true", "yes", "on"):
         embedded.start(path)
+    calls_hook = False
     if callsbot.enabled():
         try:
             st = Store(path)
@@ -512,15 +514,25 @@ def main(argv=None):
             print(f"[xwatch] mirror not loaded: {type(e).__name__}", flush=True)
         pub = (os.environ.get("PUBLIC_URL") or "").strip()
         if pub.startswith("https://") and callsbot.webhook_secret():
-            ok = callsbot.set_webhook(pub)
-            print("[calls] webhook:", "set" if ok else "FAILED", flush=True)
+            calls_hook = callsbot.set_webhook(pub)
+            print("[calls] webhook:", "set" if calls_hook else "FAILED", flush=True)
     tok = subscribers.token_if_enabled()
     if tok:
         pub = (os.environ.get("PUBLIC_URL") or "").strip()
-        if pub.startswith("https://") and os.environ.get("TELEGRAM_WEBHOOK", "").lower() in ("1", "true", "yes"):
+        if tgingress.shared_token() and calls_hook:       # ONE ingress: the calls webhook also carries the DM bot's updates (no poller, so no deleteWebhook / 409)
+            tgingress.MODE = "webhook-shared"
+            print("[telegram] shared bot token: single webhook ingress for DMs + groups (poller not started)", flush=True)
+        elif tgingress.shared_token():                    # shared token but no webhook: ONE poller routes DMs and groups
+            tgingress.MODE = "polling-shared"
+            cp = callsbot.mirror_path(path)
+            subscribers.start_background(path, tok, router=lambda d, u: tgingress.route(d, u, sub_token=tok, calls_path=cp), allowed=tgingress.POLL_ALLOWED)
+            print("[telegram] shared bot token: single polling ingress for DMs + groups", flush=True)
+        elif pub.startswith("https://") and os.environ.get("TELEGRAM_WEBHOOK", "").lower() in ("1", "true", "yes"):
             db = Store(path).db
+            tgingress.MODE = "webhook"
             print("[telegram] webhook mode:", "set" if subscribers.set_webhook(db, tok, pub) else "FAILED", flush=True)
         else:
+            tgingress.MODE = "polling"
             subscribers.start_background(path, tok)
     srv.serve_forever()
 
