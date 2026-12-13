@@ -238,6 +238,98 @@ def test_a_call_is_still_dropped_when_a_p0_safety_rule_cuts_it():
     assert callsbot.is_callable({**ok, "rug": None, "jup": None})
 
 
+# ---------------------------------------------------------------------------- source-first lore (Adam, 13 Dec 2026: mirror the $FLOOR style)
+def _lore_coin(**kw):
+    c = {"token": "L" * 32, "ca": "L" * 32, "symbol": "FLOOR", "name": "Floor", "band": "low", "cap_usd": 8000, "cap_kind": "FDV", "liq": 5000,
+         "chg_h1": 12.5, "pool": "P" * 32, "age_h": 0.5, "sig": {"stage": "BUILDING", "flags": [], "score": 40.0}, "sources": ["fast"]}
+    c.update(kw)
+    return c
+
+
+SITE = "https://tailwind-scanner.onrender.com"
+URL1 = "https://x.com/abc_dev/status/1234567890"
+
+
+def test_written_source_first_thesis_renders_lore_without_a_doubled_prefix():
+    coin = _lore_coin(thesis_lines=['from an x post by @abc_dev: "the floor is lava now" so $floor could run as that play.', "second line stays"],
+                      written={"handle": "abc_dev", "post_url": URL1})
+    t = callsbot.format_call(coin, SITE)
+    L = t.split("\n")
+    assert L[0] == "$FLOOR — Floor" and L[1].startswith("Tier: Low · Mcap $8.0K FDV · Liq $5.0K · 1h +12.5%")
+    assert 'Lore: From an X post by @abc_dev: "the floor is lava now" so $floor could run as that play.' in L
+    assert f"X: post by @abc_dev ({URL1})" in L and "second line stays" in L
+    assert "thesis:" not in t and t.lower().count("from an x post") == 1                       # no doubled prefix, no 'thesis: from an x post'
+    assert L.index(f"X: post by @abc_dev ({URL1})") == L.index("second line stays") + 1
+    assert f"CA: `{'L'*32}`" in t and f"Write-up: {SITE}/#t={'L'*32}" in t and t.endswith("Not financial advice. Data by CoinGecko API.")
+    # the UI-prefixed form is handled the same way
+    t2 = callsbot.format_call(_lore_coin(thesis_lines=['thesis: from an x post by @abc_dev: "the floor is lava now"'], written={"handle": "abc_dev", "post_url": URL1}), SITE)
+    assert 'Lore: From an X post by @abc_dev: "the floor is lava now"' in t2 and "thesis:" not in t2 and "thesis: from" not in t2
+
+
+def test_raw_catalyst_post_gives_lore_and_x_lines_with_a_short_exact_quote():
+    post = {"handle": "Cryptoguy", "url": "https://x.com/Cryptoguy/status/99",
+            "text": "the floor is lava and nobody is talking about it yet https://t.co/abcd1234 " + "x" * 5 + ". more words follow after this sentence that make the post long enough to be cut somewhere in the middle of the text for sure"}
+    t = callsbot.format_call(_lore_coin(x_post=post), SITE)
+    L = t.split("\n")
+    lore = next(x for x in L if x.startswith("Lore:"))
+    assert lore.startswith('Lore: From an X post by @Cryptoguy: "the floor is lava and nobody is talking about it yet') and lore.endswith('"') is False or lore.endswith('"')
+    q = lore.split(': "', 1)[1].rstrip('"')
+    assert len(q) <= 142 and "http" not in q and "t.co" not in q
+    assert "X: post by @Cryptoguy (https://x.com/Cryptoguy/status/99)" in L
+    assert "no clear story" not in t and "thesis:" not in t
+    # a promo / call post is never quoted: the old fallback line stays
+    promo = callsbot.format_call(_lore_coin(x_post={"handle": "shill", "url": "https://x.com/shill/status/1", "text": "my call 31x join my telegram vip alpha group"}), SITE)
+    assert "Lore:" not in promo and "X: post by" not in promo and "thesis: no clear story on x yet" in promo
+    # quotes in the post cannot break the quoting
+    q2 = callsbot.format_call(_lore_coin(x_post={"handle": "a1", "url": "https://x.com/a1/status/5", "text": 'he said "wagmi" and the floor is lava again'}), SITE)
+    assert 'Lore: From an X post by @a1: "he said ' in q2 and q2.split('Lore: ')[1].split("\n")[0].count('"') == 2
+
+
+def test_older_format_thesis_with_a_catalyst_post_keeps_its_thesis_line_and_adds_the_x_line():
+    coin = _lore_coin(thesis_lines=["there's chatter on x about lava floors, so i think $floor could run."], written={"handle": "abc_dev", "post_url": URL1})
+    t = callsbot.format_call(coin, SITE)
+    assert "thesis: there's chatter on x about lava floors, so i think $floor could run." in t and f"X: post by @abc_dev ({URL1})" in t and "Lore:" not in t
+    no_url = callsbot.format_call(_lore_coin(thesis_lines=["there's chatter on x about lava floors."], written={"handle": "abc_dev"}), SITE)
+    assert "X: post by" not in no_url and "thesis: there's chatter" in no_url
+    unsafe = callsbot.format_call(_lore_coin(thesis_lines=["line"], written={"handle": "abc_dev", "post_url": "javascript:alert(1)"}), SITE)
+    assert "X: post by" not in unsafe
+
+
+def test_layout_without_any_x_post_is_unchanged():
+    base = _lore_coin(thesis_lines=["there's chatter on x about escaped tigers, so i think $FLOOR could run as that play."])
+    t = callsbot.format_call(base, SITE)
+    assert t.split("\n") == ["$FLOOR — Floor", "Tier: Low · Mcap $8.0K FDV · Liq $5.0K · 1h +12.5%", "",
+                             "thesis: there's chatter on x about escaped tigers, so i think $FLOOR could run as that play.", "",
+                             "CA: `" + "L" * 32 + "`", f"Write-up: {SITE}/#t=" + "L" * 32, "Chart: https://www.geckoterminal.com/solana/pools/" + "P" * 32,
+                             "", "Not financial advice. Data by CoinGecko API."]
+    assert "thesis: no clear story on x yet" in callsbot.format_call(_lore_coin(), SITE)
+    # Low-tier scoring / eligibility is untouched by the lore change
+    assert callsbot.is_callable(_lore_coin(sig={"stage": "BUILDING", "flags": [], "score": 30})) and not callsbot.is_callable(_lore_coin(sig={"stage": "BUILDING", "flags": [], "score": 29.9}))
+
+
+def test_announce_rows_reads_the_written_thesis_and_post_from_the_xwatch_tables():
+    from scanner import xwatch
+    st, path = setup()
+    with _Pin():
+        callsbot.subscribe(st.db, 31, typ="group", path=path)
+        xwatch.ensure_tables(st.db)
+        addr = "L" * 32
+        st.db.execute("INSERT INTO xwatch_theses(address,lines,post_url,handle,received_at) VALUES(?,?,?,?,?)",
+                      (addr, json.dumps(['from an x post by @abc_dev: "the floor is lava now" so $floor could run as that play.']), URL1, "abc_dev", __import__("time").time()))
+        st.db.commit()
+        out = callsbot.announce_rows(st, [_lore_coin()], path=path, env=env())
+        assert out["sent"] == 1
+        sent = [p for m, p in callsbot.HTTP.calls if m == "sendMessage"][-1]["text"]
+        assert 'Lore: From an X post by @abc_dev: "the floor is lava now" so $floor could run as that play.' in sent and f"X: post by @abc_dev ({URL1})" in sent
+        # no written thesis: the raw matched X post leads instead
+        st.db.execute("INSERT INTO xwatch_posts(id,handle,text,created_at,url,likes,views,matched_coin_id,query,received_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                      ("77", "rawposter", "lava floors are coming back to solana", "2026-12-13T08:00:00Z", "https://x.com/rawposter/status/77", 1, 1, "M" * 32, None, 1.0))
+        st.db.commit()
+        callsbot.announce_rows(st, [_lore_coin(token="M" * 32, ca="M" * 32, symbol="LAVA")], path=path, env=env())
+        sent2 = [p for m, p in callsbot.HTTP.calls if m == "sendMessage"][-1]["text"]
+        assert 'Lore: From an X post by @rawposter: "lava floors are coming back to solana"' in sent2 and "X: post by @rawposter (https://x.com/rawposter/status/77)" in sent2
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):

@@ -18,6 +18,7 @@ from .explain import money, age
 from .jupiter import swap_link
 from . import plain
 from . import lore
+from . import loresrc
 from . import mcap as mc
 from . import filter as filt
 
@@ -59,7 +60,7 @@ class Config:
         ff = lambda k, d: float(g(k) or d) if g(k).replace(".", "", 1).isdigit() else d
         self.enabled = bb("ALERTS_ENABLED", False)
         self.dry_run = bb("ALERTS_DRY_RUN", True)
-        self.min_score = ff("ALERTS_MIN_SCORE", 60.0)
+        self.min_score = ff("ALERTS_MIN_SCORE", 30.0)
         self.min_conviction = g("ALERTS_MIN_CONVICTION", "MEDIUM").upper()
         self.cooldown_min = ff("ALERTS_COOLDOWN_MIN", 180.0)
         self.theme_cooldown_min = ff("ALERTS_THEME_COOLDOWN_MIN", 180.0)
@@ -276,7 +277,15 @@ def telegram_message(c: dict, trigger: str, extra: dict | None = None) -> dict:
             s = s or ""
             return s[len(lab):].strip() if s.startswith(lab) else s
         th = _strip_lab(w["thesis"], "Thesis:")
-        L.append(_esc(_cut(th, 760)))
+        sf = loresrc.split_source_first(th)
+        if sf:                                           # source-first thesis: 'Lore: From an X post by @h: "..."' + 'X: post by @h' link
+            L.append("<b>Lore:</b> " + _esc(_cut(f"From an X post by @{sf[0]}: {sf[1]}", 760)))
+            src = next((s_ for s_ in (lv.get("sources") or []) if s_.get("kind") == "post" and loresrc.safe_url(s_.get("url"))
+                        and f"@{sf[0].lower()}" in (str(s_.get("label") or "") + str(s_.get("title") or "")).lower()), None)
+            if src:
+                L.append(f'<b>X:</b> <a href="{html.escape(loresrc.safe_url(src["url"]), quote=True)}">post by @{_esc(sf[0])}</a>')
+        else:
+            L.append(_esc(_cut(th, 760)))
     elif lv and lv.get("story"):                     # 'thesis: <narrative and play>' first, then why, what confirms it, what kills it; sources last as buttons
         play = lv.get("play") if lv.get("strength") != "NONE" else None
         L.append("<b>thesis:</b> " + _esc(_cut(" ".join(list(lv["story"][:3]) + ([play] if play else [])), 640)))

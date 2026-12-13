@@ -15,6 +15,7 @@ import hmac, hashlib, json, os, re, threading, time, urllib.error, urllib.reques
 from datetime import datetime, timezone
 from . import filter as filt
 from . import mcap as mc
+from . import loresrc
 
 TIERS = ("low", "average", "higher")
 HELP = (
@@ -231,6 +232,42 @@ def _money(x):
     return f"${x:.0f}"
 
 
+def _post_of(coin: dict) -> dict:
+    """The coin's X post for the lore / X lines: {handle, url, text}. A written thesis's own post wins, then the raw catalyst post."""
+    wr = coin.get("written") if isinstance(coin.get("written"), dict) else {}
+    xp = coin.get("x_post") if isinstance(coin.get("x_post"), dict) else {}
+    handle = wr.get("handle") or xp.get("handle") or coin.get("thesis_handle")
+    url = wr.get("post_url") or xp.get("url") or xp.get("post_url") or coin.get("thesis_post_url")
+    if wr.get("handle") and not url and str(xp.get("handle") or "").lower() == str(wr["handle"]).lower():
+        url = xp.get("url") or xp.get("post_url")
+    return {"handle": handle or "", "url": url, "text": xp.get("text")}
+
+
+def enrich_coin(db, coin: dict) -> dict:
+    """Attach the coin's written thesis and X post (from the xwatch tables) so the call can lead with its source. Best effort, never raises."""
+    try:
+        from . import xwatch
+        addr = coin.get("token") or coin.get("ca")
+        if not addr:
+            return coin
+        if not (coin.get("thesis_lines") or ((coin.get("card") or {}).get("lore") or {}).get("thesis_lines")):
+            rec = xwatch.written_for(db, addr)
+            if rec:
+                coin["thesis_lines"] = list(rec["lines"])
+                coin["written"] = {"handle": rec.get("handle"), "post_url": rec.get("post_url")}
+        if not isinstance(coin.get("x_post"), dict):
+            from . import writeup
+            rows = db.execute("SELECT handle,text,url FROM xwatch_posts WHERE matched_coin_id=? ORDER BY created_at DESC LIMIT 8", (addr,)).fetchall()
+            rows += db.execute("SELECT handle,text,url FROM xwatch_candidates WHERE address=? ORDER BY received_at DESC LIMIT 3", (addr,)).fetchall()
+            for h, t, u in rows:
+                if h and t and not writeup.is_promo(t):
+                    coin["x_post"] = {"handle": h, "text": t, "url": u}
+                    break
+    except Exception:
+        pass
+    return coin
+
+
 def format_call(coin: dict, site: str | None = None) -> str:
     """Plain-text call: ticker, name, tier, mcap, liquidity, 1h change, thesis lines, CA, links."""
     site = (site or site_url()).rstrip("/")
@@ -251,7 +288,11 @@ def format_call(coin: dict, site: str | None = None) -> str:
             lines = [th.strip()]
         elif isinstance(th, dict) and th.get("headline"):
             lines = [str(th["headline"])]
-    if lines and not re.match(r"(?i)^\s*thesis:", lines[0]):
+    post = _post_of(coin)
+    src_lines = loresrc.build(lines, post)           # source-first lore: 'Lore: From an X post by @h: "..."' + 'X: post by @h (url)'
+    if src_lines:
+        lines = src_lines
+    elif lines and not re.match(r"(?i)^\s*thesis:", lines[0]):
         lines = ["thesis: " + lines[0]] + lines[1:]
     ca = coin.get("token") or coin.get("ca") or ""
     pool = coin.get("pool") or ""
@@ -379,7 +420,7 @@ def announce_rows(store, rows: list[dict], source: str = "", path: str | None = 
         if not addr:
             continue
         band = coin.get("band") or filt.band_of(coin) or "low"
-        text = format_call(coin)
+        text = format_call(enrich_coin(db, coin))
         for s in subs:
             want = s["tiers"] or "all"
             if want != "all" and want != band:

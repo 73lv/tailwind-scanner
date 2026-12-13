@@ -242,6 +242,47 @@ def test_x_oauth_signature_matches_independent_computation():
     assert "ats" not in h and 'oauth_signature_method="HMAC-SHA1"' in h
 
 
+def test_dm_alert_leads_with_the_source_x_post_lore_and_link():
+    r = mkrow(66.4); scan([r])
+    c = make_card(row_view(r), Config({}))
+    th = 'from an x post by @abc_dev: "the floor is lava <now>" so $floor could run as that play.'
+    c["lore"] = {"strength": "EMERGING", "label": "Emerging", "story": [], "writeup": {"thesis": th},
+                 "sources": [{"kind": "post", "label": "X post by @abc_dev", "title": "t", "url": "https://x.com/abc_dev/status/1"}]}
+    t = alerts.telegram_message(c, "new_cross")["text"]
+    L = t.split("\n")
+    assert '<b>Lore:</b> From an X post by @abc_dev: "the floor is lava &lt;now&gt;" so $floor could run as that play.' in L
+    assert '<b>X:</b> <a href="https://x.com/abc_dev/status/1">post by @abc_dev</a>' in L and t.lower().count("from an x post") == 1
+    assert f"<code>{CA}</code>" in t and "<script>" not in t
+    # an older-format written thesis is rendered exactly as before; no matching post source means no X line
+    c["lore"]["writeup"]["thesis"] = "there's chatter on x about lava floors."
+    t2 = alerts.telegram_message(c, "new_cross")["text"]
+    assert "there's chatter on x about lava floors." in t2 and "Lore:" not in t2 and "<b>X:</b>" not in t2
+    c["lore"]["writeup"]["thesis"] = th
+    c["lore"]["sources"] = []
+    t3 = alerts.telegram_message(c, "new_cross")["text"]
+    assert "<b>Lore:</b> From an X post by @abc_dev" in t3 and "<b>X:</b>" not in t3
+
+
+def test_alerts_min_score_defaults_to_30_and_is_configurable():
+    assert Config({}).min_score == 30.0 and Config({"ALERTS_MIN_SCORE": "45"}).min_score == 45.0 and Config({"ALERTS_MIN_SCORE": "60"}).min_score == 60.0
+    base = {"ALERTS_ENABLED": "true", "ALERTS_MAX_PER_HOUR": "6"}                       # no ALERTS_MIN_SCORE: the default 30 applies
+    with tempfile.TemporaryDirectory() as d:
+        st = Store(os.path.join(d, "t.db")); now = datetime.now(timezone.utc)
+        low = [mkrow(25)]
+        process_scan(st.db, Config(base), low, scan(low), 1, now)
+        up = [mkrow(36)]
+        out = process_scan(st.db, Config(base), up, scan(up), 2, now + timedelta(minutes=5))
+        assert out["new"] == 1                                                         # 25 -> 36 crosses 30
+    with tempfile.TemporaryDirectory() as d:
+        st = Store(os.path.join(d, "t.db")); now = datetime.now(timezone.utc)
+        cfg60 = Config({**base, "ALERTS_MIN_SCORE": "60"})
+        low = [mkrow(25)]
+        process_scan(st.db, cfg60, low, scan(low), 1, now)
+        up = [mkrow(36)]
+        out = process_scan(st.db, cfg60, up, scan(up), 2, now + timedelta(minutes=5))
+        assert out["new"] == 0                                                         # still needs 60 when the env says so
+
+
 if __name__ == "__main__":
     orig = alerts._http_post
     for n, fn in list(globals().items()):
