@@ -464,8 +464,28 @@ def needs_refresh(rec: dict | None, now: datetime, ttl_h: float = 6.0) -> bool:
     return age_h >= ttl_h or (bool(rec.get("failed")) and age_h >= 0.5)
 
 
+def _is_junk_row(r: dict) -> bool:
+    """Would this scan row be hidden as junk (thin liquidity, risky mint / holders / safety flags) judging by what is already known? Unknown or broken data counts as clean."""
+    try:
+        from . import filter as filt
+        return bool(filt.classify(r)["junk"])
+    except Exception:
+        return False
+
+
+def priority_order(rows: list[dict]) -> list[dict]:
+    """Research order: clean (non-junk) coins first, newest first inside each group, then junk coins, newest first. Stable for ties; the caller's list is not changed."""
+    def age(r):
+        a = r.get("age_h")
+        return float(a) if isinstance(a, (int, float)) else float("inf")
+    flagged = [(1 if _is_junk_row(r) else 0, age(r), i, r) for i, r in enumerate(rows)]
+    flagged.sort(key=lambda x: x[:3])
+    return [x[3] for x in flagged]
+
+
 def collect(store, rows: list[dict], now: datetime | None = None, max_n: int | None = None, workers: int = 6, log=print) -> dict:
-    """Research the first max_n rows (caller orders them by priority); cached per coin for LORE_TTL_H. Attaches r['lore'] on every row that has a record."""
+    """Research the first max_n rows in priority order (clean coins first, then newest; see priority_order); cached per coin for LORE_TTL_H.
+    Attaches r['lore'] on every row that has a record."""
     env = os.environ
     now = now or datetime.now(timezone.utc)
     stats = {"researched": 0, "cached": 0, "skipped": 0, "http_calls": 0}
@@ -474,10 +494,12 @@ def collect(store, rows: list[dict], now: datetime | None = None, max_n: int | N
     max_n = int(env.get("LORE_MAX_PER_SCAN", max_n if max_n is not None else 40))
     ttl = float(env.get("LORE_TTL_H", 6))
     todo = []
-    for i, r in enumerate(rows):
+    for r in rows:                                      # attach the cached record first: its RugCheck / Jupiter data decides who is junk
         rec = store.lore_get(r["token"])
         if rec:
             r["lore"] = rec
+    for i, r in enumerate(priority_order(rows)):
+        rec = r.get("lore")
         if i >= max_n:
             stats["skipped"] += 1
         elif needs_refresh(rec, now, ttl):
@@ -581,6 +603,12 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         age_h = (now - dt).total_seconds() / 3600 if dt else None
         tweets.append({**tw, "dt": dt, "age_h": age_h, "ago": _ago(dt, now)})
     tweets.sort(key=lambda x: x["age_h"] if x["age_h"] is not None else 1e9)
+    all_tweets = tweets                                       # promo / shill posts ("my call", "join my telegram", "31x") never count as evidence, authors or quotes
+    tweets = [x for x in all_tweets if not wu_mod.is_promo(x.get("text"))]
+    promo_n = len(all_tweets) - len(tweets)
+    xw_c = {k_: [it for it in ((conf or {}).get("x_watch") or {}).get(k_) or [] if not (isinstance(it, dict) and wu_mod.is_promo(it.get("text") or it.get("title")))]
+            for k_ in ("mentions", "catalysts")}
+    promo_n += sum(len(((conf or {}).get("x_watch") or {}).get(k_) or []) - len(xw_c[k_]) for k_ in ("mentions", "catalysts"))
     tw = tweets[0] if tweets else None
     fresh_tw = bool(tw and tw["age_h"] is not None and tw["age_h"] <= FRESH_H)
     if tw:
@@ -613,6 +641,9 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     other_conf = [s for s in conf.get("sources") or [] if s.get("kind") != "news"]
     tg_n, pump_live = (0, 0), False
     for s in other_conf:
+        if s.get("provider") == "x_watch" and wu_mod.is_promo(s.get("text") or s.get("title")):
+            promo_n += 1
+            continue
         if s.get("provider") in ("coingecko_trending",) and s.get("url"):
             indep.add("trending"); pts += 10; parts.append("CoinGecko lists it as trending (+10)")
             sources.append({"kind": "trending", "label": "CoinGecko trending", "title": _q(s["title"], 120), "url": s["url"], "ago": s.get("ago")})
@@ -707,15 +738,28 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         pts += bonus; parts.append(f"{len(indep)} independent kinds of evidence (+{bonus})")
     pts = max(0.0, min(100.0, pts))
     # the strength needs a real story: links alone are 'thin', and only a catalyst, news, a tracked coin or a description gets past that
-    xw_hit = bool(((conf or {}).get("x_watch") or {}).get("catalysts") or ((conf or {}).get("x_watch") or {}).get("mentions") or "x_watch" in indep)
+    xw_hit = bool(xw_c["catalysts"] or xw_c["mentions"] or "x_watch" in indep)
     has_core = bool(tw or nw or xw_hit or (h and h.get("level") == "strong" and not hint_risk) or (desc and len(desc) >= 40) or (site and (site_desc or site_title)))
     # a story needs a catalyst: links and a description make a coin 'thin' (it exists), only a cited post, news, a tracked coin or a live trend make it 'emerging'
     has_catalyst = bool(tw or nw or xw_hit or ctx_news or trend_hits or press or "trending" in indep or (h and h.get("level") == "strong" and not hint_risk and not h.get("faded")))
     fresh_cat = bool(fresh_tw or xw_hit or (nw and nw["age_h"] is not None and nw["age_h"] <= 48) or "trending" in indep or trend_hits or press or (h and h.get("level") == "strong" and h.get("confirms")))
-    strength = ("STRONG" if pts >= 50 and has_core and has_catalyst and fresh_cat and len(indep) >= 2 else
+    # distinct non-promo X authors behind the story (the coin's own account is not independent); STRONG needs two of them
+    own_x = {h_.lower() for h_ in (_handle_of(u) for u in links["twitter"] if "/status/" not in u) if h_}
+    authors = {(x.get("handle") or x.get("author") or "").lstrip("@").lower() for x in tweets}
+    authors |= {str(it.get("handle") or "").lstrip("@").lower() for it in xw_c["mentions"] + xw_c["catalysts"] if isinstance(it, dict)}
+    authors |= {str(s_.get("handle") or (s_.get("source") or "")).lstrip("@").lower() for s_ in other_conf if s_.get("provider") == "x_watch" and not wu_mod.is_promo(s_.get("text") or s_.get("title"))}
+    authors = sorted(a_ for a_ in authors if a_ and a_ not in own_x)
+    real_x = bool(tweets or xw_c["mentions"] or xw_c["catalysts"] or any(s_.get("provider") == "x_watch" for s_ in other_conf if not wu_mod.is_promo(s_.get("text") or s_.get("title"))))
+    # a real story names the coin: a non-promo X post, a headline about it, or a Narrative-watch ping on this exact coin (trending / press / links alone are not one)
+    real_story = bool(real_x or nw or (h and h.get("level") == "strong" and not h.get("faded")))
+    strength = ("STRONG" if pts >= 50 and has_core and has_catalyst and fresh_cat and len(indep) >= 2 and len(authors) >= 2 else
                 "EMERGING" if pts >= 30 and has_core and has_catalyst else "THIN" if pts >= 10 else "NONE")
     if hint_risk and strength in ("STRONG", "EMERGING"):
         strength = "THIN"
+    if not real_story and strength in ("STRONG", "EMERGING"):     # only promo posts, trends or links behind it: no real story, so it is at most 'thin'
+        strength = "THIN"
+    if promo_n:
+        parts.append(f"ignored {promo_n} promo / shill post{'s' if promo_n != 1 else ''} (not evidence)")
 
     # ---- Viral: born from a trending moment. Needs a fresh catalyst AND trending signals; a name keyword never decides it ---------
     def _age(x):
@@ -743,7 +787,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         trend.append(f"Google searches for “{trend_hits[0]['term']}” rising")
     if press:
         trend.append(f"crypto press covering “{press[0][0]}”")
-    xw = (conf or {}).get("x_watch") or {}
+    xw = xw_c
     if (xw.get("catalysts") or xw.get("mentions")):
         n_w = len(xw.get("catalysts") or []) + len(xw.get("mentions") or [])
         trend.append(f"mentioned in {n_w} watchlist X post{'s' if n_w != 1 else ''}")
@@ -789,7 +833,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     # ---- vamp / OG: is this a copy of an earlier token on the same story? ---------------------------------------------------------
     j_created = _dt(jup.get("created_at")) if jup else None
     me_v = {"token": t["token"], "symbol": sym, "name": name, "created": j_created or ((now - timedelta(hours=t["age_h"])) if t.get("age_h") is not None else None),
-            "tweets": [x["url"] for x in tweets], "liq": t.get("liq")}
+            "tweets": [x["url"] for x in all_tweets], "liq": t.get("liq")}
     scan_peers = [{"token": c["token"], "symbol": c.get("symbol"), "name": c.get("name"), "created": (now - timedelta(hours=c["age_h"])) if c.get("age_h") is not None else None,
                    "cap": c.get("cap"), "liq": c.get("liq"), "tweets": c.get("tweets") or []} for c in (comps or []) if c.get("token")]
     vm = vamp_mod.detect(me_v, scan_peers, (rec or {}).get("peers"))
@@ -841,6 +885,8 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
     for s in (conf or {}).get("sources") or []:
         if s.get("kind") == "news":
             continue
+        if s.get("provider") == "x_watch" and wu_mod.is_promo(s.get("text") or s.get("title")):
+            continue
         if s.get("provider") in ("reddit", "x", "x_watch", "crypto_rss") or s.get("kind") in ("post", "social", "mention", "catalyst"):
             if s.get("title"):
                 social.append({"kind": s.get("provider") or s.get("kind"), "title": s["title"],
@@ -849,7 +895,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
           "post": {"text": _tidy_post(tw["text"], 160), "handle": tw.get("handle")} if tw else None,
           "social": [x_ for x_ in social if str(x_.get("kind") or "").lower() in ("x", "x_watch", "x_search", "twitter")],
           "own_handles": [h_ for h_ in (_handle_of(u) for u in links["twitter"] if "/status/" not in u) if h_],
-          "x_watch": (conf or {}).get("x_watch") or {"mentions": [], "catalysts": []},
+          "x_watch": xw_c,
           }
     dex_ = rec.get("dex") if rec else None
     rug = rec.get("rug") if rec else None
@@ -861,7 +907,7 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
             cp.setdefault(p_["token"], {"symbol": p_.get("symbol"), "name": p_.get("name"), "cap": p_.get("cap")})
     meta_view = {"kw": meta["kw"], "n": meta.get("n")} if meta else None
     wu_args = {"name": name, "sym": sym, "meta": meta_view, "dex": dex_, "rug": rug, "strength": strength,
-               "confirmed": bool(conf and conf.get("status") == "CONFIRMED"), "fresh_post": fresh_tw, "peers": list(cp.values())[:4],
+               "confirmed": bool(conf and conf.get("status") == "CONFIRMED"), "fresh_post": fresh_tw, "researched": bool(rec), "peers": list(cp.values())[:4],
                "kill_levels": {"liq": (t.get("liq") or 0) * 0.6 or None, "cap": (t.get("cap_usd") or 0) * 0.6 or None},
                "ev": ev, "jup": jup, "enrich": t.get("enrich") or {}}
     lines: list[str] = []
@@ -880,8 +926,8 @@ def assess(t: dict, rec: dict | None, conf: dict | None, now: datetime | None = 
         th["why"] = [viral["reason"] + "."] + th["why"]
     wu = {"thesis": None, "thesis_short": None, "lead": None, "first": None, "narrative": None}
     out = {"strength": strength, "label": LABEL[strength], "points": round(pts, 1), "parts": parts, "story": lines, "what": what, "catalyst": catalyst,
-            "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
-            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "free_signals": {"trends": trend_hits[:1], "press": [{"term": x, "sources": [p_["source"] for p_ in ph]} for x, ph in press[:1]], "x_watch": (conf or {}).get("x_watch") or {"mentions": [], "catalysts": []}, "pumpfun": pump_live}, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "vol_h1", "dex_id", "chg_m5", "chg_h1", "buys_h1", "sells_h1", "metrics", "cg_categories", "smart")}, "vm": vm}}
+            "drivers": drivers, "sources": uniq[:7], "has_story": strength != "NONE", "real_story": real_story, "authors": authors, "promo_ignored": promo_n, "researched": bool(rec), "failed": rec.get("failed") or {}, "checked_at": rec.get("ts"), "thesis": th,
+            "rank_boost": RANK_BOOST[strength], "live_trend": live_trend, "free_signals": {"trends": trend_hits[:1], "press": [{"term": x, "sources": [p_["source"] for p_ in ph]} for x, ph in press[:1]], "x_watch": xw_c, "pumpfun": pump_live}, "viral": viral, "evidence_theme": et_view, "vamp": vm, "writeup": wu, "wu_args": {**wu_args, "t": {k_: t.get(k_) for k_ in ("cap_usd", "cap_kind", "cap_status", "liq", "vol_h1", "dex_id", "chg_m5", "chg_h1", "buys_h1", "sells_h1", "metrics", "cg_categories", "smart")}, "vm": vm}}
     finish_writeup(out, None)
     return out
 
@@ -893,7 +939,7 @@ def finish_writeup(lv: dict, conviction: str | None) -> dict:
         return lv
     packed = wu_mod.compose(a["name"], a["sym"], a["meta"], a["t"], a["dex"], a["rug"], a["strength"], a["vm"], a["peers"], a["kill_levels"], a.get("ev"),
                             jup=a.get("jup"), enrich=a.get("enrich"), conviction=conviction or (lv.get("thesis") or {}).get("conviction"),
-                            confirmed=a.get("confirmed") or False, fresh_post=a.get("fresh_post") or False)
+                            confirmed=a.get("confirmed") or False, fresh_post=a.get("fresh_post") or False, researched=a.get("researched", True))
     lv.setdefault("writeup", {}).update(packed)
     lv["writeup"]["narrative"] = packed["thesis"]  # older cards still read this key
     lv["story"] = [packed["thesis"]]
@@ -905,6 +951,8 @@ def comp_extra(name: str, symbol: str, rec: dict | None, conf: dict | None = Non
     Website text, news and the coin's name are not inputs."""
     texts, cat = [], None
     for tw in (rec or {}).get("tweets") or []:
+        if wu_mod.is_promo(tw.get("text")):
+            continue
         texts.append(tw.get("text") or "")
         cat = cat or _tidy_post(tw.get("text") or "", 120)
     xw = (conf or {}).get("x_watch") or {}

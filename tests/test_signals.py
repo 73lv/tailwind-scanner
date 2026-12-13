@@ -207,7 +207,7 @@ def test_punchy_slogans_only_and_never_a_pasted_description():
     same = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "Post-Quantum Cat", "description": "The Post-Quantum Cat"}]})["writeup"]["thesis"]
     assert "“The Post-Quantum Cat”" not in same and "The Post-Quantum Cat" not in same
     d = assess(rec_patch={"sites": [{"ok": True, "host": "q.io", "url": "https://q.io", "title": "x", "description": long_desc}]})["writeup"]["thesis"]
-    assert "first-of-its-kind" not in d and "chatter on x" not in d and ("posted about it on x." in d or "no clear story on x yet" in d or "signs of real buying" in d)
+    assert "first-of-its-kind" not in d and "chatter on x" not in d and (" on x." in d or "no clear story on x yet" in d or "signs of real buying" in d)
 
 
 def test_a_year_is_not_a_ticker():

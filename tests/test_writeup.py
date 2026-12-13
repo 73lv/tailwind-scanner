@@ -60,7 +60,7 @@ def test_thesis_uses_the_cited_x_post_not_the_website_tagline():
     assert "chatter on x" not in th and "so i think $PQC" not in th
     assert "there's signs of real buying" in th or "@" in th or "no clear story on x yet" in th
     assert "posted about it on x." not in th and "following" not in th
-    assert "chatter on x" not in th and "quantum-resistant encryption" not in th
+    assert w["thesis_lines"] == ['"top ai & tech companies issue joint statement on quantum-resistant encryption" - @watcherguru on x.']   # the cited real post is quoted, never paraphrased
     assert "The cat that survives Q-day" not in th and "survives Q-day" not in w["first"]
     assert "holds" not in th.lower() and "dies if" not in th.lower()
     assert w["lead"] in ("", None)
@@ -318,7 +318,7 @@ def test_topic_skips_profanity_and_filler_words():
         return writeup.compose(name, sym, None, t, None, None, "EMERGING", None, [], {}, {"post": {"text": text, "handle": handle}})["thesis_lines"]
     g = lines("Gemma", "GEMMA", "Okay holy fuck read 4chan now has an AI mascot girl, Gemma-Chan Shes blowing up rn with hacked posts etc, LOOK", "fearonchain")
     assert "chatter on x" not in " ".join(g) and "fuck" not in " ".join(g) and "so i think" not in " ".join(g)
-    assert lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt") == [writeup.HONEST_LINE]
+    assert lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt") == ['"if it dies it becomes a symbol its one of its kind run it just as a name its about to die" - @creamyxbt on x.']      # a real post is quoted as written, never paraphrased
     assert all("dies if" not in x for x in lines("Fiona", "FIONA", "If it dies it becomes a Symbol its one of its kind Run it just as a name Its about to die", "creamyxbt"))
 
 
@@ -438,7 +438,8 @@ console.log("node ok");
     buying = writeup.compose("Post-Quantum Cat", "PQC", None, {"buys_h1": 80, "sells_h1": 40}, None, None, "EMERGING", None, [], {}, ev)["thesis_lines"]
     assert buying == ["there's signs of real buying, 80 buys vs 40 sells in the last hour."]
     nobuy = writeup.compose("Post-Quantum Cat", "PQC", None, {"buys_h1": 10, "sells_h1": 10}, None, None, "EMERGING", None, [], {}, ev)["thesis_lines"]
-    assert nobuy == [writeup.HONEST_LINE]
+    assert nobuy == ['"we need quantum security now" - @elonmusk on x.']      # no buying line: the real post is quoted, not the no-story line
+    assert writeup.compose("Post-Quantum Cat", "PQC", None, {"buys_h1": 10, "sells_h1": 10}, None, None, "EMERGING", None, [], {}, None)["thesis_lines"] == [writeup.HONEST_LINE]
 
 
 if __name__ == "__main__":

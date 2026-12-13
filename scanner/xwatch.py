@@ -439,10 +439,17 @@ MAX_BODY = 512 * 1024
 KEEP_H = 48
 NEG_TTL = 6 * 3600
 CAND_KEEP_D = 30
-THESIS_TTL_H = 6                    # a written thesis is used on the card for 6 hours
-THESIS_KEEP_H = 24
+def _env_hours(name: str, default: float) -> float:
+    try:
+        v = float(os.environ.get(name) or default)
+        return v if v > 0 else default
+    except (TypeError, ValueError):
+        return default
+
+
+THESIS_TTL_H = _env_hours("THESIS_TTL_H", 24)       # a written thesis is used on the card for 24 hours (env THESIS_TTL_H overrides); only clean coins get one written
+THESIS_KEEP_H = _env_hours("THESIS_KEEP_H", max(48.0, THESIS_TTL_H * 2))     # kept on file longer than it is used, so the queue can say it expired
 CALLS_KEEP_H = 24 * 7                  # first-call tags kept a week
-                  # kept a day so the queue can say it expired
 MAX_LINE = 220
 BANNED_THESIS = re.compile(r"(?i)meme\s*coin|memecoin|why now|holds if|dies if|\bvamp\b|Early:")
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
@@ -666,6 +673,7 @@ def prune(db, now: datetime) -> int:
     n = db.execute("DELETE FROM xwatch_posts WHERE created_at < ?", (cut,)).rowcount
     db.execute("DELETE FROM xwatch_candidates WHERE received_at < ?", (now.timestamp() - CAND_KEEP_D * 86400,))
     db.execute("DELETE FROM xwatch_theses WHERE received_at < ?", (now.timestamp() - THESIS_KEEP_H * 3600,))
+    db.execute("DELETE FROM xwatch_theses WHERE lower(lines) LIKE '%no clear story%' OR lower(lines) LIKE '%researching%'")      # placeholders left from before they were rejected
     return n or 0
 
 
@@ -680,7 +688,7 @@ def _upsert_post(db, p: dict, now: datetime) -> None:
 def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None, path: str | None = None) -> dict:
     """Validate and store a push from Buidl. Posts upsert by id (last 48h kept). Candidates (X-found contract addresses) are queued for the next
     scan; each one also stores its post so the coin gets it as evidence. Optional `theses` (up to 60) are handwritten lines for a coin, stored
-    by mint address for 6 hours. The caller has already enforced the 200 / 50 / 60 / 512KB limits."""
+    by mint address for THESIS_TTL_H (24) hours. Placeholder / no-story lines are rejected per entry (counted in theses.rejected) and never replace a stored thesis. The caller has already enforced the 200 / 50 / 60 / 512KB limits."""
     now = now or datetime.now(timezone.utc)
     ensure_tables(db)
     posts, candidates, theses = sanitize_incoming(posts), sanitize_incoming(candidates), sanitize_incoming(theses)
@@ -805,7 +813,7 @@ def clean_thesis(item, now: datetime | None = None) -> dict | None:
     """One handwritten thesis from the ingest body, or None if it fails validation.
 
     {coin_id or address, lines: [1-3 strings], post_url?, handle?}. Lines are lowercased, stripped,
-    at most 220 characters, and must not contain the banned phrases."""
+    at most 220 characters, and must not contain the banned phrases. A placeholder ("no clear story on x yet...", "researching...", or only generic buying lines) is rejected."""
     if not isinstance(item, dict):
         return None
     addr = sanitize_text(item.get("coin_id") or item.get("address") or "").strip()
@@ -822,6 +830,9 @@ def clean_thesis(item, now: datetime | None = None) -> dict | None:
         if not t or len(t) > MAX_LINE or BANNED_THESIS.search(t):
             return None
         lines.append(t)
+    from . import writeup as wu_mod
+    if wu_mod.is_placeholder_thesis(lines):
+        return None
     handle = sanitize_text(item.get("handle") or "").strip().lstrip("@")
     url = item.get("post_url")
     url = sanitize_text(url) if isinstance(url, str) else ""
@@ -842,6 +853,9 @@ def written_of(db, address: str, now: datetime | None = None) -> dict | None:
         return None
     if not isinstance(lines, list) or not lines:
         return None
+    from . import writeup as wu_mod
+    if wu_mod.is_placeholder_thesis([str(x) for x in lines]):      # a stored placeholder is not a thesis: never used on a card, never counted as written
+        return None
     age = now.timestamp() - float(row[3] or 0)
     return {"address": address, "lines": [str(x) for x in lines[:3]], "post_url": row[1], "handle": row[2],
             "received_at": float(row[3] or 0), "age_s": round(age),
@@ -850,13 +864,13 @@ def written_of(db, address: str, now: datetime | None = None) -> dict | None:
 
 
 def written_for(db, address: str, now: datetime | None = None) -> dict | None:
-    """The handwritten thesis for this mint when it is still under 6 hours old."""
+    """The handwritten thesis for this mint when it is still under THESIS_TTL_H (24) hours old."""
     rec = written_of(db, address, now)
     return rec if rec and rec["fresh"] else None
 
 
 def apply_written(lv: dict, token: str, db, now: datetime | None = None) -> str:
-    """If a fresh handwritten thesis exists, put it on lv['writeup'] and return 'written'; otherwise 'template'."""
+    """If a fresh, real handwritten thesis exists, put it on lv['writeup'] and return 'written'; otherwise 'template'. A placeholder never overwrites the card."""
     rec = written_for(db, token, now)
     if not isinstance(lv, dict):
         return "template"

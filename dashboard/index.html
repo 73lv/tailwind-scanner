@@ -59,7 +59,7 @@ main{padding:6px 0 30px}
 .bd{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .coin .line{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);opacity:.85}
 .wu{margin:0 0 9px;font-size:14px;line-height:1.5}
-.tlbl{font-weight:650}.coin .nar{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.coin .nar.open{display:block;-webkit-line-clamp:unset;overflow:visible}.coin.ns .nar{opacity:.6}
+.tlbl{font-weight:650}.researching{opacity:.55;font-style:italic}.coin .nar{grid-column:3/-1;margin:-4px 0 0;font-size:13.5px;line-height:1.45;color:var(--txt);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.coin .nar.open{display:block;-webkit-line-clamp:unset;overflow:visible}.coin.ns .nar{opacity:.6}
 .coin .showmore{grid-column:3/-1;margin:2px 0 0;border:0;background:none;padding:0;color:var(--mut);font:inherit;font-size:12.5px;line-height:1.4;cursor:pointer;text-align:left;width:fit-content}.coin .showmore:hover,.coin .showmore:focus{text-decoration:underline;outline:none}
 .coin .morebox{grid-column:3/-1;margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--txt);opacity:.88}.coin .morebox p{margin:0 0 6px}.coin .morebox a{color:var(--blue);text-decoration:none}.coin .morebox a:hover{text-decoration:underline}
 .coin .srcs{grid-column:3/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:-2px}
@@ -292,7 +292,7 @@ function clipStory(t,n){t=String(t||"").replace(/\s+/g," ").trim();if(t.length<=
 function sentences(t,n){t=String(t||"").trim();if(!t)return "";const p=t.match(/[^.!?]+[.!?]+(?:["”']\s|\s|$)|[^.!?]+$/g)||[t];return p.slice(0,n).join(" ").replace(/\s+/g," ").trim()}
 function thesisText(k){k=k||{};const w=(k.lore&&k.lore.writeup)||k.writeup||{};return (w.thesis||k.thesis||(k.lore&&k.lore.thesis)||k.lore&&k.lore.first||k.line||"").toString().replace(/^Thesis:\s*/i,"")}
 function thesisLines(k){k=k||{};const w=(k.lore&&k.lore.writeup)||k.writeup||{};const lines=w.thesis_lines||(k.lore&&k.lore.thesis_lines)||k.thesis_lines;if(Array.isArray(lines)&&lines.length)return lines.slice(0,3).map(x=>String(x||"").trim()).filter(Boolean);const t=thesisText(k).trim();return t?[t]:[]}
-function thesisLead(t){t=String(t||"").replace(/^\s*thesis:\s*/i,"").trim();return t?`<b class="tlbl">thesis:</b> ${esc(t)}`:""}
+function thesisLead(t){t=String(t||"").replace(/^\s*thesis:\s*/i,"").trim();if(!t)return "";/* a coin that has not been researched yet says "researching…" (muted), not "no story" */if(/^researching(\u2026|\.\.\.)?$/i.test(t))return `<b class="tlbl">thesis:</b> <span class="researching">researching\u2026</span>`;return `<b class="tlbl">thesis:</b> ${esc(t)}`}
 function thesisHtml(lines){const ls=(lines||[]).slice(0,3).map(x=>String(x||"").trim()).filter(Boolean);if(!ls.length)return "";return [thesisLead(ls[0]),...ls.slice(1).map(esc)].join("<br>")}
 /* Adam, 8 Dec 2026: the list row shows thesis line 1 only; lines 2-3 sit under "Show more", the same lines the detail panel shows. */
 function thesisRestHtml(lines){const rest=(lines||[]).slice(1,3).map(x=>String(x||"").trim()).filter(Boolean);return rest.length?`<div class="threst">${rest.map(t=>`<p>${esc(t)}</p>`).join("")}</div>`:""}

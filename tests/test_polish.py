@@ -58,7 +58,7 @@ def test_no_relevant_x_post_is_one_honest_line_and_never_an_invented_meta():
     # buys clearly ahead, no X post: only the real buying line (no keyword story)
     assert lines("Zq", "ZQ", {}) == ["there's signs of real buying, 80 buys vs 40 sells in the last hour."]
     assert lines("Zq", "ZQ", xev(), meta={"kw": "quantum", "n": 9}, t={}) == [honest]                # a meta cluster alone is not a story
-    assert lines("Zq", "ZQ", xev(("saylor", "You can\u2019t print another day")), t={}) == [writeup.HONEST_LINE]
+    assert lines("Zq", "ZQ", xev(("saylor", "You can\u2019t print another day")), t={}) == ['"you can\u2019t print another day" - @saylor on x.']      # a real post is quoted, not the no-story line
     assert lines("Zq", "ZQ", xev(("somebody", "gm everyone, big week ahead")), t={}) == [writeup.HONEST_LINE]
 
 
@@ -86,7 +86,7 @@ def test_line_two_needs_buys_of_at_least_1_15x_sells_and_amounts_stay_real():
     assert lines("Post-Quantum Cat", "PQC", ev, t={**T, "buys_h1": 130, "sells_h1": 100})[0] == "there's signs of real buying, 130 buys vs 100 sells in the last hour."
     for b, s_ in ((10690, 10670), (100, 100), (90, 100)):
         out = lines("Post-Quantum Cat", "PQC", ev, t={**T, "buys_h1": b, "sells_h1": s_, "vol_h1": 17000.0})
-        assert not any("there's signs of" in l for l in out) and out == [writeup.HONEST_LINE], (b, s_, out)
+        assert not any("there's signs of" in l for l in out) and out == ['"we need quantum security now" - @elonmusk on x.'], (b, s_, out)      # no buying line: the real post is quoted
     assert writeup._lc_keep("worth ($3.6M) now") == "worth ($3.6M) now"
 
 
@@ -95,7 +95,7 @@ def test_real_live_posts_give_readable_subjects_or_the_honest_line():
         ("Bitcoin Cat", "BCAT", "adam3us", "it's a great meme. #bitcoin cat swallowing the world. hyperbitcoinization!",
          [writeup.HONEST_LINE]),
         ("PAW AND ORDER", "PAWORDER", "Rainmaker1973", "In Thailand, a cat that repeatedly sank its teeth into police officers was officially booked as a 'known delinquent' at the station \u2014\u2026",
-         [writeup.HONEST_LINE]),
+         [writeup.HONEST_LINE]),                                                                   # the feed cut this post off mid-thought: never quoted
         ("ixiaospeed", "\u5c0f\u901f", "thealexmorgan15", 'The comment are already starting to meme him Theyre calling him "ixiaospeed" just like when he released his new shoe.', None),
         ("tusla", "tusla", "igetsjiggy6767", "maybe it needs tweet to go Tesla just failed to merge with SpaceX causing the stock to literally GIGA NUKE One of these has to run", "no-line-3"),
         ("SATOSHI", "SATOSHI", "PolyBlotter", 'Update: Polymarket answered. a transaction from a wallet whose "Satoshi" label Arkham removes or reassigns does not count the "Satoshi\u2026', "no-line-3"),

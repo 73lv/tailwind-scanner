@@ -8,7 +8,8 @@ tied to it, and the post its own X link cites. Website text, token-page descript
     Only real-data lines:
     - if buys clearly exceed sells: "there's signs of real buying, N buys vs M sells in the last hour."
     - (removed, Adam) the "@handle posted about it on x." line is never written by the template
-    - otherwise: "no clear story on x yet, it's just trading on momentum."
+    - otherwise, a real non-promo X post tied to the coin is quoted: '"..." - @handle on x.'
+    - otherwise: "no clear story on x yet, it's just trading on momentum." ("researching\u2026" while the coin has not been researched yet)
   A handwritten thesis (ingest, thesis_source=written) overrides this. The UI still prefixes line 1 with 'thesis:'.
   thesis        the lines joined; thesis_short the first line, clipped; lead is always empty.
 
@@ -687,11 +688,91 @@ def paraphrase(text: str, topic_words: set[str], name: str | None = None, sym: s
     return f"how {clause}"                                  # a declarative clause: 'posted about how older protocols are no longer secure'
 
 
+# ---------------------------------------------------------------------------------------------------------------- placeholders and promo
+RESEARCHING_LINE = "researching\u2026"       # shown instead of the no-story line while a coin has not been researched yet
+_PLACEHOLDER = re.compile(r"(?i)^\W*(?:thesis:\s*)?(?:no clear story|no story\b|no narrative|researching\b)")
+_GENERIC_FLOW = re.compile(r"(?i)^\W*(?:thesis:\s*)?there.?s signs of real (?:buying|selling)\b")
+# a promo / shill post: a call, a group to join, an invite link, a big multiplier, a DM-for-promo. Kept narrow so a normal crypto story is never matched.
+PROMO_RX = re.compile(r"""(?ix)
+    \bmy\s+(?:calls?|gems?|picks?|bags?|alpha|signals?)\b
+  | \bjoin\s+(?:my|our|us|the|now|vip|free|premium|early)\b[^.!?\n]{0,24}\b(?:telegram|tg|discord|group|channel|chat|community|calls?|alpha)\b
+  | \bjoin\s+(?:telegram|tg|discord)\b
+  | \b(?:t\.me|telegram\.me|discord\.gg)/
+  | \b(?:[5-9]|[1-9]\d{1,3})\s?x\b
+  | \b(?:dm|message)\s+(?:me\s+)?(?:for|to)\s+(?:promo|promos|promotion|collab|shill|listing|marketing|calls?|signals?)\b
+  | \bdm\s+(?:me|us)\s+for\b
+  | \b(?:vip|alpha|premium|private|paid|free)\s+(?:group|channel|chat|signals?|calls?)\b
+  | \bcalls?\s+(?:channel|group)\b
+  | \b(?:signals?|calls?)\s+(?:group|channel)\b
+  | \bpresale\b | \bgiveaway\b | \bairdrop\s+(?:alert|live|incoming)\b
+  | \b(?:ape|aping)\s+(?:in|now)\b | \bbuy\s+now\b | \bnext\s+(?:100x|1000x|gem)\b
+""")
+
+
+def is_promo(text) -> bool:
+    """True when a post is a call / shill / promo ("my call", "join my telegram", "31x", t.me links, vip or alpha groups, dm for promo)."""
+    return bool(PROMO_RX.search(str(text or "")))
+
+
+def is_placeholder_thesis(lines) -> bool:
+    """True when a thesis says nothing: empty, the no-story / researching placeholder on line 1, or only placeholder / generic buying-flow lines.
+    Accepts a list of lines or one string. A written thesis that is a placeholder must never replace a card's thesis."""
+    if isinstance(lines, str):
+        lines = [lines]
+    ls = [" ".join(str(x or "").split()) for x in (lines or [])]
+    ls = [x for x in ls if x]
+    if not ls:
+        return True
+    if _PLACEHOLDER.match(ls[0]):
+        return True
+    return all(_PLACEHOLDER.match(x) or _GENERIC_FLOW.match(x) for x in ls)
+
+
+_CHATTER = re.compile(r"(?i)\b(lol|lmao|rn|ngl|imo|tbh|idk|bro|bruh|wtf|omg|gonna|wanna|gotta|literally|maybe|gm|gn|fam|sir|vamp\w*)\b")
+
+
+def _quotable(text: str) -> str | None:
+    """A post's plain words when it is a real, readable, non-promo statement worth quoting; None otherwise."""
+    raw = str(text or "")
+    if is_promo(raw) or re.search(r"(?:\u2026|\.\.\.)\s*(?:https?://\S+)?\s*$", raw.strip()):      # a promo, or a post the feed cut off mid-thought, is never quoted
+        return None
+    clean = _post_clean(raw)
+    if not clean or sum(ch.isascii() for ch in clean) < 0.9 * len(clean):
+        return None
+    if len(clean.split()) < 5 or len(_SHILL.findall(clean)) >= 2 or _SKIP_POST.search(clean) or _CHATTER.search(clean) or _HYPE.search(clean) or _BANNED.search(clean) or _MEME.search(clean) or re.search(r"(?i)\bmemes?\b", clean):
+        return None
+    if re.search(r"(?i)\b(?:wallet|seed phrase|private key|claim)\b.*\b(?:queue|spot|connect)\b", clean):
+        return None
+    return clean
+
+
+def quote_line(ev: dict | None, name: str | None = None, sym: str | None = None, limit: int = 140) -> str | None:
+    """One line quoting an actual X post tied to the coin ('"..." - @handle on x.'), used instead of the no-story line when the coin has a real, non-promo post.
+    The coin's own account is never quoted. None when no such post exists."""
+    ev = ev or {}
+    own, own_handles = _own_words(name, sym), ev.get("own_handles")
+    for q in x_posts(ev):
+        if _is_own(q.get("handle") or "", own, own_handles, sym):
+            continue
+        clean = _quotable(q["text"])
+        if not clean:
+            continue
+        txt = (_tidy(clean, limit + 40) or clean).lower().strip(" \"'\u201c\u201d")
+        if len(txt) > limit:
+            txt = txt[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-") + "\u2026"
+        else:
+            txt = txt.rstrip(" ,;:-")
+        h = (q.get("handle") or "").lstrip("@").lower()
+        return f'"{txt}" - @{h} on x.' if h else f'"{txt}" on x.'
+    return None
+
+
 def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t: dict, dex: dict | None, rug: dict | None, conviction: str | None, strength: str,
                  confirmed: bool, fresh_post: bool, vm: dict, peers: list[dict], kill_levels: dict, ev: dict | None = None) -> list[str]:
     """Template fallback only: real-data lines, never a keyword-meta chatter story. A handwritten thesis overrides this later.
 
     If buys clearly exceed sells: "there's signs of real buying, N buys vs M sells in the last hour."
+    Otherwise, when a real non-promo X post is tied to the coin: that post, quoted ('"..." - @handle on x.').
     Otherwise: "no clear story on x yet, it's just trading on momentum."
     The vamp is a card badge, never a thesis line."""
     def tidy(line: str) -> str:
@@ -706,9 +787,11 @@ def thesis_lines(name: str, sym: str, meta: dict | None, tagline: str | None, t:
     signs = _buying_counts(t or {}, dex)
     if signs:
         lines.append(signs if signs.endswith(".") else signs + ".")
-    # Adam hates "@handle posted about it on x.": the template never adds it. With no buying line, the honest no-story line is used.
+    # Adam hates "@handle posted about it on x.": the template never paraphrases it. With no buying line, a real non-promo X post is quoted;
+    # the honest no-story line is only used when the coin has no such post.
     if not lines:
-        return [HONEST_LINE]
+        q = quote_line(ev, name, sym)
+        return [q] if q else [HONEST_LINE]
     return [x for x in (tidy(x) for x in lines) if x][:3]
 
 
@@ -781,9 +864,12 @@ def more_payload(sources=None, smart=None, junk_reasons=None) -> dict | None:
 def compose(name: str, sym: str, meta: dict | None, t: dict, dex: dict | None, rug: dict | None, strength: str,
             vm: dict | None, peers: list[dict] | None, kill_levels: dict | None, ev: dict | None = None,
             jup: dict | None = None, enrich: dict | None = None, tagline: str | None = None,
-            conviction: str | None = None, confirmed: bool = False, fresh_post: bool = False) -> dict:
-    """Build the write-up fields the UI reads: thesis, thesis_lines, thesis_short, first. lead is always empty (Lead was removed)."""
+            conviction: str | None = None, confirmed: bool = False, fresh_post: bool = False, researched: bool = True) -> dict:
+    """Build the write-up fields the UI reads: thesis, thesis_lines, thesis_short, first. lead is always empty (Lead was removed).
+    A coin that has not been researched yet shows "researching\u2026" instead of the no-story line."""
     lines = thesis_lines(name, sym, meta, tagline, t or {}, dex, rug, conviction, strength or "", confirmed, fresh_post, vm or {}, peers or [], kill_levels or {}, ev)
+    if not researched and lines == [HONEST_LINE]:
+        lines = [RESEARCHING_LINE]
     th = _trim(" ".join(lines), 320)
     short = thesis_short(th)
     return {"thesis": th, "thesis_short": short, "thesis_lines": lines, "lead": "", "first": short}

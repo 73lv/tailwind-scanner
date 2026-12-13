@@ -232,7 +232,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
         s["thesis"] = {"headline": th["headline"], "conviction": th["conviction"]}
         lv["thesis"]["conviction"] = th["conviction"]
         lore_mod.finish_writeup(lv, th["conviction"])
-        src = xwatch.apply_written(lv, s["token"], store.db, now)     # a handwritten thesis under 6 hours old beats the template
+        src = xwatch.apply_written(lv, s["token"], store.db, now)     # a real handwritten thesis under THESIS_TTL_H (24) hours old beats the template
         s["thesis_source"] = src
         st_ = _story(store, s, allnarr, sid, now, conf)
         s["narrative"] = {"hook": st_["hook"], "status": st_["confirmation"]["status"], "providers": st_["confirmation"]["providers"],
@@ -350,7 +350,7 @@ def token_detail(store, client, token: str, live: bool = True) -> dict:
     conf = tv["confirmation"]
     rec = store.lore_get(token)
     if live and lore_mod.needs_refresh(rec, datetime.now(timezone.utc)) and os.environ.get("LORE_ENABLED", "true").lower() not in ("0", "false", "no", "off"):
-        try:                                           # not researched yet (or older than 6h): one on-demand, cached lookup, free sources only
+        try:                                           # not researched yet (or older than the cache): one on-demand, cached lookup, free sources only
             rec = lore_mod.gather({"token": token, "pool": r[1], "symbol": r[2], "name": r[3], "enrich": enrich})
             store.lore_put(token, rec)
         except Exception:

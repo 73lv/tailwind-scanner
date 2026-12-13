@@ -292,13 +292,17 @@ def test_written_theses_validate_store_replace_and_expire():
     assert rec and rec["fresh"] and rec["lines"][0].startswith("there's chatter on x about quantum security")   # lowercased
     assert rec["handle"] == "WatcherGuru" and rec["post_url"].endswith("/1")
     # replace
-    out2 = xwatch.ingest(db, [], theses=[_thesis(A, ["no clear story on x yet, it's just trading on momentum."])], now=NOW)
-    assert out2["theses"]["replaced"] == 1 and xwatch.written_for(db, A, NOW)["lines"] == ["no clear story on x yet, it's just trading on momentum."]
-    # older than 6 hours is kept on file but not used
-    old = NOW + timedelta(hours=7)
+    out2 = xwatch.ingest(db, [], theses=[_thesis(A, ["a real story line about quantum security, from a watched account"])], now=NOW)
+    assert out2["theses"]["replaced"] == 1 and xwatch.written_for(db, A, NOW)["lines"] == ["a real story line about quantum security, from a watched account"]
+    # a placeholder never replaces it (see tests/test_thesis_pipeline.py)
+    out3 = xwatch.ingest(db, [], theses=[_thesis(A, ["no clear story on x yet, it's just trading on momentum."])], now=NOW)
+    assert out3["theses"] == {"accepted": 0, "rejected": 1, "replaced": 0} and xwatch.written_for(db, A, NOW)["lines"] == ["a real story line about quantum security, from a watched account"]
+    # older than THESIS_TTL_H (24 hours) is kept on file but not used
+    old = NOW + timedelta(hours=25)
     assert xwatch.written_for(db, A, old) is None and xwatch.written_of(db, A, old)["fresh"] is False
+    assert xwatch.written_for(db, A, NOW + timedelta(hours=23)) is not None
     lv = {"writeup": {"thesis_lines": ["template line"], "thesis": "template line"}}
-    assert xwatch.apply_written(lv, A, db, NOW) == "written" and lv["writeup"]["thesis_lines"] == ["no clear story on x yet, it's just trading on momentum."] and lv["thesis_source"] == "written"
+    assert xwatch.apply_written(lv, A, db, NOW) == "written" and lv["writeup"]["thesis_lines"] == ["a real story line about quantum security, from a watched account"] and lv["thesis_source"] == "written"
     lv2 = {"writeup": {"thesis_lines": ["template line"], "thesis": "template line"}}
     assert xwatch.apply_written(lv2, A, db, old) == "template" and lv2["writeup"]["thesis_lines"] == ["template line"] and lv2["thesis_source"] == "template"
     # coin_id and address are equivalent
@@ -341,8 +345,8 @@ def test_thesis_queue_lists_non_junk_coins_in_every_tier_with_or_without_posts()
     assert a["written"] is True and a["written_age_s"] == 0 and a["written_lines"][0].startswith("there's chatter")
     assert b["ticker"] == "NON" and b["posts"] == [] and b["written"] is False and b["written_lines"] is None and b["written_age_s"] is None
     # expired thesis: still listed, marked not written
-    late = xwatch.thesis_queue(sigs, db, now + timedelta(hours=7))
-    assert late[0]["written"] is False and late[0]["written_age_s"] >= 6 * 3600 and late[0]["written_lines"] is None
+    late = xwatch.thesis_queue(sigs, db, now + timedelta(hours=25))
+    assert late[0]["written"] is False and late[0]["written_age_s"] >= 24 * 3600 and late[0]["written_lines"] is None
 
 
 def test_overview_prefers_a_fresh_written_thesis_and_marks_the_source():
@@ -395,8 +399,9 @@ def test_written_thesis_pushed_after_the_scan_shows_on_overview_and_detail():
         # empty write-up dict on the lore view: still replaced
         lv = {"writeup": {}, "story": []}
         assert xwatch.apply_written(lv, A, st.db, scan_t) == "written" and lv["writeup"]["thesis_lines"] == written
-        # still expires 6 hours after it was pushed
-        assert xwatch.written_for(st.db, A, datetime.now(timezone.utc) + timedelta(hours=7)) is None
+        # still expires 24 hours after it was pushed
+        assert xwatch.written_for(st.db, A, datetime.now(timezone.utc) + timedelta(hours=25)) is None
+        assert xwatch.written_for(st.db, A, datetime.now(timezone.utc) + timedelta(hours=23)) is not None
 
 
 def test_record_call_keeps_the_earliest_and_calls_for_returns_age():

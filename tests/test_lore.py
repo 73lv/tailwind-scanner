@@ -140,8 +140,12 @@ def test_fresh_catalyst_with_a_second_source_is_strong_and_quotes_real_text():
     rec, _ = gathered()
     news = {"sources": [{"kind": "news", "provider": "google_news", "title": "Quantum meme coins surge", "url": "https://n.example/1", "source": "CoinDesk",
                          "ts": (NOW - timedelta(hours=3)).isoformat(), "ago": "3h ago"}], "context": []}
-    a = lore.assess(T(), rec, news, NOW, comps=[], copycats=0)
-    assert a["strength"] == "STRONG" and a["has_story"] and a["rank_boost"] == 25
+    one = lore.assess(T(), rec, news, NOW, comps=[], copycats=0)
+    assert one["strength"] == "EMERGING" and one["authors"] == ["watcherguru"] and one["rank_boost"] == 12        # STRONG needs 2+ distinct non-promo X authors
+    two = {**news, "sources": news["sources"] + [{"provider": "x_watch", "kind": "mention", "x_kind": "mention", "handle": "elonmusk", "source": "@elonmusk",
+                                                  "text": "we need quantum security now", "title": "we need quantum security now", "url": "https://x.com/elonmusk/status/1"}]}
+    a = lore.assess(T(), rec, two, NOW, comps=[], copycats=0)
+    assert a["strength"] == "STRONG" and a["has_story"] and a["rank_boost"] == 25 and a["authors"] == ["elonmusk", "watcherguru"]
     assert "Watcher Guru" not in a["catalyst"] and "quantum-resistant encryption" in a["catalyst"] and "JUST IN" not in a["catalyst"]     # the poster is a source link, not a 'driver'
     assert a["catalyst"].startswith("Post-Quantum Cat rides “Top AI & tech companies") and not any(w in a["catalyst"] for w in ("ago", "Why now", "meme coin"))
     assert a["story"][0] == a["writeup"]["thesis"] == a["writeup"]["narrative"]
@@ -185,13 +189,15 @@ def test_narrative_is_in_our_own_words_and_never_pastes_a_token_page_or_site_des
 
 def test_nothing_found_says_no_clear_story_and_sinks():
     a = lore.assess(T(), None, None, NOW)
-    assert a["strength"] == "NONE" and not a["has_story"] and a["story"][0].startswith("no clear story on x yet")
+    assert a["strength"] == "NONE" and not a["has_story"] and a["story"][0] == "researching\u2026" and not a["researched"]       # not researched yet
+    a = lore.assess(T(), {"v": lore.VERSION, "ts": NOW.isoformat(), "jup": None, "dex": None, "tweets": [], "sites": [], "failed": {}, "links": {"twitter": [], "telegram": [], "website": []}}, None, NOW)
+    assert a["strength"] == "NONE" and a["researched"] and a["story"][0].startswith("no clear story on x yet")
     assert a["sources"] == [] and a["rank_boost"] == -30 and a["thesis"]["play"].startswith("No clear play")
     assert "story" not in a["thesis"]["play"].lower() or "no story" in a["thesis"]["play"].lower()
     good = plain.rank_score(50, "BUILDING", "MEDIUM", "UNCONFIRMED", "under", 0.0, "STRONG")
     none = plain.rank_score(50, "BUILDING", "MEDIUM", "UNCONFIRMED", "under", 0.0, "NONE")
     assert good - none == 55 and not plain.hot_now(80, "EARLY", "MEDIUM", "NONE") and plain.hot_now(80, "EARLY", "MEDIUM", "THIN")
-    nm = lore.assess(T(name="Santa Claus", symbol="XMAS"), None, None, NOW)
+    nm = lore.assess(T(name="Santa Claus", symbol="XMAS"), {"v": lore.VERSION, "ts": NOW.isoformat(), "jup": None, "dex": None, "tweets": [], "sites": [], "failed": {}, "links": {"twitter": [], "telegram": [], "website": []}}, None, NOW)
     assert nm["strength"] == "NONE" and "nod to" in (nm.get("what") or "") and nm["story"][0].startswith("no clear story on x yet") and not any("page says" in x or "site says" in x for x in nm["story"])
 
 
