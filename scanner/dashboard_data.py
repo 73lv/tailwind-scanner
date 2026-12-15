@@ -198,8 +198,7 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
                      "vol_m15": r[7], "vol_h1": r[8], "vol_h24": r[9], "chg_h1": r[10], "age_h": r[11], "price": r[12],
                      "flags": [f for f in (r[13] or "").split(",") if f], "metrics": d.get("metrics", {}),
                      "enrich": d.get("enrich", {}), "themes": d.get("themes", []), "url": d.get("url"), "vol": d.get("vol", {}),
-                     "chg": d.get("chg", {}), "chg_m5": (d.get("chg") or {}).get("m5"), "dex_id": d.get("dex_id"), "buys_h1": d.get("buys_h1"), "sells_h1": d.get("sells_h1"),
-                     "buys_m5": d.get("buys_m5"), "sells_m5": d.get("sells_m5"), "buys_m15": d.get("buys_m15"), "sells_m15": d.get("sells_m15"), "high_seen": d.get("high_seen"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "cap_usd": cv, "cap_kind": ck, "cap_status": cs, "cap_tier": tr,
+                     "chg": d.get("chg", {}), "chg_m5": (d.get("chg") or {}).get("m5"), "dex_id": d.get("dex_id"), "buys_h1": d.get("buys_h1"), "sells_h1": d.get("sells_h1"), "fdv": d.get("fdv"), "mcap": d.get("mcap"), "cap_usd": cv, "cap_kind": ck, "cap_status": cs, "cap_tier": tr,
                      "cg_categories": d.get("cg_categories", []), "image": d.get("image"),
                      "sources": d.get("sources"), "n_pools": d.get("n_pools")})
         sigs[-1]["band"] = band_of[r[0]]
@@ -208,10 +207,6 @@ def overview(store, data_dir: str, lookback=30, top=25, top_narr=10, tiers=("low
     for s_ in sigs:                                       # tiny price history per coin (one point per scan), for the sparkline on each row
         pr = [x[0] for x in db.execute("SELECT price FROM signals WHERE token=? AND scan_id<=? AND price IS NOT NULL ORDER BY scan_id DESC LIMIT 24", (s_["token"], sid))][::-1]
         s_["spark"] = pr if len(pr) >= 3 else []
-        if s_.get("high_seen") is None:                   # rows saved before high_seen existed: highest stored scan price for this coin
-            hs = db.execute("SELECT MAX(price) FROM signals WHERE token=? AND scan_id<=? AND price IS NOT NULL", (s_["token"], sid)).fetchone()[0]
-            vals = [v for v in (hs, s_.get("price")) if isinstance(v, (int, float)) and v > 0]
-            s_["high_seen"] = max(vals) if vals else None
     called = xwatch.calls_for(store.db, [s["token"] for s in sigs], now)
     for s in sigs:
         if s["token"] in called:
