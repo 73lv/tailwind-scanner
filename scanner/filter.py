@@ -329,6 +329,76 @@ def partition(coins: list[dict], env=None) -> tuple[list[dict], list[dict]]:
     return kept, excluded
 
 
+# Low-tier post-mortem gates (alpha-bot post-mortem, 14 Dec 2026). Low tier ($2K-$20K) only; missing data is never junk.
+# 1) sellers in control: buys are under LOW_SELLERS_M5_MAX of trades in the last 5 min (CoinGecko onchain m5 counts).
+#    The post-mortem rule was last-1-min < 0.40 OR last-5-min < 0.50. Tailwind has no 1-min window, so only the 5-min leg is used.
+#    Rows saved before the m5 counts were stored fall back to the stored 15-min buy share (metrics.buy_ratio_15m) < LOW_SELLERS_M15_MAX.
+# 2) already dumped: price at or under LOW_DUMPED_MAX_OF_HIGH of the highest price Tailwind has recorded for the coin (high since first seen,
+#    one price per scan; not the true since-launch high, and never fires on a coin's first sighting).
+# Each gate: env LOW_SELLERS_GATE / LOW_DUMPED_GATE = gate (default, marks junk) | flag (record only, in low_flags) | off.
+LOW_SELLERS_M5_MAX = 0.50
+LOW_SELLERS_M15_MAX = 0.50         # fallback only, for rows without m5 counts
+LOW_SELLERS_MIN_TXNS = 5           # fewer trades than this in the 5-min window: the share is noise, window ignored
+LOW_DUMPED_MAX_OF_HIGH = 0.50
+REASON_SELLERS = "sellers in control"
+REASON_DUMPED = "already dumped"
+
+
+def low_gate_mode(key: str, env=None) -> str:
+    """'gate' (default), 'flag' or 'off' from an env var."""
+    env = os.environ if env is None else env
+    v = str(env.get(key, "gate")).strip().lower()
+    if v in ("0", "false", "no", "off"):
+        return "off"
+    if v in ("flag", "soft", "warn"):
+        return "flag"
+    return "gate"
+
+
+def _win(coin: dict, side: str, w: str):
+    """Buy or sell count for window w: scan rows carry coin['buys'][w]; dashboard rows carry coin['buys_m5'] etc. None when not stored."""
+    d = coin.get(side)
+    if isinstance(d, dict) and d.get(w) is not None:
+        return _num(d.get(w))
+    return _num(coin.get(f"{side}_{w}"))
+
+
+def sellers_in_control(coin: dict, env=None) -> bool:
+    env = os.environ if env is None else env
+    b, s_ = _win(coin, "buys", "m5"), _win(coin, "sells", "m5")
+    if b is not None and s_ is not None:
+        t = b + s_
+        if t < _env_num(env, "LOW_SELLERS_MIN_TXNS", LOW_SELLERS_MIN_TXNS):
+            return False
+        return b / t < _env_num(env, "LOW_SELLERS_M5_MAX", LOW_SELLERS_M5_MAX)
+    r = _metric(coin, "buy_ratio_15m")              # fallback: stored 15m share, rounded to 2 dp; its trade count is not stored
+    return r is not None and r < _env_num(env, "LOW_SELLERS_M15_MAX", LOW_SELLERS_M15_MAX)
+
+
+def already_dumped(coin: dict, env=None) -> bool:
+    env = os.environ if env is None else env
+    price = _num(coin.get("price"))
+    if price is None:
+        price = _num(coin.get("price_usd"))
+    high = _num(coin.get("high_seen"))
+    if price is None or high is None or price <= 0 or high <= 0:
+        return False
+    return price / high <= _env_num(env, "LOW_DUMPED_MAX_OF_HIGH", LOW_DUMPED_MAX_OF_HIGH)
+
+
+def low_postmortem_flags(coin: dict, env=None) -> tuple[list[str], list[str]]:
+    """(hard junk reasons, soft flags) from the two Low-tier post-mortem gates. Empty for other tiers."""
+    env = os.environ if env is None else env
+    if (band_of(coin, env) or "low") != "low":
+        return [], []
+    hard, soft = [], []
+    for key, fn, why in (("LOW_SELLERS_GATE", sellers_in_control, REASON_SELLERS), ("LOW_DUMPED_GATE", already_dumped, REASON_DUMPED)):
+        mode = low_gate_mode(key, env)
+        if mode != "off" and fn(coin, env):
+            (hard if mode == "gate" else soft).append(why)
+    return hard, soft
+
+
 def classify(coin: dict, rug: dict | None = None, jup: dict | None = None, vamp: dict | None = None) -> dict:
     """Return {junk, junk_reasons} for one coin. Does not mutate the coin. rug / jup / vamp default to what the row carries (rug_from / jup_from / vamp_from)."""
     reasons: list[str] = []
@@ -368,19 +438,31 @@ def classify(coin: dict, rug: dict | None = None, jup: dict | None = None, vamp:
     if _sw.is_dump(coin.get("smart")):             # no smart-wallet data is neutral, never junk
         reasons.append(REASON_SMART_SOLD)
 
+    low_hard, low_soft = low_postmortem_flags(coin)
+    for why in low_hard:
+        if why not in reasons:
+            reasons.append(why)
+
     strength = coin.get("narr_strength") or coin.get("strength")
     srcs = set(coin.get("sources") or [])
     # a fast-lane or X-search find is shown even before a story is written (the honest line still appears)
     if (strength in ("NONE", "No clear story") or coin.get("strength_label") == "No clear story") and not (srcs & {"fast", "x_search"}):
         reasons.append(REASON_NO_STORY)
 
-    return {"junk": bool(reasons), "junk_reasons": reasons}
+    out = {"junk": bool(reasons), "junk_reasons": reasons}
+    if low_soft:
+        out["low_flags"] = low_soft                  # gates set to 'flag': recorded, not junk
+    return out
 
 
 def apply(coin: dict, rug: dict | None = None, jup: dict | None = None, vamp: dict | None = None) -> dict:
     """Set coin['junk'] and coin['junk_reasons']; return the same classify dict."""
     out = classify(coin, rug, jup, vamp)
     coin["junk"], coin["junk_reasons"] = out["junk"], out["junk_reasons"]
+    if out.get("low_flags"):
+        coin["low_flags"] = list(out["low_flags"])
+    else:
+        coin.pop("low_flags", None)
     return out
 
 

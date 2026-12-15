@@ -32,7 +32,10 @@ def signal_detail(r: dict) -> str:
                        "theme_evidence": r.get("theme_evidence", []), "enrich": e,
                        "cg_categories": r.get("cg_categories", []), "vol": vol,
                        "stage": sig.get("stage"), "sources": r.get("sources", []), "n_pools": r.get("n_pools"),
-                       "enrich_penalty": sig.get("enrich_penalty", 0)})
+                       "enrich_penalty": sig.get("enrich_penalty", 0),
+                       # short buy/sell windows for the Low-tier post-mortem gates (scanner/filter.py); absent on rows saved before this change
+                       "buys_m5": buys.get("m5"), "sells_m5": sells.get("m5"), "buys_m15": buys.get("m15"), "sells_m15": sells.get("m15"),
+                       "high_seen": r.get("high_seen")})
 
 class Store:
     def __init__(self, path: str):
@@ -138,7 +141,20 @@ class Store:
         self.db.commit()
 
     # ---- writes -----------------------------------------------------------
+    def mark_high_seen(self, rows) -> None:
+        """Set r['high_seen'] = the highest price recorded for this token in earlier scans, or its current price if higher.
+        Tailwind only sees a coin from its first scan, so this is the high since first seen, not always since launch. No extra API calls."""
+        for r in rows:
+            try:
+                prev = self.db.execute("SELECT MAX(price) FROM signals WHERE token=? AND price IS NOT NULL", (r.get("token"),)).fetchone()[0]
+            except sqlite3.Error:
+                prev = None
+            cur_p = r.get("price_usd") if r.get("price_usd") is not None else r.get("price")
+            vals = [float(v) for v in (prev, cur_p) if isinstance(v, (int, float)) and v > 0]
+            r["high_seen"] = max(vals) if vals else None
+
     def save_scan(self, ts: datetime, mode, rows, narratives, categories, api_calls) -> int:
+        self.mark_high_seen(rows)
         cur = self.db.execute("INSERT INTO scans(ts,mode,tokens,api_calls) VALUES(?,?,?,?)",
                               (ts.isoformat(), mode, len(rows), api_calls))
         sid = cur.lastrowid
@@ -173,6 +189,7 @@ class Store:
     def upsert_signal(self, sid: int, r: dict) -> None:
         """Insert or replace one coin on an existing scan so it shows up on the next /api/overview without waiting for a full scan."""
         tok = r["token"]
+        self.mark_high_seen([r])
         self.db.execute("DELETE FROM signals WHERE scan_id=? AND token=?", (sid, tok))
         self.db.execute("INSERT INTO signals(scan_id,token,pool,symbol,name,score,stage,liq,vol_m15,vol_h1,vol_h24,chg_h1,age_h,price,flags,detail) "
                         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
