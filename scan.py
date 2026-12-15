@@ -77,6 +77,12 @@ def run(args, store: Store, quiet=False):
             xwatch.discover(client, store, rows, now, log=log)
         except Exception as e:                          # never break a scan
             log(f"  X search discovery unavailable: {type(e).__name__}")
+        try:                                            # third discovery source (DISCOVERY_PUMP=1): pump.fun coins found the way the alpha-calls bot finds them
+            from scanner import pumpdisc
+            if pumpdisc.enabled():
+                pumpdisc.discover(client, store, rows, now, log=log)
+        except Exception as e:                          # never break a scan
+            log(f"  pump.fun discovery unavailable: {type(e).__name__}")
     for r in rows:
         r["sig"] = score_pool(r)
         r["ca"] = r["token"]                              # contract address = the TOKEN mint (not the pool address, which is r["pool"])

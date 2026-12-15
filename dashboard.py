@@ -16,7 +16,7 @@ from scanner.client import CoinGeckoOnchain, load_dotenv
 from scanner.store import Store
 from scanner.dashboard_data import overview, token_detail, rotation, top_pick
 from scanner.paper import Ledger
-from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch, callsbot, tgingress
+from scanner import jupiter, backtest, alerts, guard, subscribers, mcap, embedded, xwatch, callsbot, tgingress, alphacalls, pumpdisc
 
 _OV_CACHE: dict = {}                                              # /api/overview answers by query string, kept for _OV_TTL seconds (cleared on every X ingest)
 _OV_TTL = float(os.environ.get("TAILWIND_OVERVIEW_CACHE_S", "120") or 0)
@@ -95,6 +95,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self._app_info())
             if u.path == "/api/tg/status":
                 return self._json(self._tg_status())
+            if u.path == "/api/pump/status":                    # no auth, read-only: pump.fun discovery counters
+                return self._json(pumpdisc.status())
+            if u.path == "/api/alpha/calls":                    # no auth, read-only: calls pushed from the alpha-calls bot, newest first
+                store = Store(self.server.db_path)
+                try:
+                    return self._json(alphacalls.list_calls(store.db, int(q.get("limit", ["30"])[0])))
+                finally:
+                    store.db.close()
             if u.path == "/api/xwatch/status":                  # no auth, read-only: how the X watchlist feed is doing
                 store = Store(self.server.db_path)
                 try:
@@ -377,6 +385,38 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             store.db.close()
 
+    def _alpha_ingest(self):
+        """POST /api/alpha/ingest  header X-Ingest-Token  body {"calls":[...<=500]}  (<=1MB). 404 when XWATCH_INGEST_TOKEN is unset."""
+        if not xwatch.ingest_enabled():
+            return self._json({"error": "not found"}, 404)
+        if not self._limit("aingest", 30):
+            return
+        if not xwatch.check_token(self.headers.get("X-Ingest-Token")):
+            return self._json({"error": "unauthorized"}, 401)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._json({"error": "bad length"}, 400)
+        if n <= 0:
+            return self._json({"error": "empty body"}, 400)
+        if n > alphacalls.MAX_BODY:
+            self.close_connection = True
+            return self._json({"error": "body too large", "max_bytes": alphacalls.MAX_BODY}, 413)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return self._json({"error": "bad json"}, 400)
+        calls = body.get("calls") if isinstance(body, dict) else None
+        if not isinstance(calls, list):
+            return self._json({"error": "expected {calls:[...]}"}, 400)
+        if len(calls) > alphacalls.MAX_CALLS:
+            return self._json({"error": "too many items", "max_calls": alphacalls.MAX_CALLS}, 413)
+        store = Store(self.server.db_path)
+        try:
+            return self._json(alphacalls.ingest(store.db, calls))
+        finally:
+            store.db.close()
+
     def do_POST(self):
         u = urlparse(self.path)
         m = re.fullmatch(r"/tg/webhook/([0-9a-f]{32})", u.path)
@@ -394,6 +434,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             return self._json({"ok": True})
+        if u.path == "/api/alpha/ingest":                       # server-to-server: same X-Ingest-Token secret as the X feed
+            return self._alpha_ingest()
         if u.path == "/api/xwatch/ingest":                      # server-to-server: its own auth (X-Ingest-Token), no browser origin check
             return self._xwatch_ingest()
         m = re.fullmatch(r"/api/telegram/webhook/([^/]+)", u.path)
@@ -493,6 +535,8 @@ def main(argv=None):
     print(f"Tailwind dashboard ({mode}) on http://{a.host}:{a.port}  (source: {real.mode}, db: {path}) - Data by Coingecko API", flush=True)
     if os.environ.get("TAILWIND_EMBEDDED_WATCHER", "").lower() in ("1", "true", "yes", "on"):
         embedded.start(path)
+    if pumpdisc.enabled():                                       # DISCOVERY_PUMP=1: PumpPortal websocket + pump.fun live list, in background threads
+        pumpdisc.start(path)
     calls_hook = False
     if callsbot.enabled():
         try:
