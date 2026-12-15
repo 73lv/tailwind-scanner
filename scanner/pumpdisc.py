@@ -371,7 +371,7 @@ def discover(client, store, rows: list, now: datetime | None = None, log=print, 
     by_tok = {r["token"]: r for r in rows}
     out = {"looked": 0, "added": 0, "known": 0, "out_of_range": 0, "not_found": 0, "added_by_band": {}}
     cands = db.execute("SELECT mint, twitter, mc_usd, status, status_at FROM pump_coins WHERE last_seen > ? "
-                       "AND (mc_usd IS NULL OR (mc_usd >= 1500 AND mc_usd <= 600000)) ORDER BY last_seen DESC LIMIT 300", (ts - 2 * 3600,)).fetchall()
+                       "AND (mc_usd IS NULL OR (mc_usd >= 1500 AND mc_usd <= 600000)) ORDER BY complete DESC, last_seen DESC LIMIT 300", (ts - 2 * 3600,)).fetchall()
     for mint, tw, mc, st, st_at in cands:
         if mint in by_tok:
             srcs = by_tok[mint].setdefault("sources", [])
