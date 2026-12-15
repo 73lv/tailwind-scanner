@@ -1,6 +1,5 @@
 """Group-calls Telegram bot: commands, format, dedupe, 403 drop, webhook auth, JSON mirror, Low-tier early-only calls. The real bot token is never used."""
 import sys, os, json, tempfile, threading, urllib.request, urllib.error
-os.environ["THESIS_PUMP_X_ONLY"] = "0"      # these tests cover the generic thesis pipeline; the pump.fun-X-link-only rule is tested in test_alpha_pump.py
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
 from scanner import callsbot

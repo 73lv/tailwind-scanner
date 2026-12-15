@@ -91,10 +91,6 @@ a.sc{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius
 .cafull .addr{user-select:all;-webkit-user-select:all}.cafull button{flex:none;background:var(--g);color:var(--gt);border:0;border-radius:8px;padding:6px 12px;font-weight:700;font-size:11px;cursor:pointer}
 .btn{background:var(--g);color:var(--gt);border:0;border-radius:9px;padding:8px 14px;font-weight:700;cursor:pointer}.btn:hover{background:var(--g2)}.btn.sec{background:var(--panel);color:var(--txt);border:1px solid var(--line);margin:0;padding:8px 14px;border-radius:9px}.btn.sec:hover{background:var(--hov)}.btn:disabled{opacity:.5;cursor:wait}
 .more{display:block;width:100%;margin:14px 0 0;padding:10px;border:1px dashed var(--line);border-radius:var(--r);background:none;color:var(--mut);cursor:pointer}.more:hover{color:var(--txt);border-color:var(--g)}
-.alpha{margin-top:18px}.alpha h2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.alpha h2 small{font-weight:500;color:var(--mut);font-size:12px}
-.arow{display:grid;grid-template-columns:minmax(90px,1.2fr) 110px 80px 80px minmax(120px,1.4fr);gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:13px}.arow:first-child{border-top:0}.arow.hd{font-size:11.5px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
-.arow a{color:var(--blue);text-decoration:none;margin-right:8px;white-space:nowrap}.arow .up{color:#16a34a;font-weight:700}.abad{font-size:11px;font-weight:700;border-radius:99px;padding:0 7px;margin-left:6px;background:rgba(239,68,68,.12);color:#dc2626;border:1px solid rgba(239,68,68,.4)}
-@media(max-width:600px){.arow{grid-template-columns:1fr 1fr;row-gap:4px}.arow.hd{display:none}}
 .empty{padding:44px 20px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:var(--r);background:var(--panel2)}
 .skel{background:linear-gradient(90deg,var(--panel2) 25%,var(--hov) 37%,var(--panel2) 63%);background-size:400% 100%;animation:sh 1.3s infinite;border-radius:var(--r);height:64px;margin-top:10px}@keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
 .note{margin-top:18px;padding:10px 14px;border:1px solid var(--warn);background:var(--warn-bg);color:var(--txt);border-radius:10px;font-size:13px}
@@ -237,7 +233,6 @@ const caFull=ca=>ca?`<div class="cafull"><span><span class="mut">Contract addres
 /* ---------- loading ---------- */
 async function load(){
   try{DATA=await (await fetch("/api/overview?top=60")).json();}catch(e){DATA={error:true}}
-  try{ALPHA=await (await fetch("/api/alpha/calls?limit=30")).json();}catch(e){ALPHA=null}
   draw();if(DATA&&DATA.empty)setTimeout(load,10000)
 }
 async function loadRot(){try{ROT=await (await fetch("/api/rotation")).json();}catch(e){ROT=null}}
@@ -341,18 +336,6 @@ function coinCard(s,i){const k=s.card,th=realTheme(s.theme),sp=s.spark||[],up=sp
    <button type="button" class="showmore" data-extra="${((s.card&&s.card.more&&s.card.more.has)||thesisLines(k).length>1)?"1":"0"}" aria-expanded="false" hidden onclick="event.stopPropagation();toggleShowMore(this)">Show more</button><div class="morebox" hidden>${thesisRestHtml(thesisLines(k))}${moreHtml((s.card||{}).more)}</div>
    ${srcs.length?`<div class="srcs">${srcs.map(srcChip).join("")}</div>`:""}
    <div class="c3">${caShort(s.ca)}${th?`<span class="tag">${esc(th)}</span>`:""}${k.stage?`<span class="tag">${esc(k.stage)}</span>`:""}</div></div>`}
-/* ---------- Alpha calls (from the separate alpha-calls bot), Low tier only ---------- */
-let ALPHA=null;
-const xm=m=>m==null?"-":(m>=10?m.toFixed(0):m.toFixed(1))+"x";
-function alphaBlock(){const a=ALPHA;if(!a||!(a.calls||[]).length)return "";
-  const rows=a.calls.map(c=>{const st=c.status?`<span class="abad" title="${c.status==="rug"?"Flagged as a rug":"Now at or under 0.3x of the call"}">${c.status}</span>`:"";
-    const x=safeUrl(c.x_url)||safeUrl(c.twitter);const pk=c.peak_mult;
-    return `<div class="arow"><div><b class="sym">${esc(c.symbol||"?")}</b>${st}<span class="nmx">${esc(shortCA(c.mint))}</span></div>
-    <div>${lagos(c.called_at*1000)} <span class="mut">WAT</span></div><div>${c.entry_mc!=null?fmtc(c.entry_mc):"-"}</div>
-    <div class="${pk!=null&&pk>=2?"up":""}">${xm(pk)}</div>
-    <div><a href="${esc(c.pump_url)}" target="_blank" rel="noopener noreferrer nofollow">pump.fun ↗</a><a href="${esc(c.dex_url)}" target="_blank" rel="noopener noreferrer nofollow">Dexscreener ↗</a>${x?`<a href="${esc(x)}" target="_blank" rel="noopener noreferrer nofollow" title="${esc(c.x_text||"")}">𝕏${c.x_handle?" @"+esc(c.x_handle):""} ↗</a>`:""}</div></div>`}).join("");
-  return `<section class="alpha"><h2>Alpha calls <small>${a.total} call${a.total===1?"":"s"} from our alpha-calls bot · newest first · peak = best multiple of the call market cap</small></h2>
-  <div class="list"><div class="arow hd"><div>Coin</div><div>Called</div><div>Entry mcap</div><div>Best peak</div><div>Links</div></div>${rows}</div></section>`}
 function drawView(){const v=$("#view"),d=DATA;
   if(!d){v.innerHTML=`<div class="skel"></div><div class="skel"></div>`;return}
   if(d.error){v.innerHTML=`<div class="empty">Could not load data. Retrying…</div>`;return}
@@ -362,7 +345,6 @@ function drawView(){const v=$("#view"),d=DATA;
   else h=`<div class="list">${HASH_COLS}${l.slice(0,SHOWN).map(coinCard).join("")}</div>${l.length>SHOWN?`<button class="more" onclick="SHOWN+=25;drawView()">Show ${Math.min(25,l.length-SHOWN)} more (${l.length-SHOWN} left)</button>`:""}`;
   if(S.chip==="watch"){const w=WL(),have=new Set((d.signals||[]).map(s=>s.ca)),off=Object.keys(w).filter(k=>!have.has(k));
     if(off.length)h+=`<h2>Not on the latest scan</h2><div style="display:flex;gap:6px;flex-wrap:wrap">${off.map(k=>`<button class="ch" onclick="openD('${esc(k)}')">${esc(w[k].symbol)} <span class="mut" style="font-size:11px">${esc(shortCA(k))}</span></button>`).join("")}</div>`}
-  if(S.band==="low"&&S.chip!=="watch")h+=alphaBlock();
   v.innerHTML=h
   wireShowMore()}
 

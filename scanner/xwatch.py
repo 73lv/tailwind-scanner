@@ -735,17 +735,12 @@ def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None,
             c_new += 1
         else:
             c_dup += 1
-    from . import pumpdisc
-    t_ok = t_bad = t_replaced = t_nomatch = 0
+    t_ok = t_bad = t_replaced = 0
     for item in theses or []:
-        bucket = {"ok": False, "replaced": False, "nomatch": False}
+        bucket = {"ok": False, "replaced": False}
         def _do_th(item=item, bucket=bucket):
             ct = clean_thesis(item, now)
             if not ct:
-                return
-            from . import pumpdisc
-            if pumpdisc.thesis_rule_on() and not pumpdisc.thesis_matches(pumpdisc.x_link(db, ct["address"], fetch=True), ct["handle"], ct["post_url"]):
-                bucket["nomatch"] = True
                 return
             prev = db.execute("SELECT received_at FROM xwatch_theses WHERE address=?", (ct["address"],)).fetchone()
             db.execute("INSERT INTO xwatch_theses(address,lines,post_url,handle,received_at) VALUES(?,?,?,?,?) "
@@ -759,7 +754,6 @@ def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None,
                 t_replaced += 1
         else:
             t_bad += 1
-            t_nomatch += 1 if bucket["nomatch"] else 0
     _set_state(db, "last_ingest", now.timestamp())
     pruned = prune(db, now)
     db.commit()
@@ -769,7 +763,7 @@ def ingest(db, posts, candidates=None, now: datetime | None = None, theses=None,
         pass
     return {"ok": True, "accepted": ok, "rejected": bad, "pruned": pruned,
             "candidates": {"new": c_new, "duplicate": c_dup, "invalid": c_bad},
-            "theses": {"accepted": t_ok, "rejected": t_bad, "replaced": t_replaced, **({"not_from_pump_x_link": t_nomatch} if pumpdisc.thesis_rule_on() else {})}}
+            "theses": {"accepted": t_ok, "rejected": t_bad, "replaced": t_replaced}}
 
 
 def ingested(db, now: datetime | None = None) -> list[dict]:
@@ -862,9 +856,6 @@ def written_of(db, address: str, now: datetime | None = None) -> dict | None:
     from . import writeup as wu_mod
     if wu_mod.is_placeholder_thesis([str(x) for x in lines]):      # a stored placeholder is not a thesis: never used on a card, never counted as written
         return None
-    from . import pumpdisc                                          # only theses from the coin's own pump.fun X link count (no fetch here)
-    if pumpdisc.thesis_rule_on() and not pumpdisc.thesis_matches(pumpdisc.x_link(db, address, fetch=False), row[2], row[1]):
-        return None
     age = now.timestamp() - float(row[3] or 0)
     return {"address": address, "lines": [str(x) for x in lines[:3]], "post_url": row[1], "handle": row[2],
             "received_at": float(row[3] or 0), "age_s": round(age),
@@ -920,26 +911,16 @@ def _queue_posts(s: dict) -> list[dict]:
     return out[:8]
 
 
-def thesis_queue(sigs: list[dict], db, now: datetime | None = None, fetch_budget: int = 10) -> list[dict]:
-    """Non-junk coins in every cap tier that have their own X link on pump.fun (pump_x_url), with the numbers a writer needs, plus whether a
-    handwritten thesis is already on file. The pump.fun X link is the ONLY thesis source: no X-search posts, website or news text."""
+def thesis_queue(sigs: list[dict], db, now: datetime | None = None) -> list[dict]:
+    """Non-junk coins in every cap tier, with the numbers and X posts a writer needs, plus whether a handwritten thesis is already on file."""
     now = now or datetime.now(timezone.utc)
     ensure_tables(db)
-    out, cand_, links_ = [], [], {}
+    out = []
     for s in sigs:
         if s.get("junk") or (s.get("card") or {}).get("junk"):
             continue
         addr = s.get("token") or s.get("ca")
         if not addr:
-            continue
-        links_.setdefault(addr, None)
-        cand_.append((s, addr))
-    from . import pumpdisc
-    rule = pumpdisc.thesis_rule_on()
-    links_ = pumpdisc.x_links(db, list(links_), fetch_budget=fetch_budget) if rule else {}
-    for s, addr in cand_:
-        link = s.get("pump_x_url") or links_.get(addr)
-        if rule and not link:
             continue
         rec = written_of(db, addr, now)
         out.append({
@@ -955,8 +936,7 @@ def thesis_queue(sigs: list[dict], db, now: datetime | None = None, fetch_budget
             "vol_h1": s.get("vol_h1"),
             "chg_h1": s.get("chg_h1"),
             "theme": s.get("theme"),
-            **({"pump_x_url": link, "source_rule": "write the thesis only from this X link (same account, or this exact post when it links a post)"}
-               if rule else {"posts": _queue_posts(s)}),
+            "posts": _queue_posts(s),
             "written": bool(rec and rec["fresh"]),
             "written_age_s": rec["age_s"] if rec else None,
             "written_lines": rec["lines"] if rec and rec["fresh"] else None,

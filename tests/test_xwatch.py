@@ -1,6 +1,5 @@
 """X watchlist: query batching, matching, catalyst vs mention, no-token no-op, no Telegram source."""
 import sys, os, json, tempfile, re
-os.environ["THESIS_PUMP_X_ONLY"] = "0"      # these tests cover the generic thesis pipeline; the pump.fun-X-link-only rule is tested in test_alpha_pump.py
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
